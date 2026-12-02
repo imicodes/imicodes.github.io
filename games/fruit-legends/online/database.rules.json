@@ -158,6 +158,42 @@
               ".validate": "newData.val() === true"
             }
           }
+        },
+        "effectBatches": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['items','updatedAt'])",
+            "updatedAt": {
+              ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 10000"
+            },
+            "items": {
+              "$i": {
+                ".validate": "$i.matches(/^([0-9]|1[0-5])$/) && newData.hasChildren(['x','y','z','color','r'])",
+                "x": {
+                  ".validate": "newData.isNumber() && newData.val() >= -1200 && newData.val() <= 1200"
+                },
+                "y": {
+                  ".validate": "newData.isNumber() && newData.val() >= -10 && newData.val() <= 100"
+                },
+                "z": {
+                  ".validate": "newData.isNumber() && newData.val() >= -600 && newData.val() <= 600"
+                },
+                "color": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 16777215"
+                },
+                "r": {
+                  ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 100"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
         }
       }
     }

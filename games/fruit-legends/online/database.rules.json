@@ -336,6 +336,61 @@
           "$other": {
             ".validate": false
           }
+        },
+        "duels": {
+          "matches": {
+            "$id": {
+              ".read": "auth != null && (data.child('a').val() === auth.uid || data.child('b').val() === auth.uid)",
+              ".write": "auth != null && newData.exists() && ((!data.exists() && newData.child('a').val() === auth.uid && newData.child('b').val() !== auth.uid && newData.child('status').val() === 'pending' && newData.child('hpA').val() === 100 && newData.child('hpB').val() === 100 && newData.child('until').val() <= now + 130000 && !newData.child('winner').exists()) || ((data.child('a').val() === auth.uid || data.child('b').val() === auth.uid) && newData.child('a').val() === data.child('a').val() && newData.child('b').val() === data.child('b').val() && newData.child('mode').val() === data.child('mode').val() && data.child('until').val() > now && ((data.child('status').val() === 'pending' && data.child('b').val() === auth.uid && newData.child('status').val() === 'active' && newData.child('hpA').val() === data.child('hpA').val() && newData.child('hpB').val() === data.child('hpB').val() && !newData.child('winner').exists()) || ((data.child('status').val() === 'active' || data.child('status').val() === 'pending') && newData.child('status').val() === 'forfeit' && newData.child('hpA').val() === data.child('hpA').val() && newData.child('hpB').val() === data.child('hpB').val() && newData.child('winner').val() === (data.child('a').val() === auth.uid ? data.child('b').val() : data.child('a').val()) && newData.child('until').val() === data.child('until').val()) || (data.child('status').val() === 'active' && newData.child('until').val() === data.child('until').val() && ((data.child('a').val() === auth.uid && newData.child('hpA').val() === data.child('hpA').val() && newData.child('hpB').val() < data.child('hpB').val() && newData.child('hpB').val() >= data.child('hpB').val() - 15 && ((newData.child('hpB').val() > 0 && newData.child('status').val() === 'active' && !newData.child('winner').exists()) || (newData.child('hpB').val() === 0 && newData.child('status').val() === 'finished' && newData.child('winner').val() === auth.uid))) || (data.child('b').val() === auth.uid && newData.child('hpB').val() === data.child('hpB').val() && newData.child('hpA').val() < data.child('hpA').val() && newData.child('hpA').val() >= data.child('hpA').val() - 15 && ((newData.child('hpA').val() > 0 && newData.child('status').val() === 'active' && !newData.child('winner').exists()) || (newData.child('hpA').val() === 0 && newData.child('status').val() === 'finished' && newData.child('winner').val() === auth.uid))))))))",
+              ".validate": "newData.hasChildren(['a','b','mode','status','hpA','hpB','until'])",
+              "a": {
+                ".validate": "newData.isString()"
+              },
+              "b": {
+                ".validate": "newData.isString()"
+              },
+              "mode": {
+                ".validate": "newData.val() === 'land' || newData.val() === 'naval'"
+              },
+              "status": {
+                ".validate": "newData.val() === 'pending' || newData.val() === 'active' || newData.val() === 'finished' || newData.val() === 'forfeit'"
+              },
+              "hpA": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+              },
+              "hpB": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+              },
+              "until": {
+                ".validate": "newData.isNumber() && newData.val() > now && newData.val() <= now + 310000"
+              },
+              "winner": {
+                ".validate": "newData.isString()"
+              },
+              "$other": {
+                ".validate": "false"
+              }
+            }
+          },
+          "invites": {
+            "$uid": {
+              ".read": "auth != null && auth.uid === $uid",
+              ".write": "auth != null && ((!newData.exists() && auth.uid === $uid) || (newData.child('from').val() === auth.uid && root.child('fruitLegends/v1/duels/matches').child(newData.child('id').val()).child('a').val() === auth.uid && root.child('fruitLegends/v1/duels/matches').child(newData.child('id').val()).child('b').val() === $uid))",
+              ".validate": "newData.hasChildren(['id','from','mode'])",
+              "id": {
+                ".validate": "newData.isString()"
+              },
+              "from": {
+                ".validate": "newData.val() === auth.uid"
+              },
+              "mode": {
+                ".validate": "newData.val() === 'land' || newData.val() === 'naval'"
+              },
+              "$other": {
+                ".validate": "false"
+              }
+            }
+          }
         }
       }
     }

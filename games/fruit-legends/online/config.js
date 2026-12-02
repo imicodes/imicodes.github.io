@@ -1,0 +1,1 @@
+export const onlineConfig = { supabaseUrl: '', supabaseKey: '', serverUrl: '' };

@@ -1,0 +1,49 @@
+{
+  "rules": {
+    "fruitLegends": {
+      "v1": {
+        "players": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['x','z','yaw','updatedAt'])",
+            "x": {
+              ".validate": "newData.isNumber() && newData.val() >= -1200 && newData.val() <= 1200"
+            },
+            "z": {
+              ".validate": "newData.isNumber() && newData.val() >= -600 && newData.val() <= 600"
+            },
+            "yaw": {
+              ".validate": "newData.isNumber() && newData.val() >= -7 && newData.val() <= 7"
+            },
+            "updatedAt": {
+              ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 10000"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "chat": {
+          ".read": "auth != null && query.limitToLast != null && query.limitToLast <= 30",
+          "$msg": {
+            ".write": "auth != null && !data.exists() && newData.exists() && newData.child('uid').val() === auth.uid",
+            ".validate": "newData.hasChildren(['uid','text','updatedAt'])",
+            "uid": {
+              ".validate": "newData.val() === auth.uid"
+            },
+            "text": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
+            },
+            "updatedAt": {
+              ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 10000"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

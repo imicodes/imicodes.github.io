@@ -21,6 +21,21 @@
             },
             "$other": {
               ".validate": false
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 24"
+            },
+            "level": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000"
+            },
+            "dye": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4"
+            },
+            "skin": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4"
+            },
+            "weapon": {
+              ".validate": "newData.isBoolean()"
             }
           }
         },
@@ -73,6 +88,74 @@
               "$other": {
                 ".validate": false
               }
+            }
+          }
+        },
+        "host": {
+          ".read": "auth != null",
+          ".write": "auth != null && newData.child('uid').val() === auth.uid && (!data.exists() || data.child('uid').val() === auth.uid || data.child('until').val() <= now)",
+          ".validate": "newData.hasChildren(['uid','until']) && newData.child('until').isNumber() && newData.child('until').val() > now && newData.child('until').val() <= now + 12000"
+        },
+        "ai": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('fruitLegends/v1/host/uid').val() === auth.uid && root.child('fruitLegends/v1/host/until').val() > now",
+          "$id": {
+            ".validate": "$id.matches(/^[0-9]{1,2}$/) && newData.hasChildren(['x','z','yaw'])",
+            "x": {
+              ".validate": "newData.isNumber() && newData.val() >= -1200 && newData.val() <= 1200"
+            },
+            "z": {
+              ".validate": "newData.isNumber() && newData.val() >= -600 && newData.val() <= 600"
+            },
+            "yaw": {
+              ".validate": "newData.isNumber() && newData.val() >= -7 && newData.val() <= 7"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "effects": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['x','y','z','color','r','updatedAt'])",
+            "x": {
+              ".validate": "newData.isNumber() && newData.val() >= -1200 && newData.val() <= 1200"
+            },
+            "y": {
+              ".validate": "newData.isNumber() && newData.val() >= -10 && newData.val() <= 100"
+            },
+            "z": {
+              ".validate": "newData.isNumber() && newData.val() >= -600 && newData.val() <= 600"
+            },
+            "color": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 16777215"
+            },
+            "r": {
+              ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 100"
+            },
+            "updatedAt": {
+              ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 10000"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "invites": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && ((!newData.exists() && auth.uid === $uid) || (newData.child('from').val() === auth.uid && newData.child('party').val() === auth.uid))",
+            ".validate": "newData.hasChildren(['from','party','until']) && newData.child('until').isNumber() && newData.child('until').val() > now && newData.child('until').val() <= now + 65000"
+          }
+        },
+        "parties": {
+          "$party": {
+            ".read": "auth != null",
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && (!newData.exists() || $party === auth.uid || (root.child('fruitLegends/v1/invites').child(auth.uid).child('party').val() === $party && root.child('fruitLegends/v1/invites').child(auth.uid).child('until').val() > now))",
+              ".validate": "newData.val() === true"
             }
           }
         }

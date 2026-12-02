@@ -300,6 +300,42 @@
               }
             }
           }
+        },
+        "coop": {
+          ".read": "auth != null",
+          ".write": "auth != null && newData.exists() && ((!data.exists() || data.child('until').val() <= now || data.child('wave').val() === 5) && newData.child('creator').val() === auth.uid && newData.child('wave').val() === 1 || data.child('id').val() === newData.child('id').val() && data.child('until').val() > now && data.child('wave').val() < 5 && newData.child('wave').val() >= data.child('wave').val() && newData.child('wave').val() <= data.child('wave').val() + 1 && newData.child('region').val() === data.child('region').val() && newData.child('difficulty').val() === data.child('difficulty').val() && newData.child('until').val() === data.child('until').val() && newData.child('creator').val() === data.child('creator').val())",
+          ".validate": "newData.hasChildren(['id','region','difficulty','wave','hp','until','creator'])",
+          "id": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "region": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9 && newData.val() % 1 === 0"
+          },
+          "difficulty": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2 && newData.val() % 1 === 0"
+          },
+          "wave": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5 && newData.val() % 1 === 0"
+          },
+          "hp": {
+            "$id": {
+              ".validate": "$id.matches(/^[0-4]$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 30000"
+            }
+          },
+          "until": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 1810000"
+          },
+          "creator": {
+            ".validate": "newData.isString()"
+          },
+          "contributions": {
+            "$uid": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     }

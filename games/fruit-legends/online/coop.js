@@ -2,7 +2,7 @@ import {getApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {getDatabase,ref,onValue,runTransaction} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
 const app=getApp('fruit-legends'),auth=getAuth(app),db=getDatabase(app),p=ref(db,'fruitLegends/v1/coop'),$=id=>document.getElementById(id);
-const levels=[1,5,12,22,35,50,65,80,95,110],mult=[1,1.7,2.7],names=['Dawn Harbor','Jade Jungle','Sunspire Desert','Frost Crown','Ember Citadel','Coral Kingdom','Thunder Peaks','Moonveil Forest','Obsidian Wastes','Astral Sanctuary'];
+const levels=[1,5,12,22,35,50,65,80,95,110,125,145,165,185,210],mult=[1,1.7,2.7],names=['Dawn Harbor','Jade Jungle','Sunspire Desert','Frost Crown','Ember Citadel','Coral Kingdom','Thunder Peaks','Moonveil Forest','Obsidian Wastes','Astral Sanctuary','Jade Dominion','Crimson Abyss','Celestial Isles','Eternal Glacier',"Dragon's Throne"];
 let state=null,active=null,unsub=null,busy=false,pending=false,offset=0;
 onValue(ref(db,'.info/serverTimeOffset'),s=>offset=s.val()||0);
 const now=()=>Date.now()+offset,emit=(n,d)=>window.dispatchEvent(new CustomEvent(n,{detail:d}));

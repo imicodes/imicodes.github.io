@@ -1,0 +1,18 @@
+import {getApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import {getDatabase,ref,onValue,runTransaction} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
+const app=getApp('fruit-legends'),auth=getAuth(app),db=getDatabase(app),p=ref(db,'fruitLegends/v1/coop'),$=id=>document.getElementById(id);
+const levels=[1,5,12,22,35,50,65,80,95,110],mult=[1,1.7,2.7],names=['Dawn Harbor','Jade Jungle','Sunspire Desert','Frost Crown','Ember Citadel','Coral Kingdom','Thunder Peaks','Moonveil Forest','Obsidian Wastes','Astral Sanctuary'];
+let state=null,active=null,unsub=null,busy=false,pending=false,offset=0;
+onValue(ref(db,'.info/serverTimeOffset'),s=>offset=s.val()||0);
+const now=()=>Date.now()+offset,emit=(n,d)=>window.dispatchEvent(new CustomEvent(n,{detail:d}));
+function waveHP(region,difficulty,wave){let hp=Math.round((45+levels[region]*12)*(wave===4?5:1)*mult[difficulty]);return Object.fromEntries(Array.from({length:wave===4?1:wave+2},(_,i)=>[i,hp]))}
+function render(){let a=state;$('coopStatus').textContent=a&&a.until>now()?names[a.region]+' · '+(a.wave>4?'Completed':'Wave '+a.wave+'/4')+' · '+Object.keys(a.contributions||{}).length+' contributors':'No active expedition';$('coopJoin').disabled=!a||a.until<=now()||a.wave>4||!!active}
+onAuthStateChanged(auth,u=>{unsub?.();state=null;active=null;emit('fruit-coop-state',null);render();if(u)unsub=onValue(p,s=>{state=s.val();render();if(active){if(!state||state.id!==active||state.until<=now()){emit('fruit-coop-state',null);active=null}else emit('fruit-coop-state',{...state,eligible:(state.contributions?.[u.uid]||0)>0})}},e=>$('coopStatus').textContent=e.code)});
+$('coopOpen').onclick=()=>{$('coopPanel').showModal();window.dispatchEvent(new Event('blur'));render()};$('coopClose').onclick=()=>$('coopPanel').close();
+$('coopCreate').onclick=async()=>{if(busy||!auth.currentUser)return;busy=true;try{let region=+$('coopRegion').value,difficulty=+$('coopDifficulty').value,id=crypto.randomUUID();let result=await runTransaction(p,a=>{if(a&&a.until>now()&&a.wave<=4)return;return {id,region,difficulty,wave:1,hp:waveHP(region,difficulty,1),until:now()+1800000,creator:auth.currentUser.uid}},{applyLocally:false});if(!result.committed)throw Error('An expedition is already active');$('coopStatus').textContent='Expedition created · Join expedition'}catch(e){$('coopStatus').textContent=e.message}finally{busy=false}};
+$('coopJoin').onclick=()=>{if(!state||state.wave>4||state.until<=now())return;let a=state;pending=true;emit('fruit-coop-enter',a);if(active){$('coopPanel').close();emit('fruit-coop-state',a)}pending=false};
+window.addEventListener('fruit-coop-entered',()=>{if(pending&&state)active=state.id});
+window.addEventListener('fruit-coop-exit',()=>{active=null;render()});
+window.addEventListener('fruit-coop-hit',async e=>{if(!active||busy||!auth.currentUser)return;let id=active,uid=auth.currentUser.uid,{wave,id:enemy,damage}=e.detail;busy=true;try{await runTransaction(p,a=>{if(!a||a.id!==id||a.wave!==wave||a.until<=now()||!(a.hp?.[enemy]>0))return;let dealt=Math.min(a.hp[enemy],Math.max(1,Math.min(10000,damage)));a.hp[enemy]-=dealt;a.contributions=a.contributions||{};a.contributions[uid]=Math.min(10000000,(a.contributions[uid]||0)+dealt);if(Object.values(a.hp).every(h=>h===0)){a.wave++;if(a.wave<=4)a.hp=waveHP(a.region,a.difficulty,a.wave)}return a},{applyLocally:false})}catch(e){$('coopStatus').textContent=e.code}finally{busy=false}});
+setInterval(()=>{if(active&&state?.until<=now()){emit('fruit-coop-state',null);active=null}render()},2000);

@@ -195,57 +195,107 @@
             }
           }
         },
-        "market": {
-          "listings": {
-            ".read": "auth != null && query.limitToLast != null && query.limitToLast <= 100",
-            "$id": {
-              ".write": "auth != null && ((!data.exists() && newData.child('owner').val() === auth.uid) || (data.child('owner').val() === auth.uid && !newData.exists()))",
-              ".validate": "newData.hasChildren(['owner','item','quantity','price','kind','createdAt'])",
-              "owner": {
+        "guilds": {
+          "info": {
+            "$gid": {
+              ".read": "auth != null",
+              ".write": "auth != null && !data.exists() && !root.child('fruitLegends/v1/guilds').child('affiliation').child(auth.uid).exists() && newData.child('leader').val() === auth.uid",
+              ".validate": "newData.hasChildren(['name','leader'])",
+              "name": {
+                ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 24"
+              },
+              "leader": {
                 ".validate": "newData.val() === auth.uid"
-              },
-              "item": {
-                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
-              },
-              "quantity": {
-                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10000 && newData.val() % 1 === 0"
-              },
-              "price": {
-                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000000 && newData.val() % 1 === 0"
-              },
-              "kind": {
-                ".validate": "newData.val() === 'auction' || newData.val() === 'shop' || newData.val() === 'trade'"
-              },
-              "createdAt": {
-                ".validate": "newData.val() === now"
               },
               "$other": {
                 ".validate": "false"
               }
             }
           },
-          "offers": {
-            "$seller": {
-              ".read": "auth != null && auth.uid === $seller",
-              "$listing": {
-                "$buyer": {
-                  ".write": "auth != null && ((!newData.exists() && (auth.uid === $seller || auth.uid === $buyer)) || (auth.uid === $buyer && auth.uid !== $seller && root.child('fruitLegends/v1/market/listings').child($listing).child('owner').val() === $seller))",
-                  ".validate": "newData.hasChildren(['buyer','item','price','createdAt'])",
-                  "buyer": {
-                    ".validate": "newData.val() === $buyer"
-                  },
-                  "item": {
-                    ".validate": "newData.val() === root.child('fruitLegends/v1/market/listings').child($listing).child('item').val()"
-                  },
-                  "price": {
-                    ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000000 && newData.val() % 1 === 0"
-                  },
-                  "createdAt": {
-                    ".validate": "newData.val() === now"
-                  },
-                  "$other": {
-                    ".validate": "false"
-                  }
+          "affiliation": {
+            "$uid": {
+              ".read": "auth != null && auth.uid === $uid",
+              ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (!data.exists() && root.child('fruitLegends/v1/guilds').child('members').child(newData.val()).child($uid).exists()))",
+              ".validate": "newData.isString()"
+            }
+          },
+          "members": {
+            "$gid": {
+              ".read": "auth != null && root.child('fruitLegends/v1/guilds').child('members').child($gid).child(auth.uid).exists()",
+              "$uid": {
+                ".write": "auth != null && ((!newData.exists() && (auth.uid === $uid || (root.child('fruitLegends/v1/guilds').child('info').child($gid).child('leader').val() === auth.uid)) && data.child('rank').val() !== 'Leader') || (!data.exists() && auth.uid === $uid && !root.child('fruitLegends/v1/guilds').child('affiliation').child($uid).exists() && ((root.child('fruitLegends/v1/guilds').child('info').child($gid).child('leader').val() === auth.uid) && newData.child('rank').val() === 'Leader' || root.child('fruitLegends/v1/guilds').child('invites').child($uid).child('guild').val() === $gid && newData.child('rank').val() === 'Member')) || (data.exists() && (root.child('fruitLegends/v1/guilds').child('info').child($gid).child('leader').val() === auth.uid) && data.child('rank').val() !== 'Leader' && newData.child('rank').val() !== 'Leader'))",
+                ".validate": "newData.hasChildren(['rank','name'])",
+                "rank": {
+                  ".validate": "newData.val() === 'Leader' || newData.val() === 'Officer' || newData.val() === 'Member'"
+                },
+                "name": {
+                  ".validate": "newData.isString() && newData.val().length <= 24"
+                },
+                "$other": {
+                  ".validate": "false"
+                }
+              }
+            }
+          },
+          "invites": {
+            "$uid": {
+              ".read": "auth != null && auth.uid === $uid",
+              ".write": "auth != null && ((!newData.exists() && auth.uid === $uid) || (newData.child('from').val() === auth.uid && !root.child('fruitLegends/v1/guilds').child('affiliation').child($uid).exists() && (root.child('fruitLegends/v1/guilds').child('members').child(newData.child('guild').val()).child(auth.uid).child('rank').val() === 'Leader' || root.child('fruitLegends/v1/guilds').child('members').child(newData.child('guild').val()).child(auth.uid).child('rank').val() === 'Officer')))",
+              ".validate": "newData.hasChildren(['guild','from','name'])",
+              "guild": {
+                ".validate": "newData.isString()"
+              },
+              "from": {
+                ".validate": "newData.val() === auth.uid"
+              },
+              "name": {
+                ".validate": "newData.isString() && newData.val().length <= 24"
+              },
+              "$other": {
+                ".validate": "false"
+              }
+            }
+          },
+          "progress": {
+            "$gid": {
+              ".read": "auth != null && root.child('fruitLegends/v1/guilds').child('members').child($gid).child(auth.uid).exists()",
+              "$uid": {
+                ".write": "auth != null && root.child('fruitLegends/v1/guilds').child('members').child($gid).child(auth.uid).exists() && auth.uid === $uid && newData.exists()",
+                "kill": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000 && (!data.exists() || newData.val() >= data.val())"
+                },
+                "boss": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000 && (!data.exists() || newData.val() >= data.val())"
+                },
+                "ore": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000 && (!data.exists() || newData.val() >= data.val())"
+                },
+                "wood": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000 && (!data.exists() || newData.val() >= data.val())"
+                },
+                "$other": {
+                  ".validate": "false"
+                }
+              }
+            }
+          },
+          "chat": {
+            "$gid": {
+              ".read": "auth != null && root.child('fruitLegends/v1/guilds').child('members').child($gid).child(auth.uid).exists() && query.limitToLast != null && query.limitToLast <= 30",
+              "$msg": {
+                ".write": "auth != null && root.child('fruitLegends/v1/guilds').child('members').child($gid).child(auth.uid).exists() && !data.exists() && newData.child('uid').val() === auth.uid",
+                ".validate": "newData.hasChildren(['uid','text','updatedAt'])",
+                "uid": {
+                  ".validate": "newData.val() === auth.uid"
+                },
+                "text": {
+                  ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
+                },
+                "updatedAt": {
+                  ".validate": "newData.val() === now"
+                },
+                "$other": {
+                  ".validate": "false"
                 }
               }
             }

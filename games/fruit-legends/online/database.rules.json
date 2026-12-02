@@ -194,6 +194,62 @@
               ".validate": false
             }
           }
+        },
+        "market": {
+          "listings": {
+            ".read": "auth != null && query.limitToLast != null && query.limitToLast <= 100",
+            "$id": {
+              ".write": "auth != null && ((!data.exists() && newData.child('owner').val() === auth.uid) || (data.child('owner').val() === auth.uid && !newData.exists()))",
+              ".validate": "newData.hasChildren(['owner','item','quantity','price','kind','createdAt'])",
+              "owner": {
+                ".validate": "newData.val() === auth.uid"
+              },
+              "item": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+              },
+              "quantity": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10000 && newData.val() % 1 === 0"
+              },
+              "price": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000000 && newData.val() % 1 === 0"
+              },
+              "kind": {
+                ".validate": "newData.val() === 'auction' || newData.val() === 'shop' || newData.val() === 'trade'"
+              },
+              "createdAt": {
+                ".validate": "newData.val() === now"
+              },
+              "$other": {
+                ".validate": "false"
+              }
+            }
+          },
+          "offers": {
+            "$seller": {
+              ".read": "auth != null && auth.uid === $seller",
+              "$listing": {
+                "$buyer": {
+                  ".write": "auth != null && ((!newData.exists() && (auth.uid === $seller || auth.uid === $buyer)) || (auth.uid === $buyer && auth.uid !== $seller && root.child('fruitLegends/v1/market/listings').child($listing).child('owner').val() === $seller))",
+                  ".validate": "newData.hasChildren(['buyer','item','price','createdAt'])",
+                  "buyer": {
+                    ".validate": "newData.val() === $buyer"
+                  },
+                  "item": {
+                    ".validate": "newData.val() === root.child('fruitLegends/v1/market/listings').child($listing).child('item').val()"
+                  },
+                  "price": {
+                    ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000000 && newData.val() % 1 === 0"
+                  },
+                  "createdAt": {
+                    ".validate": "newData.val() === now"
+                  },
+                  "$other": {
+                    ".validate": "false"
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

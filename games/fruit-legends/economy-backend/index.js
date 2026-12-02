@@ -14,6 +14,8 @@ exports.exchange=onCall({region:'europe-west1',enforceAppCheck:true},async req=>
  const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(id);
  const integer=(n,max)=>Number.isSafeInteger(n)&&n>0&&n<=max;
  const initial={gold:1000,ore:20,wood:20,essence:5};
+ if(action==='browse'){const q=await listings.where('status','==','open').limit(100).get();return q.docs.map(x=>({id:x.id,...x.data(),createdAt:null}));}
+ if(action==='history'){const [a,b]=await Promise.all([history.where('buyer','==',uid).limit(50).get(),history.where('seller','==',uid).limit(50).get()]);return [...a.docs,...b.docs].map(x=>({id:x.id,...x.data(),createdAt:null}));}
  return db.runTransaction(async tx=>{
   const w=wallet(uid),snap=await tx.get(w),balance=snap.exists?snap.data():initial;
   if(action==='wallet'){if(!snap.exists)tx.create(w,initial);return balance}

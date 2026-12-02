@@ -1,0 +1,17 @@
+{
+  "name": "fruit-legends-online",
+  "version": "0.14.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.0",
+    "ws": "^8.18.0"
+  }
+}

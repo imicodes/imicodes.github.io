@@ -42,6 +42,39 @@
               ".validate": false
             }
           }
+        },
+        "world": {
+          ".read": "auth != null",
+          "enemies": {
+            "$id": {
+              ".write": "auth != null && $id.matches(/^[0-9]{1,2}$/) && newData.exists()",
+              ".validate": "newData.hasChildren(['hp','until']) && newData.child('hp').isNumber() && newData.child('hp').val() >= 0 && newData.child('hp').val() <= 10000 && newData.child('until').isNumber() && newData.child('until').val() >= 0 && newData.child('until').val() <= now + 15000",
+              "hp": {
+                ".validate": "newData.isNumber()"
+              },
+              "until": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "nodes": {
+            "$id": {
+              ".write": "auth != null && $id.matches(/^[0-9]{1,2}$/) && newData.exists() && (!data.exists() || data.child('until').val() <= now)",
+              ".validate": "newData.hasChildren(['hp','until']) && newData.child('hp').val() === 0 && newData.child('until').isNumber() && newData.child('until').val() > now && newData.child('until').val() <= now + 28000",
+              "hp": {
+                ".validate": "newData.isNumber()"
+              },
+              "until": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
         }
       }
     }

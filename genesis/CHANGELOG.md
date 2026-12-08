@@ -34,3 +34,9 @@
 - Buildable schools accelerate children's education; inspector displays education and inherited credits. Death transfers balances to living children and partner, or treasury if no heirs. Ancestor traversal prevents partnerships between known blood relatives. Newborns no longer age on their birth tick.
 - JavaScript harness: 2,880 ticks, controlled old-age death, child education reached 100, child inherited 17 credits, total currency conserved at 900.
 - Limitations: schools do not require teachers, inheritance is cash only, no qualifications or pregnancy yet. Browser/deployment not verified. Next: businesses, contracts, market orders, infrastructure and remaining roadmap.
+
+## Infrastructure — 2026-12-08
+- Added water-only bridge placement, wooden bridge rendering, construction from adjacent accessible tiles and traversal over completed bridges.
+- Builders now select reachable unfinished sites and approaches by BFS distance, allowing sequential construction across wider rivers; unreachable sites no longer monopolize builders.
+- Three JavaScript harness assertions passed: near-bank bridge selected first, second span becomes reachable after completion, and far-bank cabin becomes reachable after both spans complete. This tests selection, not full construction or browser interaction.
+- Limitations: no roads or transport networks yet; other jobs still use proximity-based target selection. Browser and live deployment unverified. Local offline catch-up remains bounded; GitHub Pages cannot run an authoritative always-on simulation. Next: full construction regression, private businesses, employment contracts, market orders and remaining roadmap.

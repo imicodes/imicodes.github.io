@@ -23,3 +23,9 @@
 - Added industry UI, citizen balances, treasury statistics, recipe chains, winter crop slowdown and diligence-linked energy use. Existing saves migrate automatically.
 - Executed two 1,000-tick simulation smoke tests from committed source: baseline and industrial colony with completed production buildings and assigned workers. Both retained 20 survivors and conserved total currency; industrial test produced 120 tools and 366 paid trades with nonnegative resources.
 - Limitations: tests use a JavaScript harness stripping module export keywords, not a browser; industry test preplaces completed buildings. Deployment and UI interaction not verified. Shared inventory, simplistic wages and prices, no individual business accounts, no private ownership. Next: business accounts, employment contracts, market orders, relationships and generation systems. All 46 systems remain the overall target.
+
+## Society and generations — 2026-12-08
+- Added social needs, autonomous socializing, reciprocal relationship scores, adult partnerships, family parent IDs, births constrained by housing and supplies, aging and old-age death, bounded personal memories and child learning instead of employment.
+- Inspector displays social needs, age, partners, parents, children, strongest relationships and memories; roster updates on births. Existing saves migrate.
+- Simulation harness: 3,000 ticks retained 20 citizens, generated 134 directed relationship entries and conserved 900 credits. Birth scenario tested with prearranged partners and completed housing.
+- Limitations: simplified annual cycle (12 game days), no pregnancy, inheritance, extended kinship checks, schools or interactive family graph yet. Business ownership and market orders still outstanding. Browser/deployment not verified. Next: private businesses and contracts, education, inheritance, infrastructure and remaining roadmap.

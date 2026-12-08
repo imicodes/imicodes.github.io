@@ -16,3 +16,10 @@
 - Added warehouse capacity, crop harvest cycles and artisan tool production consuming wood and stone. Existing stock is retained even if above capacity.
 - UI exposes resource capacity, housing, happiness, XP and artisan assignment.
 - Limitations: shared inventories, no physical logistics, traits do not yet drive decisions, crop cycles are work-based not seasonal. Browser and runtime tests not yet executed. Next: test production balance and introduce industry and economic transactions.
+
+## Industry and colony economy — 2026-12-08
+- Added ore extraction, sawmill planks, smelter metal and workshop tools with input/output recipes, capacity checks and assignable jobs.
+- Added market building, scarcity-based food/water prices, citizen balances, treasury-funded wages and market revenue. Unaffordable essentials remain free rationed supplies; no private businesses or order book yet.
+- Added industry UI, citizen balances, treasury statistics, recipe chains, winter crop slowdown and diligence-linked energy use. Existing saves migrate automatically.
+- Executed two 1,000-tick simulation smoke tests from committed source: baseline and industrial colony with completed production buildings and assigned workers. Both retained 20 survivors and conserved total currency; industrial test produced 120 tools and 366 paid trades with nonnegative resources.
+- Limitations: tests use a JavaScript harness stripping module export keywords, not a browser; industry test preplaces completed buildings. Deployment and UI interaction not verified. Shared inventory, simplistic wages and prices, no individual business accounts, no private ownership. Next: business accounts, employment contracts, market orders, relationships and generation systems. All 46 systems remain the overall target.

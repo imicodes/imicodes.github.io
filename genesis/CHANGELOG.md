@@ -29,3 +29,8 @@
 - Inspector displays social needs, age, partners, parents, children, strongest relationships and memories; roster updates on births. Existing saves migrate.
 - Simulation harness: 3,000 ticks retained 20 citizens, generated 134 directed relationship entries and conserved 900 credits. Birth scenario tested with prearranged partners and completed housing.
 - Limitations: simplified annual cycle (12 game days), no pregnancy, inheritance, extended kinship checks, schools or interactive family graph yet. Business ownership and market orders still outstanding. Browser/deployment not verified. Next: private businesses and contracts, education, inheritance, infrastructure and remaining roadmap.
+
+## Education and inheritance — 2026-12-08
+- Buildable schools accelerate children's education; inspector displays education and inherited credits. Death transfers balances to living children and partner, or treasury if no heirs. Ancestor traversal prevents partnerships between known blood relatives. Newborns no longer age on their birth tick.
+- JavaScript harness: 2,880 ticks, controlled old-age death, child education reached 100, child inherited 17 credits, total currency conserved at 900.
+- Limitations: schools do not require teachers, inheritance is cash only, no qualifications or pregnancy yet. Browser/deployment not verified. Next: businesses, contracts, market orders, infrastructure and remaining roadmap.

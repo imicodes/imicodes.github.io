@@ -1,5 +1,9 @@
 # Frontier changelog
 
+## Audio lifecycle hardening
+
+- Audio lifecycle hardening: clamp invalid volume settings, suppress duplicate pending playback requests, pause all clips when hidden, and tolerate absent menu elements. Mock Audio/DOM regression passed for autoplay gating, volume clamping, mining effect, hidden-tab suspension and no effect replay on visibility restore. Real browser audio balance and resume behavior remain unverified.
+
 ## Flight rendering hotfix
 
 - Aligned ship heading and engine exhaust to the imported hulls. Docked player ships no longer emit exhaust.

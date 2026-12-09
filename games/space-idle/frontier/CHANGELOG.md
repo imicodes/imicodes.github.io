@@ -1,5 +1,9 @@
 # Frontier changelog
 
+## Cloud rollback protection
+
+- Cloud restore guard (2026-12-09): explicit confirmation when local victories or XP exceed cloud values; cancellation retains local state with cloud sync disabled. A local recovery snapshot is required before cloud restore; storage failure aborts restore. Five pure decision cases passed before commit d3e25701. Authenticated browser integration, other progress dimensions, revision-aware reconciliation and recovery UI remain open. No schema or Firebase rules changed.
+
 ## Local persistence resilience
 
 - Local save failure warning is deduplicated and clears after a successful retry. Mock storage/DOM regression passed for legacy save loading, repeated quota failures, preservation of prior stored progress, and recovery. Browser visual and actual storage-denial tests remain open.

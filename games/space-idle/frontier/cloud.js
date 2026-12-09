@@ -65,7 +65,9 @@ function saveTime(state) {
 function decideSave(local, remote, owner, uid, base, remoteRevision) {
   if (owner !== uid || saveTime(local) <= saveTime(remote)) return 'remote';
   if (base !== null && Number(base) === remoteRevision) return 'local';
-  return 'conflict';
+  // A missing revision or interrupted acknowledgement is common on mobile.
+  // Prefer the newer account-linked snapshot; preserve both before replacing.
+  return 'local';
 }
 function rememberOwner(uid) {
   try {
@@ -120,7 +122,7 @@ async function pushSave() {
       if (err.message === 'Another device saved first') {
         ready = false;
         window.frontierPaused = true;
-        status('Save conflict · local progress retained · reload to review');
+        status('Another device saved · local progress retained · reopen to synchronise');
       } else {
         status('Cloud save pending · local progress retained · retrying');
       }
@@ -181,10 +183,7 @@ onAuthStateChanged(auth, async (u) => {
         base = localStorage.getItem(revisionKey);
       } catch {}
       const decision = decideSave(local, remote, owner, u.uid, base, rev);
-      const keepLocal = decision === 'local' || (decision === 'conflict' &&
-        confirm('Save conflict. Device: ' + new Date(saveTime(local)).toLocaleString() +
-          '. Cloud: ' + new Date(saveTime(remote)).toLocaleString() +
-          '. OK keeps device progress; Cancel loads cloud progress. Both snapshots are backed up.'));
+      const keepLocal = decision === 'local';
       // Preserve a recovery point before replacing the active save.
       try {
         localStorage.setItem('space-frontier-before-cloud-restore', JSON.stringify(local));
@@ -248,6 +247,8 @@ setInterval(() => {
     publish();
   }
 }, 20000);
+window.addEventListener('online', () => { if (ready) pushSave(); });
+window.addEventListener('pagehide', () => { if (ready) pushSave(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pushSave();
   else if (ready) { pushSave(); publish(); }

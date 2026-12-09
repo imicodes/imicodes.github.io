@@ -56,6 +56,7 @@ let user = null,
   lastSave = 0;
 const cloud = () => window.frontierCloud,
   saveRef = (u) => doc(db, 'frontierPlayers', u.uid);
+function shouldReview(local,remote){return !!local && !!remote && (Number(local.kills||0)>Number(remote.kills||0)||Number(local.xp||0)>Number(remote.xp||0));}
 function display() {
   let me = cloud().presence(),
     list = Object.entries(players).filter(
@@ -148,7 +149,25 @@ onAuthStateChanged(auth, async (u) => {
     if (e !== epoch) return;
     rev = d.data()?.revision || 0;
     if (d.exists()) {
-      cloud().restore(d.data().state);
+      const local = cloud().snapshot(), remote = d.data().state;
+      if (shouldReview(local, remote)) {
+        // Never replace potentially newer progress without explicit consent.
+        // Do not upload unverified local progress to another account.
+        if (!confirm('Your local game has more victories or experience than the cloud save. Load the cloud version anyway? Cancel to keep local progress without cloud sync.')) {
+          status('Cloud restore cancelled · local progress retained · sign out or reload to review');
+          window.frontierPaused = false;
+          return;
+        }
+      }
+      // Preserve a recovery point before replacing the active save.
+      try {
+        localStorage.setItem('space-frontier-before-cloud-restore', JSON.stringify(local));
+      } catch {
+        status('Cloud restore paused: unable to back up local progress');
+        window.frontierPaused = false;
+        return;
+      }
+      cloud().restore(remote);
     } else {
       if (!confirm('No cloud save exists. Link the current local game to this Google account?')) {
         await signOut(auth);

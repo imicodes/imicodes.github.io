@@ -52,3 +52,8 @@
 - Business ownership passes to a living partner or adult child; otherwise the business is liquidated into the treasury and contracts cleared. Succession also works for owners with no personal cash.
 - JavaScript harness executed from the proposed source: succession, stale contract cleanup, liquidation and 1,000 simulation ticks passed; total currency remained 900 credits. Harness strips module export keywords; browser and deployment not verified.
 - Interim policy: minors cannot inherit operating businesses, no sale or ownership shares, and liquidation transfers capital to treasury rather than minor heirs. Next: enterprise UI, private inventory and market orders, broader regression tests and remaining roadmap.
+
+## Private inventories and procurement — 2026-12-09
+- Enterprise management and manual release preferences from earlier commits are now documented. Private firms hold their own stock, purchase inputs from the treasury, pay workers, and attempt to sell finished goods back to public stock. Manual buy/sell controls expose stock and purchases. Liquidation returns inventory to public stock.
+- JavaScript harness tested input purchase, production, sale and 1,000 ticks with nonnegative public resources and 900 conserved credits. Browser and deployment not verified.
+- Interim policy: 120 units per private commodity, treasury counterparty only, automatic sales at scarcity prices, liquidation may exceed public storage to avoid deleting goods. No peer-to-peer order book yet. Next: market orders, working capital and broader economic balance, regression tests and remaining roadmap.

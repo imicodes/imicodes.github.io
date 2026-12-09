@@ -57,19 +57,24 @@ let user = null,
 const cloud = () => window.frontierCloud,
   saveRef = (u) => doc(db, 'frontierPlayers', u.uid);
 const ownerKey = 'space-frontier-cloud-owner';
-function shouldReview(local, remote) {
-  return !!local && !!remote && (Number(local.last || 0) > Number(remote.last || 0) ||
-    Number(local.kills || 0) > Number(remote.kills || 0) ||
-    Number(local.xp || 0) > Number(remote.xp || 0));
+const revisionKey = 'space-frontier-cloud-revision';
+function saveTime(state) {
+  const t = Number(state?.last);
+  return Number.isFinite(t) && t > 0 ? t : 0;
 }
-function chooseLocal(local, remote, owner, uid) {
-  return owner === uid && shouldReview(local, remote);
+function decideSave(local, remote, owner, uid, base, remoteRevision) {
+  if (owner !== uid || saveTime(local) <= saveTime(remote)) return 'remote';
+  if (base !== null && Number(base) === remoteRevision) return 'local';
+  return 'conflict';
 }
 function rememberOwner(uid) {
-  try { localStorage.setItem(ownerKey, uid); } catch {}
+  try {
+    localStorage.setItem(ownerKey, uid);
+    localStorage.setItem(revisionKey, String(rev));
+  } catch {}
 }
 function forgetOwner() {
-  try { localStorage.removeItem(ownerKey); } catch {}
+  try { localStorage.removeItem(ownerKey); localStorage.removeItem(revisionKey); } catch {}
 }
 function display() {
   let me = cloud().presence(),
@@ -106,6 +111,7 @@ async function pushSave() {
     });
     if (e === epoch) {
       rev++;
+      rememberOwner(u.uid);
       lastSave = Date.now();
       status('Cloud synced · ' + new Date().toLocaleTimeString());
     }
@@ -169,21 +175,16 @@ onAuthStateChanged(auth, async (u) => {
     rev = d.data()?.revision || 0;
     if (d.exists()) {
       const local = cloud().snapshot(), remote = d.data().state;
-      let owner = null;
-      try { owner = localStorage.getItem(ownerKey); } catch {}
-      const keepLocal = chooseLocal(local, remote, owner, u.uid) &&
-        confirm('Local progress may be newer. Local victories: ' + local.kills +
-          ', cloud victories: ' + remote.kills +
-          '. OK keeps the entire local save and uploads it. Cancel reviews the cloud version.');
-      if (!keepLocal && shouldReview(local, remote)) {
-        // Never replace potentially newer progress without explicit consent.
-        // Do not upload unverified local progress to another account.
-        if (!confirm('Your local game may contain newer progress than the cloud save. Load the cloud version anyway? Cancel to keep local progress without cloud sync.')) {
-          status('Cloud restore cancelled · local progress retained · sign out or reload to review');
-          window.frontierPaused = false;
-          return;
-        }
-      }
+      let owner = null, base = null;
+      try {
+        owner = localStorage.getItem(ownerKey);
+        base = localStorage.getItem(revisionKey);
+      } catch {}
+      const decision = decideSave(local, remote, owner, u.uid, base, rev);
+      const keepLocal = decision === 'local' || (decision === 'conflict' &&
+        confirm('Save conflict. Device: ' + new Date(saveTime(local)).toLocaleString() +
+          '. Cloud: ' + new Date(saveTime(remote)).toLocaleString() +
+          '. OK keeps device progress; Cancel loads cloud progress. Both snapshots are backed up.'));
       // Preserve a recovery point before replacing the active save.
       try {
         localStorage.setItem('space-frontier-before-cloud-restore', JSON.stringify(local));

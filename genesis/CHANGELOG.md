@@ -45,3 +45,10 @@
 - Completed industrial buildings can acquire citizen owners with a 10-credit capital transfer. Daily matching assigns eligible existing industry workers to a private workplace. Private production receives a two-credit treasury purchase and pays one credit from the business account; public work retains treasury wages.
 - Existing saves require no new mandatory fields. Currency accounting must now include business balances.
 - Limitations: fixed-price public procurement and shared material inventory, no market orders, ownership succession, contract cancellation or enterprise UI yet. Runtime and deployment tests not executed in this batch. Next: test conservation including business balances, handle stale contracts and deceased owners, expose accounts and contracts in UI, then implement market orders.
+
+
+## Enterprise lifecycle — 2026-12-09
+- Contracts are cleared when a worker dies, changes occupation, or their private workplace becomes invalid. Added cancellation and total currency helpers.
+- Business ownership passes to a living partner or adult child; otherwise the business is liquidated into the treasury and contracts cleared. Succession also works for owners with no personal cash.
+- JavaScript harness executed from the proposed source: succession, stale contract cleanup, liquidation and 1,000 simulation ticks passed; total currency remained 900 credits. Harness strips module export keywords; browser and deployment not verified.
+- Interim policy: minors cannot inherit operating businesses, no sale or ownership shares, and liquidation transfers capital to treasury rather than minor heirs. Next: enterprise UI, private inventory and market orders, broader regression tests and remaining roadmap.

@@ -40,3 +40,8 @@
 - Builders now select reachable unfinished sites and approaches by BFS distance, allowing sequential construction across wider rivers; unreachable sites no longer monopolize builders.
 - Three JavaScript harness assertions passed: near-bank bridge selected first, second span becomes reachable after completion, and far-bank cabin becomes reachable after both spans complete. This tests selection, not full construction or browser interaction.
 - Limitations: no roads or transport networks yet; other jobs still use proximity-based target selection. Browser and live deployment unverified. Local offline catch-up remains bounded; GitHub Pages cannot run an authoritative always-on simulation. Next: full construction regression, private businesses, employment contracts, market orders and remaining roadmap.
+
+## Enterprise foundation — 2026-12-09
+- Completed industrial buildings can acquire citizen owners with a 10-credit capital transfer. Daily matching assigns eligible existing industry workers to a private workplace. Private production receives a two-credit treasury purchase and pays one credit from the business account; public work retains treasury wages.
+- Existing saves require no new mandatory fields. Currency accounting must now include business balances.
+- Limitations: fixed-price public procurement and shared material inventory, no market orders, ownership succession, contract cancellation or enterprise UI yet. Runtime and deployment tests not executed in this batch. Next: test conservation including business balances, handle stale contracts and deceased owners, expose accounts and contracts in UI, then implement market orders.

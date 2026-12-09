@@ -30,8 +30,27 @@ try {
   if (v && v.cargo && v.jobs) s = { ...s, ...v };
 } catch (e) {}
 
+// Keep local persistence status separate from cloud sync status.
+let localSaveWarning = null;
+function reportLocalSaveFailure() {
+  if (localSaveWarning) return;
+  const warning = document.createElement('p');
+  warning.setAttribute('role', 'alert');
+  warning.textContent = 'Local save failed. Keep this tab open, free browser storage or allow site storage, and wait for saving to retry. Cloud sync status is separate.';
+  warning.style.cssText = 'position:fixed;bottom:5rem;left:1rem;right:1rem;z-index:1000;padding:1rem;background:#44251b;color:#fff;border:1px solid #ffb86c;border-radius:8px';
+  document.body.appendChild(warning);
+  localSaveWarning = warning;
+}
 function save() {
   try {
     localStorage.setItem(key, JSON.stringify(s));
-  } catch {}
+  } catch {
+    reportLocalSaveFailure();
+    return false;
+  }
+  if (localSaveWarning) {
+    localSaveWarning.remove();
+    localSaveWarning = null;
+  }
+  return true;
 }

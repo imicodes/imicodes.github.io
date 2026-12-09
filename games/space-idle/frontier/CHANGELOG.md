@@ -1,0 +1,19 @@
+# Frontier changelog
+
+## v5.0 development preview
+
+- Added a full-screen cinematic menu, locally hosted fonts, a persistent resource bar, grouped navigation, and five mobile navigation categories.
+- Integrated licensed GLB ships and station equipment, planetary and Milky Way textures, and sampled audio with separate mix controls.
+- Added a connected production graph, galaxy overlays and multi-jump routing, a searchable exchange and regional comparisons, and an interactive technology tree.
+- Expanded the commander’s quarters, added selectable ambient camera views, and exposed interface scaling.
+- Moved rendering, cloud integration, save functions, fleet helpers, economy helpers, audio, and shared styles out of the HTML.
+- Preserved the existing local save key, database collections, systems and links. Verification and remaining release items are tracked in [V5-ACCEPTANCE.md](V5-ACCEPTANCE.md). The detailed visual overhaul and live authenticated regressions remain open.
+
+## v4.9.0
+
+- Added fleet previews, mining telemetry, industry valuation, galaxy zoom, market history, skill progression, station interiors and audio feedback.
+- Updated the command layout, commander quarters, ambient viewing, and graphics controls.
+
+## v4.1
+
+- Added procedural planetary biomes, cloud layers, distant nebulae, orbital stations, animated traffic and mineral seams.

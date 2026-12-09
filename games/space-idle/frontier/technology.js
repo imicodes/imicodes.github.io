@@ -1,0 +1,309 @@
+/* Research lattice over the existing training queue and saved skill levels. */
+const FrontierTechnology = (() => {
+  const tracks = [
+    {
+      name: 'Industrial systems',
+      tone: 'amber',
+      paths: [
+        ['Mining', 'Industry'],
+        ['Mining', 'Science'],
+      ],
+    },
+    {
+      name: 'Fleet tactics',
+      tone: 'cyan',
+      paths: [
+        ['Command', 'Leadership'],
+        ['Command', 'Engineering'],
+        ['Command', 'Trade'],
+      ],
+    },
+    {
+      name: 'Weapons development',
+      tone: 'violet',
+      paths: [
+        ['Combat', 'Gunnery', 'Missiles'],
+        ['Combat', 'Gunnery', 'Drones'],
+      ],
+    },
+  ];
+  const prerequisites = {
+    Industry: 'Mining',
+    Science: 'Mining',
+    Leadership: 'Command',
+    Engineering: 'Command',
+    Trade: 'Command',
+    Gunnery: 'Combat',
+    Missiles: 'Gunnery',
+    Drones: 'Gunnery',
+  };
+  const benefits = {
+    Mining: 'Adds 15 percentage points to the mining yield multiplier per level.',
+    Industry:
+      'Reduces base manufacturing time by 3 percentage points per level, subject to the existing minimum duration.',
+    Science: 'Shortens relic surveys by 5% of base scan time per level.',
+    Command: 'Unlocks boarding for advanced ship classes at the levels shown below.',
+    Leadership: 'Raises NPC fleet capacity by one pilot per level.',
+    Engineering: 'Regenerates one additional capacitor point per combat round per level.',
+    Trade:
+      'Reveals one additional profitable destination per level in the exchange, up to the number of regions.',
+    Combat: 'Adds 8 percentage points to the combat power multiplier per level.',
+    Gunnery: 'Adds 4 percentage points to the combat power multiplier per level.',
+    Missiles: 'Adds two damage per missile ammunition unit fired per level.',
+    Drones: 'Adds one damage per drone bay per level.',
+  };
+  const e = (value) =>
+    String(value).replace(
+      /[&<>"']/g,
+      (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch],
+    );
+  const format = new Intl.NumberFormat();
+  function prerequisiteMet(skill, levels) {
+    const prior = prerequisites[skill];
+    return !prior || (levels[skill] || 0) > 0 || (levels[prior] || 0) >= 1;
+  }
+  function explorationTime(base, level = 0) {
+    return base * (1 - Math.max(0, Math.min(10, level)) * 0.05);
+  }
+  function duration(seconds) {
+    if (seconds < 60) return seconds + 's';
+    const minutes = Math.floor(seconds / 60);
+    const remainder = seconds % 60;
+    return minutes + 'm' + (remainder ? ' ' + remainder + 's' : '');
+  }
+
+  function install(api) {
+    let selection = 'Mining';
+    let mounted;
+    let currentGraph;
+
+    function mount(host) {
+      if (mounted === host) return;
+      mounted = host;
+      currentGraph = '';
+      host.innerHTML =
+        '<header class="tech-head"><div><p>Research laboratory</p><h2>Technology tree</h2></div><span data-tech-summary></span></header>' +
+        '<div class="tech-layout"><div class="tech-graph" data-tech-graph></div><aside class="tech-sidebar"><section data-tech-details></section>' +
+        '<section class="tech-training"><h3>Offline training queue</h3><ol data-tech-queue></ol></section></aside></div>';
+      host.addEventListener('click', (event) => {
+        if (window.frontierPaused) return;
+        const node = event.target.closest('[data-tech-node]');
+        if (node) {
+          selection = node.dataset.techNode;
+          refresh(host);
+          host.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+        }
+      });
+      host.addEventListener('keydown', (event) => {
+        if (
+          !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key) ||
+          !event.target.matches('[data-tech-node]')
+        )
+          return;
+        const nodes = [...host.querySelectorAll('[data-tech-node]')];
+        const direction = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
+        const node = nodes[(nodes.indexOf(event.target) + direction + nodes.length) % nodes.length];
+        event.preventDefault();
+        node.click();
+      });
+    }
+
+    function refresh(host) {
+      if (!host) return;
+      mount(host);
+      const state = api.state();
+      const levels = state.skills;
+      const queue = api.queue();
+      const skill = selection;
+      const level = levels[skill] || 0;
+      const prereq = prerequisiteMet(skill, levels);
+      const queued = queue.some((row) => row.k === skill);
+      const names = Object.keys(levels);
+      const total = Object.values(levels).reduce((sum, lvl) => sum + (Number(lvl) || 0), 0);
+      host.querySelector('[data-tech-summary]').textContent =
+        total + ' levels trained · ' + format.format(state.credits) + ' CR';
+      const graphKey = JSON.stringify([levels, queue.map((row) => row.k), skill]);
+      if (currentGraph !== graphKey) {
+        currentGraph = graphKey;
+        const oldFocus = host.contains(document.activeElement)
+          ? document.activeElement.dataset.techNode
+          : '';
+        const known = tracks.flatMap((track) => track.paths.flat());
+        const extras = names.filter((key) => !known.includes(key));
+        const allTracks = extras.length
+          ? tracks.concat({
+              name: 'Additional training',
+              tone: 'cyan',
+              paths: extras.map((key) => [key]),
+            })
+          : tracks;
+        host.querySelector('[data-tech-graph]').innerHTML = allTracks
+          .map((track) => {
+            const tiers = Array.from(
+              { length: Math.max(...track.paths.map((path) => path.length)) },
+              (_, depth) => {
+                const keys = [...new Set(track.paths.map((path) => path[depth]).filter(Boolean))];
+                if (keys.length < 2) return keys;
+                return keys.sort((key, other) =>
+                  Math.sign(
+                    track.paths.findIndex((path) => path[depth] === key) -
+                      track.paths.findIndex((path) => path[depth] === other),
+                  ),
+                );
+              },
+            );
+            const node = (key) => {
+              const lv = levels[key] || 0;
+              const scheduled = queue.some((row) => row.k === key);
+              const unlocked = prerequisiteMet(key, levels);
+              const status = scheduled
+                ? 'Queued'
+                : lv === 10
+                  ? 'Mastered'
+                  : !unlocked
+                    ? 'Prerequisite'
+                    : lv
+                      ? 'Trained'
+                      : 'Available';
+              return (
+                '<button class="tech-node" type="button" data-tech-node="' +
+                e(key) +
+                '" aria-pressed="' +
+                (skill === key) +
+                '" data-status="' +
+                status +
+                '"><strong>' +
+                e(key) +
+                '</strong><span>Level ' +
+                lv +
+                ' / 10</span><small>' +
+                status +
+                '</small></button>'
+              );
+            };
+            return (
+              '<section class="tech-track" data-tech-tone="' +
+              track.tone +
+              '"><h3>' +
+              track.name +
+              '</h3><div class="tech-tiers">' +
+              tiers
+                .map(
+                  (keys, i) =>
+                    '<div class="tech-tier" data-tech-connected="' +
+                    (i > 0) +
+                    '" data-tech-branch="' +
+                    (keys.length > 1) +
+                    '">' +
+                    keys.map(node).join('') +
+                    '</div>',
+                )
+                .join('') +
+              '</div></section>'
+            );
+          })
+          .join('');
+        if (oldFocus)
+          [...host.querySelectorAll('[data-tech-node]')]
+            .find((el) => el.dataset.techNode === oldFocus)
+            ?.focus({ preventScroll: true });
+      }
+
+      const nextTime = api.time(skill);
+      const nextCost = api.cost(skill);
+      const reason =
+        level >= 10
+          ? 'Maximum level reached.'
+          : queued
+            ? 'This skill is in the training queue.'
+            : !prereq
+              ? 'Requires ' + prerequisites[skill] + ' level 1.'
+              : queue.length >= 5
+                ? 'The five-slot queue is full.'
+                : state.credits < nextCost
+                  ? 'Insufficient credits.'
+                  : '';
+      const unlocks =
+        skill === 'Command'
+          ? Object.entries(api.newShips)
+              .sort((a, b) => a[1][6] - b[1][6])
+              .map(
+                ([name, spec]) =>
+                  '<li>' +
+                  e(name) +
+                  ' <span>Level ' +
+                  spec[6] +
+                  ' · ' +
+                  (level >= spec[6] ? 'Unlocked' : 'Locked') +
+                  '</span></li>',
+              )
+              .join('')
+          : '';
+      const details =
+        '<h3>' +
+        e(skill) +
+        '</h3><p>' +
+        e(benefits[skill] || 'Saved training progression.') +
+        '</p>' +
+        '<progress value="' +
+        level +
+        '" max="10" aria-label="' +
+        e(skill) +
+        ' level"></progress>' +
+        '<p>Level ' +
+        level +
+        ' of 10</p>' +
+        (prerequisites[skill]
+          ? '<p>Prerequisite: ' +
+            e(prerequisites[skill]) +
+            ' level 1 · ' +
+            (levels[prerequisites[skill]] >= 1
+              ? 'Satisfied'
+              : prereq
+                ? 'Existing training retained'
+                : 'Pending') +
+            '</p>'
+          : '') +
+        (unlocks ? '<ul class="tech-unlocks">' + unlocks + '</ul>' : '') +
+        (level < 10
+          ? '<dl><div><dt>Next level</dt><dd>' +
+            duration(nextTime) +
+            '</dd></div><div><dt>Training cost</dt><dd>' +
+            format.format(nextCost) +
+            ' CR</dd></div></dl>'
+          : '') +
+        '<button type="button" data-a="train:' +
+        e(skill) +
+        '" ' +
+        (reason ? 'disabled' : '') +
+        '>Queue level ' +
+        Math.min(10, level + 1) +
+        '</button>' +
+        (reason ? '<p>' + e(reason) + '</p>' : '');
+      const panel = host.querySelector('[data-tech-details]');
+      if (panel.dataset.markup !== details) {
+        panel.innerHTML = details;
+        panel.dataset.markup = details;
+      }
+      const now = Date.now();
+      host.querySelector('[data-tech-queue]').innerHTML =
+        queue
+          .map(
+            (row, index) =>
+              '<li><strong>' +
+              e(row.k) +
+              '</strong><span>' +
+              (index === 0 ? 'Training' : 'Scheduled') +
+              ' · ' +
+              duration(Math.max(0, Math.ceil((row.end - now) / 1000))) +
+              ' until complete</span></li>',
+          )
+          .join('') || '<li>No training scheduled.</li>';
+    }
+
+    return { refresh };
+  }
+
+  return { install, prerequisiteMet, explorationTime };
+})();
+if (typeof module === 'object') module.exports = FrontierTechnology;

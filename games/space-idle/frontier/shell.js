@@ -1,0 +1,142 @@
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const groups = [
+    ['Navigate', '◉', ['Galaxy', 'Exploration']],
+    ['Station', '⌂', ['Station', 'Hangar', 'Fitting', 'Market']],
+    ['Industry', '◇', ['Mining', 'Refinery', 'Industry']],
+    ['Operations', '⚑', ['Operations', 'Combat', 'Career']],
+    ['Commander', '✧', ['Quarters', 'Skills']],
+  ];
+  const groupFor = (tab) => groups.findIndex(([, , tabs]) => tabs.includes(tab));
+  let shown = -1;
+  let ambientStart = 0;
+  const cameras = ['Current system', 'Orbital station', 'Planet approach', 'Mining belt'];
+  const $menu = () => $('premiumMenu');
+  function update({ tab, system, credits, cargo, capacity, jobs, docked }) {
+    document.body.dataset.section = tab.toLowerCase();
+    const values = [
+      system,
+      credits + ' CR',
+      cargo + ' / ' + capacity,
+      jobs ? jobs + ' active' : docked ? 'Docked' : 'In orbit',
+    ];
+    $('frontierResources')
+      .querySelectorAll('strong')
+      .forEach((el, i) => {
+        if (el.textContent !== values[i]) el.textContent = values[i];
+      });
+    const active = groupFor(tab);
+    $('frontierMobile')
+      .querySelectorAll('button')
+      .forEach((el, i) => {
+        el.classList.toggle('active', i === active);
+        el.setAttribute('aria-expanded', String(i === shown));
+      });
+  }
+  function mount() {
+    $('frontierMobile').innerHTML = groups
+      .map(
+        ([name, icon], i) =>
+          '<button type="button" data-group="' +
+          i +
+          '" aria-controls="frontierSections" aria-expanded="false"><span aria-hidden="true">' +
+          icon +
+          '</span>' +
+          name +
+          '</button>',
+      )
+      .join('');
+    $('frontierMobile').addEventListener('click', (e) => {
+      const button = e.target.closest('button[data-group]');
+      if (!button) return;
+      const next = Number(button.dataset.group);
+      setGroup(next === shown ? -1 : next);
+    });
+    $('frontierSections').addEventListener('click', (e) => {
+      if (e.target.closest('[data-tab]')) setGroup(-1);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && shown >= 0) {
+        const button = $('frontierMobile').querySelector('[data-group="' + shown + '"]');
+        setGroup(-1);
+        button.focus();
+      }
+    });
+    $('menuAccount').addEventListener('click', () => {
+      $menu().close();
+      const signIn = $('frontierLogin');
+      (signIn.hidden ? $('frontierLogout') : signIn).focus();
+      $('onlinePanel').scrollIntoView({ block: 'nearest' });
+    });
+    $('menuHelp').addEventListener('click', () => {
+      $menu().close();
+      document.querySelector('#nav [data-tab="Career"]').click();
+    });
+    $('ambientLocation').innerHTML = cameras
+      .map((name, i) => '<option value="' + i + '">' + name + '</option>')
+      .join('');
+    $('ambientOpen').addEventListener('click', () => {
+      ambientStart = performance.now();
+    });
+    $('ambientLocation').addEventListener('change', () => {
+      ambientStart = performance.now();
+    });
+    $('ambientAuto').addEventListener('change', () => {
+      ambientStart = performance.now();
+    });
+    matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () =>
+      window.frontierApplyVisual?.(),
+    );
+    $('menuOpen').addEventListener('click', () => setGroup(-1));
+  }
+  function setGroup(index) {
+    shown = index;
+    const panel = $('frontierSections');
+    panel.hidden = index < 0;
+    panel.innerHTML =
+      index < 0
+        ? ''
+        : groups[index][2]
+            .map((tab) => '<button type="button" data-tab="' + tab + '">' + tab + '</button>')
+            .join('');
+    $('frontierMobile')
+      .querySelectorAll('button')
+      .forEach((el, i) => el.setAttribute('aria-expanded', String(i === shown)));
+  }
+  function navHTML(tabs, active) {
+    return groups
+      .map(
+        ([name, icon, list]) =>
+          '<div class="nav-group"><small>' +
+          name +
+          '</small>' +
+          list
+            .filter((tab) => tabs.includes(tab))
+            .map(
+              (tab) =>
+                '<button data-tab="' +
+                tab +
+                '" class="' +
+                (tab === active ? 'active' : '') +
+                '" aria-pressed="' +
+                (tab === active) +
+                '"><span aria-hidden="true">' +
+                icon +
+                '</span>' +
+                tab +
+                '</button>',
+            )
+            .join('') +
+          '</div>',
+      )
+      .join('');
+  }
+  function cameraAt(ms) {
+    if (!document.body.classList.contains('ambient')) return null;
+    const selected = Number($('ambientLocation').value);
+    const cycle = $('ambientAuto').checked && !window.frontierVisual.reduceMotion;
+    return cycle ? (selected + Math.floor((ms - ambientStart) / 18000)) % cameras.length : selected;
+  }
+  window.FrontierShell = { mount, update, navHTML, cameraAt };
+})();

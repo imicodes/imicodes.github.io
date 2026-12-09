@@ -1,0 +1,2545 @@
+'use strict';
+const systems = [
+  ['Haven', 1, 90, 160, ['Ferrite', 'Silicate']],
+  ['Meridian', 0.8, 235, 85, ['Ferrite', 'Cobaltite']],
+  ['Vesper', 0.5, 245, 245, ['Silicate', 'Cobaltite']],
+  ['Rift', 0.3, 410, 100, ['Cobaltite', 'Voidstone']],
+  ['Ashfall', 0.1, 420, 260, ['Voidstone', 'Ferrite']],
+  ['Obsidian', 0, 590, 170, ['Voidstone', 'Aetherite']],
+  ['Echo', -0.1, 730, 75, ['Aetherite', 'Cobaltite']],
+];
+const links = [
+  [0, 1],
+  [0, 2],
+  [1, 2],
+  [1, 3],
+  [2, 4],
+  [3, 4],
+  [3, 5],
+  [4, 5],
+  [5, 6],
+];
+const ores = {
+  Ferrite: ['Iron', 4],
+  Silicate: ['Silicon', 3],
+  Cobaltite: ['Cobalt', 3],
+  Voidstone: ['Iridium', 2],
+  Aetherite: ['Aether', 1],
+};
+const recipes = {
+  Circuit: [{ Silicon: 8, Cobalt: 3 }, 12, 120],
+  Hull: [{ Iron: 20, Cobalt: 4 }, 15, 160],
+  Engine: [{ Iron: 10, Silicon: 5, Cobalt: 8 }, 20, 240],
+  Laser: [{ Circuit: 2, Iron: 12 }, 25, 350],
+  Shield: [{ Circuit: 2, Iridium: 5 }, 30, 500],
+  Prospector: [{ Hull: 3, Engine: 2, Circuit: 2 }, 60, 1200],
+  Sentinel: [{ Hull: 5, Engine: 3, Laser: 2, Shield: 1 }, 90, 2500],
+  Leviathan: [{ Hull: 15, Engine: 10, Laser: 6, Shield: 5, Aether: 10 }, 180, 9000],
+};
+const ships = {
+  Shuttle: [8, 8, 40],
+  Prospector: [25, 15, 180],
+  Sentinel: [10, 18, 100],
+  Leviathan: [12, 24, 500],
+};
+const base = {
+  Ferrite: 4,
+  Silicate: 6,
+  Cobaltite: 10,
+  Voidstone: 22,
+  Aetherite: 60,
+  Iron: 2,
+  Silicon: 4,
+  Cobalt: 8,
+  Iridium: 20,
+  Aether: 65,
+  Circuit: 95,
+  Hull: 120,
+  Engine: 170,
+  Laser: 350,
+  Shield: 450,
+  Prospector: 2200,
+  Sentinel: 6500,
+  Leviathan: 30000,
+};
+const modules = {
+  'Mining Array': { slot: 'High', mining: 5 },
+  'Pulse Cannon': { slot: 'High', combat: 20 },
+  'Shield Booster': { slot: 'Medium', combat: 12 },
+  'Cargo Expander': { slot: 'Low', cargo: 40 },
+  'Armour Plating': { slot: 'Low', combat: 15 },
+};
+Object.assign(recipes, {
+  'Mining Array': [{ Laser: 1, Circuit: 2 }, 35, 400],
+  'Pulse Cannon': [{ Laser: 2, Iron: 15 }, 40, 550],
+  'Shield Booster': [{ Shield: 1, Circuit: 2 }, 40, 600],
+  'Cargo Expander': [{ Hull: 1, Iron: 20 }, 30, 350],
+  'Armour Plating': [{ Hull: 1, Cobalt: 10 }, 30, 450],
+});
+Object.assign(base, {
+  'Mining Array': 700,
+  'Pulse Cannon': 900,
+  'Shield Booster': 1000,
+  'Cargo Expander': 650,
+  'Armour Plating': 750,
+});
+Object.assign(modules, {
+  'Beam Laser': { slot: 'High', combat: 16, laser: 1 },
+  Railgun: { slot: 'High', combat: 24, rail: 1 },
+  'Missile Launcher': { slot: 'High', combat: 32, missile: 1 },
+  'Drone Bay': { slot: 'High', combat: 12, drone: 1 },
+  'Capacitor Bank': { slot: 'Medium', energy: 4 },
+  Afterburner: { slot: 'Medium', speed: 1 },
+  'Armour Repairer': { slot: 'Low', repair: 1 },
+});
+Object.assign(recipes, {
+  'Beam Laser': [{ Laser: 2, Circuit: 1 }, 45, 650],
+  Railgun: [{ Hull: 2, Laser: 1 }, 55, 850],
+  'Missile Launcher': [{ Engine: 1, Laser: 2 }, 60, 950],
+  'Drone Bay': [{ Engine: 1, Circuit: 3 }, 50, 800],
+  'Capacitor Bank': [{ Circuit: 3, Shield: 1 }, 45, 650],
+  Afterburner: [{ Engine: 2, Circuit: 1 }, 40, 600],
+  'Armour Repairer': [{ Hull: 2, Circuit: 2 }, 45, 650],
+  'Missile Ammo': [{ Iron: 2, Cobalt: 1 }, 3, 100],
+});
+Object.assign(base, {
+  'Beam Laser': 1200,
+  Railgun: 1600,
+  'Missile Launcher': 1900,
+  'Drone Bay': 1500,
+  'Capacitor Bank': 1000,
+  Afterburner: 950,
+  'Armour Repairer': 1100,
+  'Missile Ammo': 20,
+});
+const slotCounts = {
+  Shuttle: [1, 1, 1],
+  Prospector: [2, 2, 3],
+  Sentinel: [4, 3, 3],
+  Leviathan: [8, 6, 6],
+};
+Object.assign(modules['Shield Booster'], { defence: 12 });
+Object.assign(modules['Armour Plating'], { defence: 15 });
+Object.assign(recipes, {
+  'Capital Hull': [{ Hull: 8, Iridium: 12 }, 180, 1800],
+  'Capital Drive': [{ Engine: 6, Aether: 4 }, 240, 2200],
+  'Capital Shield': [{ Shield: 5, Iridium: 8 }, 180, 1800],
+  'Command Core': [{ Circuit: 12, 'Recovered Technology': 3, 'Ancient Data': 3 }, 300, 3000],
+});
+recipes.Leviathan = [
+  { 'Capital Hull': 12, 'Capital Drive': 6, 'Capital Shield': 6, Laser: 20, 'Command Core': 1 },
+  1800,
+  25000,
+];
+recipes.Sentinel = [{ Hull: 12, Engine: 8, Laser: 5, Shield: 3 }, 300, 5000];
+Object.assign(base, {
+  'Capital Hull': 3000,
+  'Capital Drive': 4500,
+  'Capital Shield': 4000,
+  'Command Core': 8000,
+  'Recovered Technology': 1500,
+  'Ancient Data': 800,
+  Leviathan: 250000,
+  Sentinel: 25000,
+});
+s.stations = s.stations || {};
+s.docked = s.docked ?? false;
+s.fittings = s.fittings || {};
+s.stationVersion = 2;
+if (s.docked && s.shipMigration)
+  s.hangar = (s.stations[s.loc] || (s.stations[s.loc] = { items: {}, ships: {} })).ships;
+let tab = 'Career';
+const tabs = [
+  'Galaxy',
+  'Station',
+  'Fitting',
+  'Mining',
+  'Refinery',
+  'Industry',
+  'Market',
+  'Hangar',
+  'Combat',
+  'Exploration',
+  'Skills',
+  'Operations',
+  'Career',
+  'Quarters',
+];
+const E = (id) => document.getElementById(id),
+  n = (x) => Math.floor(x).toLocaleString(),
+  own = (k) => inventory()[k] || 0,
+  add = (k, v) => (inventory()[k] = own(k) + v),
+  sys = () => systems[s.loc],
+  has = (c) => Object.entries(c).every(([k, v]) => own(k) >= v),
+  pay = (c) => Object.entries(c).forEach(([k, v]) => add(k, -v)),
+  cost = (c) =>
+    Object.entries(c)
+      .map(([k, v]) => v + ' ' + k)
+      .join(' · '),
+  note = (m) => {
+    s.log.unshift(m);
+    s.log = s.log.slice(0, 20);
+    showEvent(m);
+  },
+  cargo = () => Object.values(s.cargo).reduce((a, b) => a + b, 0);
+const stationNames = [
+  'Haven Trade Hub',
+  'Meridian Industrial Exchange',
+  'Vesper Refinery',
+  'Rift Freeport',
+  'Ashfall Anchorage',
+  'Obsidian Citadel',
+  'Echo Research Outpost',
+];
+// v2.1–2.9 integrated progression systems
+const newShips = {
+  Frigate: [5, 10, 55, 2, 1, 2, 1, 1, 'Shuttle'],
+  Destroyer: [6, 13, 75, 3, 2, 2, 2, 2, 'Sentinel'],
+  'Industrial Hauler': [4, 5, 650, 1, 2, 4, 2, 2, 'Prospector'],
+  Cruiser: [8, 16, 120, 4, 2, 3, 3, 3, 'Sentinel'],
+  'Mining Barge': [48, 6, 400, 3, 3, 4, 3, 3, 'Prospector'],
+  Battleship: [8, 22, 250, 6, 4, 5, 5, 5, 'Leviathan'],
+  Orca: [65, 9, 1200, 4, 4, 6, 5, 5, 'Prospector'],
+  Dreadnought: [8, 30, 750, 10, 7, 7, 8, 8, 'Leviathan'],
+  Titan: [8, 36, 1500, 12, 9, 9, 10, 10, 'Leviathan'],
+};
+const shipModels = {};
+for (const [k, v] of Object.entries(newShips)) {
+  ships[k] = v.slice(0, 3);
+  slotCounts[k] = v.slice(3, 6);
+  shipModels[k] = v[8];
+  let tier = v[6];
+  recipes[k] =
+    tier >= 8
+      ? [
+          {
+            'Capital Hull': tier * 3,
+            'Capital Drive': tier,
+            'Capital Shield': tier,
+            'Command Core': tier - 5,
+            'Alien Relic': tier - 6,
+          },
+          tier * 600,
+          tier * 10000,
+        ]
+      : [
+          { Hull: tier * 4, Engine: tier * 2, Circuit: tier * 3, Shield: tier, Laser: tier },
+          tier * 100,
+          tier * 1500,
+        ];
+  base[k] = tier * 8000;
+}
+const factions = ['Union', 'Free Traders', 'Outer Alliance', 'Ancient Collective'];
+const extraSkills = [
+  'Command',
+  'Gunnery',
+  'Missiles',
+  'Drones',
+  'Engineering',
+  'Science',
+  'Trade',
+  'Leadership',
+];
+for (const k of extraSkills) s.skills[k] ??= 0;
+const world = s.world || (s.world = {});
+world.training ??= [];
+world.rep ??= {};
+world.pilots ??= [];
+world.outposts ??= {};
+world.planets ??= {};
+world.claims ??= {};
+world.missions ??= {};
+world.completed ??= 0;
+world.alienKills ??= 0;
+const academy = [
+  { name: 'First flight', hint: 'Undock from Haven.', event: 'undock', target: 1, cr: 150 },
+  { name: 'Mining licence', hint: 'Complete three mining cycles.', event: 'mine', target: 3, cr: 250 },
+  { name: 'Return to base', hint: 'Dock and unload your cargo.', event: 'unload', target: 1, cr: 150 },
+  {
+    name: 'Industrial basics',
+    hint: 'Refine ore at the station.',
+    event: 'refine',
+    target: 1,
+    cr: 200,
+  },
+  { name: 'First jump', hint: 'Travel to a neighbouring system.', event: 'travel', target: 1, cr: 300 },
+  {
+    name: 'Survey pilot',
+    hint: 'Complete a relic exploration or combat scan.',
+    event: 'explore',
+    target: 1,
+    cr: 300,
+  },
+  {
+    name: 'Combat training',
+    hint: 'Defeat a pirate patrol. Fit your starter Pulse Cannon first.',
+    event: 'combat',
+    target: 1,
+    cr: 500,
+  },
+  { name: 'Manufacturer', hint: 'Complete any manufacturing job.', event: 'build', target: 1, cr: 500 },
+  {
+    name: 'Corporate agent',
+    hint: 'Claim a mission reward in Operations.',
+    event: 'mission',
+    target: 1,
+    cr: 600,
+  },
+];
+world.academy ??= { index: 0, count: 0 };
+function academyEvent(k) {
+  let a = academy[world.academy.index];
+  if (a && a.event === k) world.academy.count = Math.min(a.target, world.academy.count + 1);
+}
+function academyClaim() {
+  let a = academy[world.academy.index];
+  if (!a || world.academy.count < a.target) return;
+  s.credits += a.cr;
+  world.academy.index++;
+  world.academy.count = 0;
+  note('Career milestone completed: ' + a.name);
+}
+function careerUI() {
+  let a = academy[world.academy.index];
+  return (
+    '<div class="panel"><h2>Flight academy</h2><p>' +
+    world.academy.index +
+    ' / ' +
+    academy.length +
+    ' milestones completed</p>' +
+    (a
+      ? '<h3>' +
+        a.name +
+        '</h3><p>' +
+        a.hint +
+        ' · ' +
+        world.academy.count +
+        '/' +
+        a.target +
+        ' · Reward ' +
+        a.cr +
+        ' CR</p>' +
+        button('Claim milestone', 'academyclaim', world.academy.count < a.target)
+      : '<p>Academy complete. Build your corporation in Operations.</p>') +
+    '</div><div class="grid">' +
+    academy
+      .map((x, i) =>
+        card(
+          x.name,
+          (i < world.academy.index
+            ? 'Completed · '
+            : i === world.academy.index
+              ? 'Current · '
+              : 'Upcoming · ') + x.hint,
+        ),
+      )
+      .join('') +
+    '</div>'
+  );
+}
+if (!world.starterKit) {
+  world.starterKit = true;
+  let st = s.stations[0] || (s.stations[0] = { items: {}, ships: {} });
+  st.items['Pulse Cannon'] = (st.items['Pulse Cannon'] || 0) + 1;
+  st.items['Mining Array'] = (st.items['Mining Array'] || 0) + 1;
+  st.items['Iron'] = (st.items['Iron'] || 0) + 20;
+  st.items['Cobalt'] = (st.items['Cobalt'] || 0) + 4;
+}
+const regionNames = ['High Security', 'Low Security', 'Null Security', 'Uncharted', 'Deep Space'];
+function region(i) {
+  return i < 25 ? 0 : i < 50 ? 1 : i < 80 ? 2 : i < 95 ? 3 : 4;
+}
+function faction(i) {
+  return factions[Math.min(3, region(i))];
+}
+function security(i) {
+  return [0.8, 0.3, 0, -0.3, -0.8][region(i)];
+}
+for (let i = 7; i < 100; i++) {
+  let r = region(i),
+    x = 35 + (i % 10) * 80,
+    y = 360 + Math.floor(i / 10) * 55;
+  systems.push([
+    ['Union', 'Frontier', 'Outer', 'Unknown', 'Abyss'][r] + '-' + String(i + 1).padStart(3, '0'),
+    security(i),
+    x,
+    y,
+    [
+      ['Ferrite', 'Silicate'],
+      ['Cobaltite', 'Voidstone'],
+      ['Voidstone', 'Aetherite'],
+      ['Aetherite', 'Cobaltite'],
+      ['Aetherite', 'Voidstone'],
+    ][r],
+  ]);
+  links.push([i - 1, i]);
+  if (i >= 17) links.push([i - 10, i]);
+  stationNames.push(systems[i][0] + ' Exchange');
+}
+base['Alien Relic'] = 12000;
+function shipUnlocked(k) {
+  return !newShips[k] || s.skills.Command >= newShips[k][6];
+}
+function trainingTime(k) {
+  return 60 * (s.skills[k] + 1) ** 2;
+}
+function trainingCost(k) {
+  return 100 * (s.skills[k] + 1) ** 2;
+}
+function trainSkill(k) {
+  if (
+    !FrontierTechnology.prerequisiteMet(k, s.skills) ||
+    !Object.hasOwn(s.skills, k) ||
+    s.skills[k] >= 10 ||
+    world.training.some((t) => t.k === k) ||
+    world.training.length >= 5 ||
+    s.credits < trainingCost(k)
+  )
+    return;
+  s.credits -= trainingCost(k);
+  let start = Math.max(Date.now(), world.training.at(-1)?.end || 0);
+  world.training.push({ k, end: start + trainingTime(k) * 1000 });
+  note('Training queued: ' + k);
+}
+function worldTick(now) {
+  while (world.training.length && world.training[0].end <= now) {
+    let t = world.training.shift();
+    s.skills[t.k] = Math.min(10, s.skills[t.k] + 1);
+    note(t.k + ' training completed');
+  }
+  for (const p of world.pilots) {
+    if (!p.job || p.end > now) continue;
+    let st = s.stations[p.loc] || (s.stations[p.loc] = { items: {}, ships: {} });
+    let q = Math.min(100, Math.floor((now - p.end) / 60000) + 1);
+    if (p.job === 'mine') {
+      let ore = systems[p.loc][4][0];
+      st.items[ore] = (st.items[ore] || 0) + q * 5;
+    } else {
+      s.credits += q * 25;
+    }
+    p.end = now + 60000;
+  }
+  for (const [loc, p] of Object.entries(world.planets)) {
+    if (p.end <= now) {
+      let q = Math.min(120, Math.floor((now - p.end) / 120000) + 1),
+        st = s.stations[loc] || (s.stations[loc] = { items: {}, ships: {} });
+      st.items[p.ore] = (st.items[p.ore] || 0) + q * p.level * 3;
+      p.end = now + 120000;
+    }
+  }
+}
+function mission() {
+  return (
+    world.missions[s.loc] ||
+    (world.missions[s.loc] = {
+      kind: ['mine', 'combat', 'explore'][(s.loc + world.completed) % 3],
+      count: 0,
+      target: 3 + region(s.loc) * 2,
+    })
+  );
+}
+function missionEvent(kind) {
+  academyEvent(kind);
+  let m = mission();
+  if (m && m.kind === kind) m.count = Math.min(m.target, m.count + 1);
+}
+function claimMission() {
+  let m = mission();
+  if (m.count < m.target) return;
+  let f = faction(s.loc);
+  world.rep[f] = (world.rep[f] || 0) + 5;
+  world.completed++;
+  academyEvent('mission');
+  s.credits += m.target * 150 * (region(s.loc) + 1);
+  s.xp += 10;
+  delete world.missions[s.loc];
+  note('Mission completed — reputation gained');
+}
+function worldUI() {
+  let m = mission(),
+    f = faction(s.loc),
+    o = world.outposts[s.loc],
+    p = world.planets[s.loc],
+    claim = world.claims[s.loc];
+  return (
+    '<div class="panel"><h2>Operations — ' +
+    sys()[0] +
+    '</h2><p>' +
+    regionNames[region(s.loc)] +
+    ' · ' +
+    f +
+    ' reputation ' +
+    (world.rep[f] || 0) +
+    '</p></div><div class="grid">' +
+    card(
+      'Mission agent',
+      m.kind + ' operations ' + m.count + '/' + m.target,
+      button('Claim reward', 'world:mission', m.count < m.target),
+    ) +
+    card(
+      'NPC fleet',
+      'Pilots ' + world.pilots.length + ' / ' + (1 + s.skills.Leadership),
+      button(
+        'Hire pilot · 2500 CR',
+        'world:hire',
+        !s.docked || s.credits < 2500 || world.pilots.length >= 1 + s.skills.Leadership,
+      ),
+    ) +
+    world.pilots
+      .map((p, i) =>
+        card(
+          'Pilot ' + (i + 1),
+          p.job ? p.job + ' in ' + systems[p.loc][0] : 'Idle',
+          button('Assign mining', 'pilotmine:' + i, !s.docked) +
+            button('Assign patrol', 'pilotpatrol:' + i, !s.docked) +
+            button('Recall', 'pilotstop:' + i),
+        ),
+      )
+      .join('') +
+    card(
+      'Owned outpost',
+      o ? 'Level ' + o.level + ' · local production bonus' : 'Build for 20,000 CR + 20 Hull',
+      button(
+        o ? 'Upgrade · 20,000 CR' : 'Construct outpost',
+        'world:outpost',
+        !s.docked || s.credits < 20000 || own('Hull') < 20,
+      ),
+    ) +
+    card(
+      'Planetary extraction',
+      p ? 'Level ' + p.level + ' · ' + p.ore + ' every 2 min' : 'Install for 10,000 CR + 10 Engine',
+      button(
+        p ? 'Upgrade extractor' : 'Install extractor',
+        'world:planet',
+        !s.docked || s.credits < 10000 || own('Engine') < 10,
+      ),
+    ) +
+    card(
+      'Territorial claim',
+      claim
+        ? 'Controlled by your corporation'
+        : 'Requires local outpost, 25 faction reputation and 50,000 CR',
+      button(
+        'Claim system',
+        'world:claim',
+        !!claim || !o || region(s.loc) < 2 || (world.rep[f] || 0) < 25 || s.credits < 50000,
+      ),
+    ) +
+    card(
+      'Alien incursion',
+      'Deep-space endgame · victories ' + world.alienKills,
+      button('Engage alien guardian', 'world:alien', region(s.loc) < 4 || spaceBusy() || s.docked),
+    ) +
+    '</div>'
+  );
+}
+function worldAction(k) {
+  if (k === 'mission') claimMission();
+  if (k === 'hire' && s.docked && s.credits >= 2500 && world.pilots.length < 1 + s.skills.Leadership) {
+    s.credits -= 2500;
+    world.pilots.push({ loc: s.loc });
+  }
+  if (k === 'outpost' && s.docked && s.credits >= 20000 && own('Hull') >= 20) {
+    s.credits -= 20000;
+    add('Hull', -20);
+    world.outposts[s.loc] = { level: (world.outposts[s.loc]?.level || 0) + 1 };
+  }
+  if (k === 'planet' && s.docked && s.credits >= 10000 && own('Engine') >= 10) {
+    s.credits -= 10000;
+    add('Engine', -10);
+    world.planets[s.loc] = {
+      level: (world.planets[s.loc]?.level || 0) + 1,
+      ore: sys()[4][0],
+      end: Date.now() + 120000,
+    };
+  }
+  if (
+    k === 'claim' &&
+    region(s.loc) >= 2 &&
+    world.outposts[s.loc] &&
+    !world.claims[s.loc] &&
+    (world.rep[faction(s.loc)] || 0) >= 25 &&
+    s.credits >= 50000
+  ) {
+    s.credits -= 50000;
+    world.claims[s.loc] = true;
+    note('Territory claimed');
+  }
+  if (k === 'alien' && region(s.loc) === 4 && !s.docked && !spaceBusy()) {
+    startBattle(450 + region(s.loc) * 100, false, 5);
+    let j = battle();
+    if (j) j.alien = true;
+  }
+}
+function store() {
+  return s.stations[s.loc] || (s.stations[s.loc] = { items: {}, ships: {} });
+}
+function inventory() {
+  return s.docked ? store().items : s.cargo;
+}
+function load() {
+  return Object.values(s.cargo).reduce((a, b) => a + b, 0);
+}
+function transfer(k, q, toStation) {
+  let from = toStation ? s.cargo : store().items,
+    to = toStation ? store().items : s.cargo;
+  q = Math.min(q, from[k] || 0, toStation ? Infinity : Math.max(0, capacity() - load()));
+  if (q > 0) {
+    from[k] -= q;
+    to[k] = (to[k] || 0) + q;
+  }
+}
+function queue(type, item, seconds, data = {}) {
+  if (s.jobs.some((j) => j.type === type)) return false;
+  s.jobs.push({ type, item, end: Date.now() + seconds * 1000, ...data });
+  return true;
+}
+function mining(k) {
+  if (
+    s.docked ||
+    cargo() >= capacity() ||
+    !sys()[4].includes(k) ||
+    s.jobs.some((j) => ['travel', 'combat', 'explore'].includes(j.type))
+  )
+    return;
+  queue('mining', k, 8, {
+    amount: Math.floor((ships[s.ship][0] + bonus('mining')) * (1 + s.skills.Mining * 0.15)),
+  });
+}
+function finish(j) {
+  FrontierAudio.effect(j.type);
+  if (j.type === 'mining') {
+    missionEvent('mine');
+    let amount = Math.min(j.amount, Math.max(0, capacity() - cargo()));
+    add(j.item, amount);
+    note('Mined ' + amount + ' ' + j.item);
+    s.xp += 2;
+    if (s.auto === j.item && amount > 0 && cargo() < capacity()) mining(j.item);
+    else {
+      if (s.auto && cargo() >= capacity()) note('Cargo hold full — auto-mining stopped');
+      s.auto = null;
+    }
+  }
+  if (j.type === 'travel') {
+    academyEvent('travel');
+    s.loc = j.dest;
+    note('Arrived at ' + sys()[0]);
+  }
+  if (j.type === 'build') {
+    academyEvent('build');
+    j.station = j.station ?? s.loc;
+    let st = s.stations[j.station] || (s.stations[j.station] = { items: {}, ships: {} });
+    const q = j.quantity || 1;
+    st.items[j.item] = (st.items[j.item] || 0) + q;
+    s.xp += Math.max(1, Math.ceil(q * 2));
+    note('Manufactured ' + q + ' × ' + j.item);
+  }
+  if (j.type === 'research') {
+    s.bp[j.item][j.field]++;
+    note(j.item + ' research complete');
+  }
+  if (j.type === 'combat') {
+    let win = j.power >= j.enemy || Math.random() < j.power / (j.power + j.enemy);
+    if (win) {
+      s.kills++;
+      s.credits += j.enemy * 8;
+      s.xp += 15;
+      add('Cobalt', Math.min(Math.ceil(j.enemy / 8), Math.max(0, capacity() - load())));
+      if (Math.random() < 0.25) {
+        let missing = Object.keys(recipes).filter((k) => !s.bp[k]);
+        if (missing.length) {
+          let k = missing[Math.floor(Math.random() * missing.length)];
+          s.bp[k] = { me: 0, te: 0 };
+          note('Recovered ' + k + ' blueprint');
+        }
+      }
+      note('Pirates defeated. Bounty ' + j.enemy * 8);
+    } else {
+      let loss = Math.min(s.credits, j.enemy * 3);
+      s.credits -= loss;
+      note('Retreated. Repair cost ' + loss);
+    }
+  }
+  if (j.type === 'explore') {
+    missionEvent('explore');
+    (s.galaxyExplored ||= {})[s.loc] = true;
+  }
+  if (j.type === 'explore' && j.combatScan) {
+    let found = discoveries().slice();
+    let candidates = [3, 4, 5].filter((i) => !found.includes(i));
+    if (candidates.length) {
+      let i = candidates[Math.floor(Math.random() * candidates.length)];
+      found.push(i);
+      s.combatSites[s.loc] = found;
+      note('Discovered ' + encounterTypes[i].name);
+    } else note('All local combat signatures discovered');
+    s.xp += 5;
+    return;
+  }
+  if (j.type === 'explore') {
+    if (s.loc >= 2 && Math.random() < 0.45 && load() < capacity()) {
+      add('Ancient Data', 1);
+      note('Recovered Ancient Data');
+    }
+    s.xp += 5;
+    let reward = 40 + Math.floor(Math.random() * 200 * (s.loc + 1));
+    s.credits += reward;
+    add('Silicon', Math.min(3 + s.loc, Math.max(0, capacity() - load())));
+    note('Relic site recovered: ' + reward + ' credits');
+  }
+}
+function showEvent(m) {
+  const host = E('floatingEvents');
+  if (!host) return;
+  const el = document.createElement('div');
+  el.className =
+    'floating-event' +
+    (/full|retreat|repair|undock first/i.test(m)
+      ? ' warn'
+      : /mined|manufactured|defeated|recovered|refined|complete/i.test(m)
+        ? ' good'
+        : '');
+  el.textContent = m;
+  host.prepend(el);
+  while (host.children.length > 3) host.lastElementChild.remove();
+  setTimeout(() => el.remove(), 3500);
+}
+document.addEventListener('change', (e) => {
+  const k = e.target.dataset.batch;
+  if (k && s.bp[k]) {
+    buildQty[k] = Math.max(1, Math.min(999, Math.floor(Number(e.target.value) || 1)));
+    render();
+  }
+});
+function battle() {
+  return s.jobs.find((j) => j.type === 'combat' && j.tactical);
+}
+const encounterTypes = [
+  {
+    name: 'Pirate patrol',
+    enemy: 'Raider frigate',
+    factor: 1,
+    model: 'Shuttle',
+    loot: 'Cobalt',
+    reward: 1,
+  },
+  {
+    name: 'Raider squadron',
+    enemy: 'Raider cruiser',
+    factor: 3,
+    model: 'Sentinel',
+    loot: 'Iron',
+    reward: 1.2,
+  },
+  {
+    name: 'Pirate stronghold',
+    enemy: 'Armoured battlecruiser',
+    factor: 8,
+    model: 'Prospector',
+    loot: 'Iridium',
+    reward: 1.4,
+  },
+  {
+    name: 'Smuggler convoy',
+    enemy: 'Smuggler escort',
+    factor: 4,
+    model: 'Prospector',
+    loot: 'Circuit',
+    reward: 1.6,
+  },
+  {
+    name: 'Military blacksite',
+    enemy: 'Blacksite guardian',
+    factor: 7,
+    model: 'Sentinel',
+    loot: 'Shield',
+    reward: 2,
+  },
+  {
+    name: 'Dreadnought encounter',
+    enemy: 'Dreadnought boss',
+    factor: 12,
+    model: 'Leviathan',
+    loot: 'Aether',
+    reward: 3,
+  },
+];
+function sitePower(i) {
+  return Math.round(
+    encounterTypes[i].factor * (8 + Math.min(15, s.loc) * 5 + region(s.loc) * 22) * (i >= 3 ? 1.35 : 1),
+  );
+}
+function discoveries() {
+  return (s.combatSites || (s.combatSites = {}))[s.loc] || [];
+}
+function spaceBusy() {
+  return s.jobs.some((j) => ['travel', 'combat', 'mining', 'explore'].includes(j.type));
+}
+function scanCombat() {
+  if (s.docked || spaceBusy()) return;
+  queue('explore', 'Combat signatures', 12, { combatScan: true });
+}
+function combatSitesUI() {
+  return (
+    '<div class="panel"><h2>Combat sites — ' +
+    sys()[0] +
+    '</h2><p>Scan for hidden encounters. Higher risk systems have stronger enemies.</p>' +
+    button('Scan combat signatures', 'combatscan', spaceBusy()) +
+    '</div><div class="grid">' +
+    encounterTypes
+      .map((e, i) => {
+        let unlocked = i < 3 || discoveries().includes(i),
+          p = sitePower(i);
+        return card(
+          e.name,
+          unlocked
+            ? e.enemy +
+                ' · Power ' +
+                p +
+                ' · Bounty ' +
+                Math.round(p * 8 * e.reward) +
+                ' CR · Salvage ' +
+                e.loot
+            : 'Undiscovered — scan cosmic signatures',
+          unlocked
+            ? button('Engage', 'sitefight:' + i, spaceBusy()) +
+                (i < 3 ? button('Auto-farm', 'siteauto:' + i, spaceBusy()) : '')
+            : '',
+        );
+      })
+      .join('') +
+    '</div>'
+  );
+}
+function wrecks() {
+  return (s.wrecks || (s.wrecks = [])).filter((w) => w.loc === s.loc);
+}
+function salvageWreck(id) {
+  if (s.docked || spaceBusy()) return;
+  let w = wrecks().find((w) => w.id === id);
+  if (!w) return;
+  let q = Math.min(w.q, Math.max(0, capacity() - load()));
+  if (!q) {
+    note('Cargo full — salvage unavailable');
+    return;
+  }
+  add(w.item, q);
+  w.q -= q;
+  if (!w.q) s.wrecks = s.wrecks.filter((x) => x !== w);
+  note('Salvaged ' + q + ' ' + w.item);
+}
+function wreckUI() {
+  return wrecks().length
+    ? '<div class="panel"><h2>Local wrecks</h2>' +
+        wrecks()
+          .map(
+            (w) =>
+              '<p>' +
+              w.item +
+              ' × ' +
+              w.q +
+              ' ' +
+              button('Salvage', 'salvage:' + w.id, spaceBusy() || load() >= capacity()) +
+              '</p>',
+          )
+          .join('') +
+        '</div>'
+    : '';
+}
+function weaponPower() {
+  return Object.values(fitted()).reduce(
+    (a, k) => a + (modules[k]?.slot === 'High' ? modules[k].combat || 0 : 0),
+    0,
+  );
+}
+function startBattle(enemy, auto = false, site = 0) {
+  if (s.docked || s.jobs.some((j) => ['travel', 'mining', 'combat', 'explore'].includes(j.type)))
+    return;
+  let power =
+      (ships[s.ship][1] + weaponPower()) * (1 + s.skills.Combat * 0.08 + s.skills.Gunnery * 0.04),
+    hp = 70 + ships[s.ship][1] * 3 + bonus('defence') * 4;
+  queue('combat', encounterTypes[site].name, 3600, {
+    tactical: true,
+    balance2: true,
+    site,
+    enemy,
+    power,
+    auto,
+    shield: hp,
+    armour: hp * 0.8,
+    hull: hp * 0.7,
+    max: hp,
+    es: enemy * 2,
+    ea: enemy * 2,
+    eh: enemy * 2,
+    cap: 100,
+    range: 12,
+    stance: 'orbit',
+    mode: 'auto',
+    fire: true,
+    round: 0,
+    next: Date.now() + 1000,
+    cool: 0,
+    events: [],
+  });
+  s.auto = null;
+  note('Combat initiated');
+}
+function battleHit(j, keys, d) {
+  for (const k of keys) {
+    let a = Math.min(j[k], d);
+    j[k] -= a;
+    d -= a;
+    if (d <= 0) break;
+  }
+}
+function battleLog(j, m) {
+  j.events.unshift(m);
+  j.events = j.events.slice(0, 5);
+}
+function endBattle(j, win, retreat = false) {
+  if (!retreat) FrontierAudio.effect('combat');
+  s.jobs = s.jobs.filter((x) => x !== j);
+  const i = j.site || 0,
+    e = encounterTypes[i];
+  if (win) {
+    missionEvent('combat');
+    if (j.alien) {
+      world.alienKills++;
+      s.wrecks = s.wrecks || [];
+      s.wrecks.push({ id: Date.now() + '-alien', loc: s.loc, item: 'Alien Relic', q: 2 });
+    }
+    s.kills++;
+    let bounty = Math.round(j.enemy * 8 * e.reward);
+    s.credits += bounty;
+    s.xp += 5 + i * 4;
+    let q = Math.ceil(j.enemy / (i >= 3 ? 18 : 8));
+    if (j.auto) {
+      let loot = Math.min(q, Math.max(0, capacity() - load()));
+      if (loot) add(e.loot, loot);
+      q -= loot;
+    }
+    if (q) {
+      s.wrecks = s.wrecks || [];
+      s.wrecks.push({ id: Date.now() + '-' + s.kills, loc: s.loc, item: e.loot, q });
+    }
+    if (Math.random() < 0.07 + i * 0.035) {
+      let missing = Object.keys(recipes).filter((k) => !s.bp[k]);
+      if (missing.length) {
+        let k = missing[Math.floor(Math.random() * missing.length)];
+        s.bp[k] = { me: 0, te: 0 };
+        note('Recovered ' + k + ' blueprint');
+      }
+    }
+    if (i >= 3) {
+      discoveries();
+      s.combatSites[s.loc] = discoveries().filter((x) => x !== i);
+      if (i >= 4) {
+        s.wrecks = s.wrecks || [];
+        s.wrecks.push({
+          id: Date.now() + '-tech-' + s.kills,
+          loc: s.loc,
+          item: 'Recovered Technology',
+          q: i === 5 ? 3 : 1,
+        });
+      }
+    }
+    note(
+      e.enemy +
+        ' defeated · ' +
+        bounty +
+        ' CR · ' +
+        (q ? 'Wreck available for salvage' : 'Salvage recovered'),
+    );
+    if (j.auto && i < 3 && j.hull > j.max * 0.45 && load() < capacity()) startBattle(j.enemy, true, i);
+  } else {
+    let loss = Math.min(s.credits, Math.ceil(j.enemy * (retreat ? 1 : 3)));
+    s.credits -= loss;
+    note(
+      (retreat ? 'Retreated' : 'Ship disabled — emergency recovery') + '. Repair cost ' + loss + ' CR',
+    );
+  }
+}
+function battleStep(now) {
+  let j = battle();
+  if (!j) return;
+  if (!j.balance2) {
+    j.power = (ships[s.ship][1] + weaponPower()) * (1 + s.skills.Combat * 0.08);
+    j.balance2 = true;
+  }
+  if (j.next > now) return;
+  j.next = now + 1000;
+  j.end = now + 3600000;
+  j.round++;
+  j.cool = Math.max(0, j.cool - 1);
+  j.cap = Math.min(100, j.cap + 5 + bonus('energy') + s.skills.Engineering);
+  j.range = Math.max(
+    2,
+    Math.min(
+      30,
+      j.range +
+        (j.stance === 'approach'
+          ? -(2 + bonus('speed'))
+          : j.stance === 'keep'
+            ? 2 + bonus('speed')
+            : 0),
+    ),
+  );
+  let hit = j.stance === 'orbit' ? (s.ship === 'Leviathan' ? 0.92 : 0.65) : 1,
+    rangeFactor = j.range > 18 ? 0.55 : j.range < 5 ? 1.15 : 1;
+  let i = j.site || 0;
+  let d = Math.max(
+    1,
+    Math.round(j.enemy * 0.19 * hit * (j.range > 18 ? 0.6 : 1) * (0.8 + Math.random() * 0.4)),
+  );
+  if (i === 1 && j.round % 4 === 0) {
+    j.range = Math.max(2, j.range - 3);
+    battleLog(j, 'Raider closes distance');
+  }
+  if (i === 2 && j.round % 6 === 0) {
+    j.ea = Math.min(j.enemy * 2, j.ea + j.enemy * 0.5);
+    battleLog(j, 'Enemy repairs armour');
+  }
+  if (i === 3 && j.round % 5 === 0) {
+    j.range = Math.min(30, j.range + 4);
+    battleLog(j, 'Smuggler attempts escape');
+  }
+  if (i === 4 && j.round % 5 === 0) {
+    j.cap = Math.max(0, j.cap - 18);
+    battleLog(j, 'Guardian drains capacitor');
+  }
+  if (i === 5) {
+    if (j.eh < j.enemy && !j.enraged) {
+      j.enraged = true;
+      battleLog(j, 'BOSS PHASE 2 — weapons overloaded');
+    }
+    if (j.enraged) d = Math.ceil(d * 1.5);
+    if (j.round % 7 === 0) {
+      d *= 2;
+      battleLog(j, 'Dreadnought heavy salvo');
+    }
+  }
+  if (j.fire && j.cap >= 4) {
+    let shot = Math.max(
+      1,
+      Math.round(
+        j.power *
+          0.35 *
+          (s.ship === 'Leviathan' && i < 2 ? 0.55 : 1) *
+          rangeFactor *
+          (0.8 + Math.random() * 0.4),
+      ),
+    );
+    if (bonus('laser')) shot += Math.round(bonus('laser') * 10 * (j.es > 0 ? 1.6 : 0.8) * rangeFactor);
+    if (bonus('rail')) shot += Math.round(bonus('rail') * 14 * (j.range >= 10 ? 1.5 : 0.7));
+    if (bonus('drone')) shot += bonus('drone') * (9 + s.skills.Drones);
+    if (bonus('missile')) {
+      let ammo = Math.min(own('Missile Ammo'), bonus('missile'));
+      if (ammo) {
+        add('Missile Ammo', -ammo);
+        shot += ammo * (24 + s.skills.Missiles * 2);
+        j.missileShot = Date.now();
+      } else if (j.round % 5 === 1) battleLog(j, 'Missile ammunition depleted');
+    }
+    j.cap -= 4;
+    battleHit(j, ['es', 'ea', 'eh'], shot);
+    j.playerShot = Date.now();
+    j.playerDamage = shot;
+    battleLog(j, 'Weapons hit −' + shot);
+    if (j.eh <= 0) {
+      endBattle(j, true);
+      return;
+    }
+  }
+  battleHit(j, ['shield', 'armour', 'hull'], d);
+  j.enemyShot = Date.now();
+  j.enemyDamage = d;
+  battleLog(j, 'Incoming damage −' + d);
+  if (j.hull <= 0) {
+    endBattle(j, false);
+    return;
+  }
+  if (j.auto && j.shield < j.max * 0.3 && j.cap >= 25 && !j.cool) battleAbility(j, 'boost');
+  if (j.auto && j.hull < j.max * 0.25) endBattle(j, false, true);
+}
+function battleAbility(j, a) {
+  if (a === 'repair' && bonus('repair') && j.cap >= 20 && !j.cool) {
+    j.cap -= 20;
+    j.armour = Math.min(j.max * 0.8, j.armour + j.max * 0.25 * bonus('repair'));
+    j.cool = 8;
+    battleLog(j, 'Armour repaired');
+  }
+  if (a === 'boost' && j.cap >= 25 && !j.cool) {
+    j.cap -= 25;
+    j.shield = Math.min(j.max, j.shield + j.max * 0.35);
+    j.cool = 8;
+    battleLog(j, 'Shield boost activated');
+  }
+  if (a === 'burst' && j.cap >= 30 && !j.cool) {
+    j.cap -= 30;
+    j.cool = 8;
+    let d = Math.round(j.power * 1.8);
+    battleHit(j, ['es', 'ea', 'eh'], d);
+    j.playerShot = Date.now();
+    j.playerDamage = d;
+    j.overload = Date.now();
+    battleLog(j, 'Overload strike −' + d);
+    if (j.eh <= 0) endBattle(j, true);
+  }
+}
+function battleUI(j) {
+  function bar(label, v, max, color) {
+    return (
+      '<div class="combat-stat"><span>' +
+      label +
+      ' ' +
+      Math.ceil(v) +
+      ' / ' +
+      Math.ceil(max) +
+      '</span><div><i style="width:' +
+      Math.max(0, Math.min(100, (v / max) * 100)) +
+      '%;background:' +
+      color +
+      '"></i></div></div>'
+    );
+  }
+  return (
+    '<div class="panel combat-panel"><h2>Tactical battle · ' +
+    j.range +
+    ' km</h2><div class="combat-grid"><section><h3>' +
+    s.ship +
+    '</h3>' +
+    bar('Shield', j.shield, j.max, '#429fff') +
+    bar('Armour', j.armour, j.max * 0.8, '#e3b254') +
+    bar('Hull', j.hull, j.max * 0.7, '#62c994') +
+    bar('Capacitor', j.cap, 100, '#a990ff') +
+    '</section><section><h3>' +
+    encounterTypes[j.site || 0].enemy +
+    (j.enraged ? ' · PHASE 2' : '') +
+    '</h3>' +
+    bar('Shield', j.es, j.enemy * 2, '#429fff') +
+    bar('Armour', j.ea, j.enemy * 2, '#e3b254') +
+    bar('Hull', j.eh, j.enemy * 2, '#e66b7a') +
+    '</section></div><p>Missile ammo: ' +
+    own('Missile Ammo') +
+    ' · Stance: ' +
+    j.stance +
+    ' · Round ' +
+    j.round +
+    ' · Ability cooldown ' +
+    j.cool +
+    's</p>' +
+    button(j.fire ? 'Cease fire' : 'Fire weapons', 'tactic:fire') +
+    button('Shield boost', 'tactic:boost', j.cap < 25 || j.cool > 0) +
+    button('Overload strike', 'tactic:burst', j.cap < 30 || j.cool > 0) +
+    (bonus('repair') ? button('Repair armour', 'tactic:repair', j.cap < 20 || j.cool > 0) : '') +
+    button('Approach', 'tactic:approach', j.stance === 'approach') +
+    button('Orbit', 'tactic:orbit', j.stance === 'orbit') +
+    button('Keep range', 'tactic:keep', j.stance === 'keep') +
+    button(j.auto ? 'Stop auto-farm' : 'Enable auto-farm', 'tactic:auto') +
+    button('Retreat', 'tactic:retreat') +
+    '<p>' +
+    j.events.join('<br>') +
+    '</p></div>'
+  );
+}
+window.frontierCloud = {
+  snapshot: () => JSON.parse(JSON.stringify(s)),
+  restore: (v) => {
+    if (!v || !v.cargo || !v.jobs || !v.world || !v.skills || !ships[v.ship] || !systems[v.loc])
+      throw Error('Invalid save');
+    Object.assign(s, v);
+    Object.assign(world, v.world);
+    s.world = world;
+    s.galaxyExplored = v.galaxyExplored || {};
+    galaxyChart.cancel('Route cleared after loading a save.');
+    save();
+    render();
+  },
+  presence: () => ({
+    system: s.loc,
+    ship: s.ship,
+    docked: s.docked,
+    activity:
+      s.jobs.find((j) => ['travel', 'mining', 'combat', 'explore'].includes(j.type))?.type || 'idle',
+  }),
+};
+function tick() {
+  if (window.frontierPaused) return;
+  let now = Date.now();
+  worldTick(now);
+  battleStep(now);
+  for (let j of [...s.jobs])
+    if (!j.tactical && j.end <= now) {
+      s.jobs = s.jobs.filter((x) => x !== j);
+      finish(j);
+    }
+  galaxyChart.advance();
+  runProduction(now);
+  s.last = now;
+  save();
+  if (!document.hidden) render();
+}
+function button(label, action, disabled = false) {
+  return '<button data-a="' + action + '" ' + (disabled ? 'disabled' : '') + '>' + label + '</button>';
+}
+function itemIcon(title) {
+  let k = title.split(' ')[0],
+    ore = Object.keys(ores).includes(k),
+    ship = Object.keys(ships).includes(k),
+    col = ore ? '#b9a17a' : ship ? '#9dd8f0' : '#75a9c4';
+  let path = ore
+    ? 'M7 20L12 7 24 5 32 17 26 31 12 30Z'
+    : ship
+      ? 'M4 19L13 11 17 4 23 11 34 19 23 27 17 34 13 27Z'
+      : 'M8 8H30V30H8Z M12 12H26V26H12Z';
+  return (
+    '<span class="item-icon"><svg viewBox="0 0 38 38"><path d="' +
+    path +
+    '" fill="' +
+    col +
+    '" fill-opacity=".55" stroke="' +
+    col +
+    '"/><path d="M12 20H26M19 12V26" stroke="#e0f5ff" opacity=".6"/></svg></span>'
+  );
+}
+function card(title, body, buttons = '') {
+  return (
+    '<article><h3>' + itemIcon(title) + title + '</h3><p>' + body + '</p>' + buttons + '</article>'
+  );
+}
+let industryFilter = 'All',
+  industrySearch = '',
+  selectedTree = null;
+function industryCategory(k) {
+  return ships[k]
+    ? 'Ships'
+    : modules[k]
+      ? 'Equipment'
+      : k.includes('Capital') || k === 'Command Core'
+        ? 'Capital parts'
+        : k.includes('Ammo')
+          ? 'Consumables'
+          : 'Components';
+}
+function industryUI() {
+  let keys = Object.keys(recipes).filter(
+    (k) =>
+      (industryFilter === 'All' ||
+        (industryFilter === 'Owned' && s.bp[k]) ||
+        industryCategory(k) === industryFilter) &&
+      k.toLowerCase().includes(industrySearch.toLowerCase()),
+  );
+  return (
+    productionPanel() +
+    '<div class="panel"><h2>Manufacturing catalogue</h2><p>' +
+    Object.keys(s.bp).length +
+    ' blueprints owned · ' +
+    (s.docked ? 'Local station inventory' : 'Flight planning · cargo only') +
+    '</p><div class="industry-toolbar">' +
+    ['All', 'Owned', 'Ships', 'Equipment', 'Components', 'Capital parts', 'Consumables']
+      .map(
+        (k) =>
+          '<button data-a="industryfilter:' +
+          k +
+          '" class="' +
+          (industryFilter === k ? 'active' : '') +
+          '">' +
+          k +
+          '</button>',
+      )
+      .join('') +
+    '<input id="industrySearch" placeholder="Search blueprints" maxlength="80"></div><small>' +
+    keys.length +
+    ' blueprints shown</small></div><div class="industry-grid">' +
+    keys
+      .map((k) => {
+        let b = s.bp[k],
+          ready = b && has(batchReq(k));
+        return card(
+          k,
+          '<span class="industry-tag">' +
+            industryCategory(k) +
+            '</span><br><span class="' +
+            (ready ? 'industry-ready' : 'industry-missing') +
+            '">' +
+            (b ? (ready ? 'Materials ready' : 'Materials required') : 'Blueprint locked') +
+            '</span><br>' +
+            (b
+              ? 'ME ' + b.me + ' · TE ' + b.te + ' · Max batch ' + buildMax(k)
+              : recipes[k][2] + ' CR') +
+            '<br>' +
+            cost(batchReq(k)),
+          (b
+            ? button(
+                'Manufacture × ' + batchQty(k),
+                'build:' + k,
+                !s.docked || !ready || busy('build') || productionActive(),
+              ) +
+              button(
+                'Research ME',
+                'me:' + k,
+                !s.docked || b.me >= 5 || busy('research') || s.credits < 100,
+              ) +
+              button(
+                'Research TE',
+                'te:' + k,
+                !s.docked || b.te >= 5 || busy('research') || s.credits < 100,
+              )
+            : button('Buy blueprint', 'bp:' + k, !s.docked || s.credits < recipes[k][2])) +
+            '<button class="tree-launch" data-a="tree:' +
+            k +
+            '">Open resource tree ↗</button>',
+        );
+      })
+      .join('') +
+    '</div>'
+  );
+}
+function treeContent(k) {
+  const p = productionPlan(k, batchQty(k)),
+    stock = { ...(s.docked ? store().items : s.cargo) };
+  function node(item, q, root = false) {
+    let have = root ? 0 : Math.min(q, stock[item] || 0);
+    stock[item] = (stock[item] || 0) - have;
+    let need = q - have,
+      children = [];
+    if (need && recipes[item]) children = Object.entries(req(item)).map(([m, v]) => node(m, v * need));
+    else if (need) {
+      let ore = Object.entries(ores).find(([o, [m]]) => m === item);
+      if (ore) children = [node(ore[0], Math.ceil(need / ore[1][1]) * 10)];
+    }
+    let label =
+      '<span class="dep-node ' +
+      (root ? 'root' : need ? 'need' : 'good') +
+      '">' +
+      itemIcon(item) +
+      '<span><strong>' +
+      item +
+      ' × ' +
+      n(q) +
+      '</strong><small>' +
+      (root ? 'Final product' : have + ' allocated · ' + need + ' needed') +
+      (recipes[item] && !s.bp[item] ? ' · Blueprint locked' : '') +
+      '</small></span></span>';
+    return (
+      '<li>' +
+      (children.length
+        ? '<details ' +
+          (root ? 'open' : '') +
+          '><summary>' +
+          label +
+          '</summary><ul>' +
+          children.join('') +
+          '</ul></details>'
+        : label) +
+      '</li>'
+    );
+  }
+  let missing = Object.entries(p.missing),
+    ok = !missing.length && !p.blueprints.length;
+  return (
+    '<div class="tree-head"><h2>' +
+    k +
+    ' · Production planner</h2>' +
+    button('−', 'treeminus:' + k, batchQty(k) <= 1) +
+    '<strong>× ' +
+    batchQty(k) +
+    '</strong>' +
+    button('+', 'treeplus:' + k, batchQty(k) >= 999) +
+    button('Close ✕', 'treeclose') +
+    '</div><div class="tree-body"><div class="tree-metrics"><div><small>Production steps</small><strong>' +
+    p.steps.length +
+    '</strong></div><div><small>Estimated time</small><strong>' +
+    Math.ceil(p.seconds / 60) +
+    ' min</strong></div><div><small>Missing resources</small><strong>' +
+    missing.length +
+    '</strong></div><div><small>Missing blueprints</small><strong>' +
+    p.blueprints.length +
+    '</strong></div></div><p>Estimated input value: ' +
+    n(
+      Object.entries(p.reserved)
+        .concat(missing)
+        .reduce((a, [m, v]) => a + (base[m] ? price(m) : 0) * v, 0),
+    ) +
+    ' CR · Output sale estimate: ' +
+    n(Math.floor(price(k) * 0.8) * batchQty(k)) +
+    ' CR</p><p>Expand branches to inspect components and raw materials. Branch allocations are illustrative; the combined production plan below accounts for refining surplus.</p>' +
+    button('Expand all', 'treeexpand') +
+    button('Collapse branches', 'treecollapse') +
+    '<div class="tree-scroll"><ul class="dep-tree">' +
+    node(k, batchQty(k), true) +
+    '</ul></div><div class="tree-lists"><section><h3>Mining & missing materials</h3>' +
+    (missing
+      .map(
+        ([m, v]) =>
+          '<p class="industry-missing">' +
+          m +
+          ' × ' +
+          n(v) +
+          (ores[m]
+            ? ' · ' +
+              systems
+                .filter((a) => a[4].includes(m))
+                .slice(0, 4)
+                .map((a) => a[0])
+                .join(', ')
+            : '') +
+          '</p>',
+      )
+      .join('') || '<p class="industry-ready">All materials available</p>') +
+    '</section><section><h3>Reserved inventory</h3>' +
+    (Object.entries(p.reserved)
+      .filter(([m, v]) => v)
+      .map(([m, v]) => '<p>' + m + ' × ' + n(v) + '</p>')
+      .join('') || 'None') +
+    '</section><section><h3>Blueprint requirements</h3>' +
+    (p.blueprints
+      .map(
+        (m) =>
+          '<p>' +
+          m +
+          ' ' +
+          button('Buy · ' + recipes[m][2] + ' CR', 'bp:' + m, !s.docked || s.credits < recipes[m][2]) +
+          '</p>',
+      )
+      .join('') || '<p class="industry-ready">All blueprints owned</p>') +
+    '</section></div><details><summary>Sequential production steps (' +
+    p.steps.length +
+    ')</summary>' +
+    p.steps
+      .map((j, i) => '<p>' + (i + 1) + '. ' + j.type + ' ' + j.q + ' × ' + j.item + '</p>')
+      .join('') +
+    '</details></div><div class="tree-footer"><span>' +
+    (!s.docked
+      ? 'Dock to queue production'
+      : ok
+        ? 'Ready to manufacture'
+        : 'Obtain missing resources and blueprints') +
+    '</span>' +
+    button('Queue full production', 'pqueue:' + k, !s.docked || !ok) +
+    '</div>'
+  );
+}
+function refreshTree() {
+  let d = E('industryDialog');
+  if (!selectedTree || !d.open) return;
+  let host = E('industryDialogContent'),
+    html = treeContent(selectedTree);
+  if (host.dataset.key === html) return;
+  let scroll = host.querySelector('.tree-scroll'),
+    top = scroll?.scrollTop || 0,
+    left = scroll?.scrollLeft || 0,
+    states = [...host.querySelectorAll('.dep-tree details')].map((x) => x.open);
+  host.innerHTML = html;
+  host.dataset.key = html;
+  host.querySelectorAll('.dep-tree details').forEach((x, i) => {
+    if (states[i] !== undefined) x.open = states[i];
+  });
+  scroll = host.querySelector('.tree-scroll');
+  scroll.scrollTop = top;
+  scroll.scrollLeft = left;
+  mountIndustryPlanner(host, selectedTree);
+}
+function mountIndustryPlanner(host, item) {
+  const plan = productionPlan(item, batchQty(item));
+  const missing = Object.entries(plan.missing);
+  const inputValue = [...Object.entries(plan.reserved), ...missing].reduce(
+    (total, [material, count]) => total + (base[material] ? price(material) : 0) * count,
+    0,
+  );
+  const saleValue = Math.floor(price(item) * 0.8) * batchQty(item);
+  function leavePlanner(destination) {
+    E('industryDialog').close();
+    selectedTree = null;
+    tab = destination;
+    render();
+  }
+  window.FrontierIndustryGraph?.(host, {
+    item,
+    profit: n(saleValue - inputValue) + ' CR',
+    inventory: s.docked ? 'Inventory at ' + stationNames[s.loc] : 'Planning from active ship cargo',
+    missing: missing.map(([material]) => ({
+      onMarket: base[material]
+        ? () => {
+            exchangeV5.select(material);
+            leavePlanner('Market');
+            E('view').scrollIntoView({ block: 'start' });
+          }
+        : null,
+      locations: systems.flatMap(([name, security, x, y, resources], index) =>
+        resources.includes(material)
+          ? [
+              {
+                name,
+                open: () => {
+                  if (index === s.loc) {
+                    leavePlanner('Mining');
+                    E('view').scrollIntoView({ block: 'start' });
+                    return;
+                  }
+                  window.frontierOpenGalaxy(index);
+                  leavePlanner('Galaxy');
+                  const heading = [...E('view').querySelectorAll('h3')].find(
+                    (el) => el.textContent.trim() === name,
+                  );
+                  (heading ?? E('view')).scrollIntoView({ block: 'start' });
+                },
+              },
+            ]
+          : [],
+      ),
+    })),
+  });
+}
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'industrySearch') {
+    industrySearch = e.target.value;
+    render();
+    let el = E('industrySearch');
+    if (el) {
+      el.focus();
+      el.setSelectionRange(industrySearch.length, industrySearch.length);
+    }
+  }
+});
+const openRecipes = new Set();
+document.addEventListener(
+  'toggle',
+  (e) => {
+    if (e.target.isConnected && e.target.matches('details[data-recipe]')) {
+      if (e.target.open) openRecipes.add(e.target.dataset.recipe);
+      else openRecipes.delete(e.target.dataset.recipe);
+    }
+  },
+  true,
+);
+function busy(t) {
+  return s.jobs.some((j) => j.type === t);
+}
+const premium = {
+  quality: 'High',
+  fps: 60,
+  reduceMotion: false,
+  ambientVolume: 0,
+  effectsVolume: 0,
+  musicVolume: 28,
+  interfaceVolume: 25,
+  uiScale: 1,
+};
+try {
+  Object.assign(premium, JSON.parse(localStorage.getItem('frontier-visual-v4') || '{}'));
+} catch {}
+window.frontierVisual = Object.create(premium);
+function audioUpdate() {
+  FrontierAudio.mix(s.docked);
+}
+function applyPremium() {
+  const motion = premium.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.frontierVisual.reduceMotion = motion;
+  document.body.classList.toggle('reduce-motion', motion);
+  document.documentElement.style.setProperty('--ui-scale', premium.uiScale);
+  try {
+    localStorage.setItem('frontier-visual-v4', JSON.stringify(premium));
+  } catch {}
+}
+window.frontierApplyVisual = applyPremium;
+FrontierShell.mount();
+for (let id of [
+  'quality',
+  'fps',
+  'reduceMotion',
+  'ambientVolume',
+  'effectsVolume',
+  'musicVolume',
+  'interfaceVolume',
+  'uiScale',
+]) {
+  let el = E(id);
+  if (el.type === 'checkbox') el.checked = premium[id];
+  else el.value = premium[id];
+  el.addEventListener('change', () => {
+    premium[id] = el.type === 'checkbox' ? el.checked : id === 'quality' ? el.value : +el.value;
+    applyPremium();
+    if (id === 'ambientVolume') audioUpdate();
+  });
+}
+applyPremium();
+E('menuOpen').onclick = () => E('premiumMenu').showModal();
+E('menuContinue').onclick = () => {
+  E('premiumMenu').close();
+  audioUpdate();
+};
+E('settingsOpen').onclick = () => E('premiumSettings').showModal();
+E('menuSettings').onclick = () => {
+  E('premiumMenu').close();
+  E('premiumSettings').showModal();
+};
+E('settingsClose').onclick = () => E('premiumSettings').close();
+E('railToggle').onclick = () => document.body.classList.toggle('rail-compact');
+E('ambientOpen').onclick = () => document.body.classList.add('ambient');
+E('ambientExit').onclick = () => document.body.classList.remove('ambient');
+function quartersUI() {
+  const stores = Object.values(s.stations || {});
+  const fleet = { [s.ship]: 1 };
+  let assets = s.credits;
+  function tally(stock, includeShips) {
+    for (const [item, quantity] of Object.entries(stock || {})) {
+      if (quantity <= 0) continue;
+      assets += (base[item] || 0) * quantity;
+      if (includeShips) fleet[item] = (fleet[item] || 0) + quantity;
+    }
+  }
+  tally(s.cargo);
+  for (const station of stores) {
+    tally(station.items);
+    tally(station.ships, true);
+  }
+  const infrastructure = [
+    ...Object.entries(world.outposts).map(([loc, item]) => [
+      'Outpost · ' + systems[loc][0],
+      'Level ' + item.level,
+    ]),
+    ...Object.entries(world.planets).map(([loc, item]) => [
+      'Colony · ' + systems[loc][0],
+      'Level ' + item.level,
+    ]),
+    ...Object.keys(world.claims).map((loc) => ['Territorial claim · ' + systems[loc][0], null]),
+  ];
+  const operations = [
+    ...s.jobs.map((job) => [job.item, job.type]),
+    ...orders()
+      .filter((order) => !['done', 'cancelled'].includes(order.status))
+      .map((order) => [order.item, order.status]),
+    ...world.pilots.filter((pilot) => pilot.job).map((pilot) => [systems[pilot.loc][0], pilot.job]),
+  ];
+  return FrontierQuarters.render({
+    commander: s.ship,
+    location: stationNames[s.loc],
+    wealth: n(assets),
+    liquid: n(s.credits),
+    fleet: Object.entries(fleet),
+    infrastructure,
+    operations,
+    pilots: world.pilots.length,
+    victories: s.kills,
+    completed: academy.slice(0, world.academy.index).map((milestone) => milestone.name),
+    goals: academy
+      .slice(world.academy.index, world.academy.index + 3)
+      .map((milestone) => [milestone.name, milestone.hint]),
+    missions: world.completed,
+  });
+}
+let previewShip = null;
+
+function miningHeader() {
+  let rate = Math.floor((ships[s.ship][0] + bonus('mining')) * (1 + s.skills.Mining * 0.15));
+  return (
+    '<div class="panel"><h2>' +
+    rate +
+    ' ore / cycle</h2><progress max="' +
+    capacity() +
+    '" value="' +
+    cargo() +
+    '"></progress><p>Cargo ' +
+    cargo() +
+    ' / ' +
+    capacity() +
+    ' · ' +
+    Math.round(rate * 7.5) +
+    ' ore/min theoretical</p></div>'
+  );
+}
+function render() {
+  FrontierShell.update({
+    tab,
+    system: sys()[0],
+    credits: n(s.credits),
+    cargo: n(cargo()),
+    capacity: capacity(),
+    jobs: s.jobs.length,
+    docked: s.docked,
+  });
+  FrontierAudio.mix(s.docked);
+  E('commandContext').textContent = 'Command deck / ' + tab + ' / ' + sys()[0];
+  const combat = battle(),
+    host = E('flightCombat');
+  host.hidden = !combat;
+  const html = combat ? battleUI(combat) : '';
+  if (host.dataset.key !== html) {
+    host.innerHTML = html;
+    host.dataset.key = html;
+  }
+  const summaryHTML =
+    '<small>COMMANDER • ' +
+    sys()[0] +
+    ' • SECURITY ' +
+    sys()[1] +
+    '</small><h2>' +
+    s.ship +
+    ' / ' +
+    n(s.credits) +
+    ' CR</h2>Cargo ' +
+    n(cargo()) +
+    ' / ' +
+    capacity() +
+    ' · Skill XP ' +
+    s.xp +
+    ' · Victories ' +
+    s.kills +
+    '<p>' +
+    (s.docked ? 'Docked at ' + stationNames[s.loc] : 'In space') +
+    ' · ' +
+    button(
+      s.docked ? 'Undock' : 'Dock at ' + stationNames[s.loc],
+      s.docked ? 'undock' : 'dock',
+      s.jobs.some((j) => ['travel', 'mining', 'combat', 'explore'].includes(j.type)),
+    ) +
+    '</p>';
+  const summary = E('summary');
+  if (summary.dataset.key !== summaryHTML) {
+    summary.innerHTML = summaryHTML;
+    summary.dataset.key = summaryHTML;
+  }
+  E('job').innerHTML = s.jobs
+    .map(
+      (j) =>
+        '<p>' +
+        j.type.toUpperCase() +
+        ' — ' +
+        (j.quantity ? j.quantity + ' × ' : '') +
+        j.item +
+        (j.tactical
+          ? ' · Engagement active'
+          : ' · ' + Math.max(0, Math.ceil((j.end - Date.now()) / 1000)) + 's') +
+        '</p>',
+    )
+    .join('');
+  const navHTML = FrontierShell.navHTML(tabs, tab);
+  if (E('nav').innerHTML !== navHTML) E('nav').innerHTML = navHTML;
+  let out = '';
+  if (tab === 'Galaxy') out = FrontierGalaxy.markup;
+  if (tab === 'Station') {
+    out =
+      '<div class="panel"><h2>' +
+      stationNames[s.loc] +
+      '</h2><p>Local item hangar • Unlimited storage • Assets remain in this system.</p>' +
+      (!s.docked ? 'Dock to access your assets.' : button('Unload all cargo', 'unload')) +
+      '</div>';
+    if (s.docked) {
+      out +=
+        '<div class="grid" style="margin-top:12px">' +
+        card(
+          'Ship cargo',
+          Object.entries(s.cargo)
+            .filter(([k, v]) => v > 0)
+            .map(([k, v]) => k + ' × ' + v + ' ' + button('Deposit all', 'deposit:' + k))
+            .join('<br>') || 'Empty',
+        ) +
+        card(
+          'Station item hangar',
+          Object.entries(store().items)
+            .filter(([k, v]) => v > 0)
+            .map(
+              ([k, v]) =>
+                k +
+                ' × ' +
+                v +
+                ' ' +
+                button('Load 10', 'withdraw:' + k) +
+                button('Load all', 'withdrawall:' + k),
+            )
+            .join('<br>') || 'Empty',
+        ) +
+        card(
+          'Station ship hangar',
+          Object.entries(store().ships)
+            .filter(([k, v]) => v > 0)
+            .map(([k, v]) => k + ' × ' + v)
+            .join('<br>') || 'No spare ships',
+        ) +
+        '</div>';
+    }
+    out +=
+      '<h3 style="margin-top:18px">Asset locations</h3><div class="grid">' +
+      systems
+        .map((a, i) =>
+          card(
+            stationNames[i],
+            Object.entries(s.stations[i]?.items || {})
+              .filter(([k, v]) => v > 0)
+              .map(([k, v]) => k + ' × ' + v)
+              .join('<br>') || 'No stored items',
+          ),
+        )
+        .join('') +
+      '</div>';
+  }
+  if (tab === 'Fitting') {
+    let f = fitted();
+    out =
+      '<div class="panel"><h2>' +
+      s.ship +
+      ' — Equipment fitting</h2><p>Mining ' +
+      (ships[s.ship][0] + bonus('mining')) +
+      ' · Combat ' +
+      (ships[s.ship][1] + bonus('combat')) +
+      ' · Cargo ' +
+      capacity() +
+      '</p><div class="fit-grid">' +
+      slotKeys(s.ship)
+        .map((slot) =>
+          card(
+            slot + ' slot',
+            f[slot] || 'Empty',
+            f[slot] ? button('Remove module', 'unfit:' + slot, !s.docked) : '',
+          ),
+        )
+        .join('') +
+      '</div></div><div class="grid">' +
+      Object.entries(modules)
+        .map(([k, m]) =>
+          card(
+            k,
+            m.slot +
+              ' slot · ' +
+              Object.entries(m)
+                .filter(([a]) => a !== 'slot')
+                .map(([a, v]) => '+' + v + ' ' + a)
+                .join(' · ') +
+              ' · Local stock ' +
+              own(k),
+            button('Equip', 'fit:' + k, !s.docked || !own(k) || !freeSlot(m)),
+          ),
+        )
+        .join('') +
+      '</div>';
+  }
+  if (tab === 'Mining')
+    out =
+      miningHeader() +
+      '<div class="grid">' +
+      sys()[4]
+        .map((k) =>
+          card(
+            k,
+            'Asteroid belt · ' + ships[s.ship][0] + ' base ore per 8s',
+            button('Mine', 'mine:' + k, busy('mining') || busy('travel') || cargo() >= capacity()) +
+              button(
+                'Auto mine',
+                'auto:' + k,
+                busy('mining') || busy('travel') || cargo() >= capacity(),
+              ),
+          ),
+        )
+        .join('') +
+      '</div>' +
+      button('Stop automation', 'stop');
+  if (tab === 'Refinery')
+    out =
+      '<div class="grid">' +
+      Object.entries(ores)
+        .map(([k, [m, v]]) =>
+          card(
+            k,
+            own(k) + ' available · 10 ore → ' + v + ' ' + m,
+            button('Refine 10', 'refine:' + k, own(k) < 10) +
+              button('Refine all', 'refineall:' + k, own(k) < 10),
+          ),
+        )
+        .join('') +
+      '</div>';
+  if (tab === 'Industry') out = industryUI();
+  if (tab === 'Market') out = '<section id="exchangeV5" class="exchange-v5"></section>';
+  if (tab === 'Hangar')
+    out =
+      '<div class="panel"><h2>Fleet inspection · ' +
+      (previewShip || s.ship) +
+      '</h2><p>Inspect hulls in the flight view above. Drag to rotate, scroll to zoom.</p></div>' +
+      '<div class="grid">' +
+      Object.entries(ships)
+        .map(([k, v]) =>
+          card(
+            k,
+            'Mining ' +
+              v[0] +
+              ' · Combat ' +
+              v[1] +
+              ' · Cargo ' +
+              v[2] +
+              ' · Owned ' +
+              (s.hangar[k] || 0),
+            button('Inspect', 'preview:' + k) +
+              button('Assemble', 'assemble:' + k, !own(k)) +
+              button(
+                'Board',
+                'board:' + k,
+                !shipUnlocked(k) || !s.hangar[k] || s.ship === k || s.jobs.length > 0,
+              ),
+          ),
+        )
+        .join('') +
+      '</div><h3>Inventory</h3>' +
+      Object.entries(s.cargo)
+        .filter(([k, v]) => v > 0)
+        .map(([k, v]) => k + ': ' + v)
+        .join(' · ');
+  if (tab === 'Combat')
+    out = battle()
+      ? '<div class="panel">Battle in progress — tactical controls are directly below the live flight view. ' +
+        button('Go to battle', 'combatview') +
+        '</div>'
+      : combatSitesUI() + wreckUI();
+  if (tab === 'Exploration')
+    out =
+      card(
+        'Scan cosmic signatures',
+        'Recover relics and credits from hidden sites.',
+        button('Scan and explore', 'explore', spaceBusy()),
+      ) +
+      card(
+        'Combat signatures',
+        'Discover hidden combat encounters.',
+        button('Scan combat signatures', 'combatscan', spaceBusy()),
+      ) +
+      wreckUI();
+  if (tab === 'Quarters') out = quartersUI();
+  if (tab === 'Career') out = careerUI();
+  if (tab === 'Operations') out = worldUI();
+  if (tab === 'Skills') out = '<section id="techV5" class="tech-v5"></section>';
+  if (s.docked && ['Mining', 'Combat', 'Exploration'].includes(tab))
+    out = card('Docked', 'Undock before beginning space operations.', button('Undock', 'undock'));
+  if (!s.docked && ['Refinery', 'Market', 'Hangar'].includes(tab))
+    out = card(
+      'Station services',
+      'Dock at the local station to use this service.',
+      button(
+        'Dock',
+        'dock',
+        s.jobs.some((j) => ['travel', 'mining', 'combat', 'explore'].includes(j.type)),
+      ),
+    );
+  if (E('view').dataset.renderKey !== out) {
+    E('view').innerHTML = out;
+    E('view').dataset.renderKey = out;
+  }
+  if (tab === 'Galaxy') galaxyChart.mount(E('view'));
+  exchangeV5.refresh(E('exchangeV5'));
+  techV5.refresh(E('techV5'));
+  if (tab === 'Industry' && E('industrySearch') && E('industrySearch').value !== industrySearch)
+    E('industrySearch').value = industrySearch;
+  refreshTree();
+  E('latestLog').textContent = s.log[0] || 'No recent activity';
+  const log = E('log');
+  const logKey = JSON.stringify(s.log);
+  if (log.dataset.key !== logKey) {
+    log.replaceChildren(
+      ...s.log.map((m) => {
+        const line = document.createElement('div');
+        line.textContent = m;
+        return line;
+      }),
+    );
+    log.dataset.key = logKey;
+  }
+}
+document.addEventListener('click', (e) => {
+  if (window.frontierPaused) return;
+  let b = e.target.closest('[data-a],[data-tab]');
+  if (!b || b.disabled) return;
+  if (b.dataset.tab) {
+    tab = b.dataset.tab;
+    render();
+    if (matchMedia('(max-width:1049px)').matches) E('view').scrollIntoView({ block: 'start' });
+    return;
+  }
+  let [a, k] = b.dataset.a.split(':');
+  if (a === 'preview') {
+    previewShip = k;
+    render();
+    return;
+  }
+  if (a === 'marketselect') {
+    exchangeV5.select(k);
+    render();
+    return;
+  }
+  if (a === 'industryfilter') {
+    industryFilter = k;
+    render();
+    return;
+  }
+  if (a === 'tree') {
+    selectedTree = k;
+    E('industryDialogContent').dataset.key = '';
+    E('industryDialog').showModal();
+    refreshTree();
+    return;
+  }
+  if (a === 'treeclose') {
+    E('industryDialog').close();
+    selectedTree = null;
+    return;
+  }
+  if (a === 'treeexpand' || a === 'treecollapse') {
+    E('industryDialog')
+      .querySelectorAll('.dep-tree details')
+      .forEach((d, i) => (d.open = a === 'treeexpand' || i === 0));
+    return;
+  }
+  if (a === 'treeplus' || a === 'treeminus') {
+    buildQty[k] = Math.max(1, Math.min(999, batchQty(k) + (a === 'treeplus' ? 1 : -1)));
+    render();
+    return;
+  }
+  if (a === 'academyclaim') academyClaim();
+  if (a === 'world') worldAction(k);
+  if (a === 'train') trainSkill(k);
+  if (['pilotmine', 'pilotpatrol', 'pilotstop'].includes(a) && world.pilots[+k]) {
+    let p = world.pilots[+k];
+    if (a === 'pilotstop') p.job = null;
+    else if (s.docked) {
+      p.job = a === 'pilotmine' ? 'mine' : 'patrol';
+      p.loc = s.loc;
+      p.end = Date.now() + 60000;
+    }
+  }
+  if (a === 'combatview') {
+    E('flightCombat').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    return;
+  }
+  if (a === 'pqueue' && s.docked && recipes[k]) {
+    const p = productionPlan(k, batchQty(k));
+    if (!p.blueprints.length && !Object.keys(p.missing).length) {
+      for (const [m, v] of Object.entries(p.reserved)) if (v) store().items[m] -= v;
+      orders().push({
+        id: String(Date.now()) + '-' + orders().length,
+        item: k,
+        q: batchQty(k),
+        station: s.loc,
+        stock: p.reserved,
+        steps: p.steps,
+        index: 0,
+        status: 'queued',
+        ready: Date.now(),
+        end: 0,
+      });
+      note('Queued production: ' + batchQty(k) + ' × ' + k);
+      runProduction(Date.now());
+    }
+    save();
+    render();
+    return;
+  }
+  if (['ppause', 'presume', 'pcancel'].includes(a)) {
+    const o = orders().find((x) => x.id === k);
+    if (o && !['done', 'cancelled'].includes(o.status)) {
+      if (a === 'pcancel') {
+        releaseOrder(o);
+        o.status = 'cancelled';
+        note('Production cancelled: ' + o.item);
+      } else if (a === 'ppause' && o.status !== 'paused') {
+        o.remaining = o.end ? Math.max(0, o.end - Date.now()) : null;
+        o.end = 0;
+        o.status = 'paused';
+      } else if (a === 'presume' && o.status === 'paused') {
+        o.status = 'queued';
+        o.ready = Date.now();
+        o.end = o.remaining === null ? 0 : Date.now() + o.remaining;
+        delete o.error;
+      }
+      runProduction(Date.now());
+      save();
+      render();
+    }
+    return;
+  }
+  if (['batchminus', 'batchplus', 'batchmax'].includes(a) && s.bp[k]) {
+    buildQty[k] = Math.max(
+      1,
+      Math.min(999, a === 'batchmax' ? buildMax(k) : batchQty(k) + (a === 'batchplus' ? 1 : -1)),
+    );
+    render();
+    return;
+  }
+  if (a === 'dock' && !s.jobs.some((j) => ['travel', 'mining', 'combat', 'explore'].includes(j.type))) {
+    s.docked = true;
+    s.auto = null;
+    store();
+    if (!s.shipMigration) {
+      for (let [name, count] of Object.entries(s.hangar || {})) {
+        let spare = count - (name === s.ship ? 1 : 0);
+        if (spare > 0) store().ships[name] = (store().ships[name] || 0) + spare;
+      }
+      s.shipMigration = true;
+    }
+    s.hangar = store().ships;
+    tab = 'Station';
+    note('Docked at ' + stationNames[s.loc]);
+  }
+  if (a === 'fit' && s.docked && modules[k] && own(k) > 0 && freeSlot(modules[k])) {
+    add(k, -1);
+    fitted()[freeSlot(modules[k])] = k;
+    note('Equipped ' + k);
+  }
+  if (a === 'unfit' && s.docked && fitted()[k]) {
+    let m = fitted()[k];
+    if (load() <= capacity() - (modules[m]?.cargo || 0)) {
+      add(m, 1);
+      delete fitted()[k];
+      note('Removed ' + m);
+    }
+  }
+  if (a === 'undock') {
+    academyEvent('undock');
+    s.docked = false;
+    tab = 'Galaxy';
+    note('Undocked');
+  }
+  if (s.docked) {
+    if (a === 'unload') {
+      if (load() > 0) academyEvent('unload');
+      for (let item of Object.keys(s.cargo)) transfer(item, Infinity, true);
+    }
+    if (a === 'deposit') transfer(k, Infinity, true);
+    if (a === 'withdraw') transfer(k, 10, false);
+    if (a === 'withdrawall') transfer(k, Infinity, false);
+  }
+  if (
+    [
+      'refine',
+      'refineall',
+      'bp',
+      'build',
+      'me',
+      'te',
+      'buy',
+      'sell',
+      'sellall',
+      'assemble',
+      'board',
+    ].includes(a) &&
+    !s.docked
+  )
+    return;
+  if (['mine', 'auto', 'fight', 'explore', 'travel'].includes(a) && s.docked) {
+    note('Undock first');
+    render();
+    return;
+  }
+  if (a === 'travel') beginGalaxyJump(Number(k));
+  if (a === 'mine' || a === 'auto') {
+    if (cargo() >= capacity()) {
+      s.auto = null;
+      note('Cargo hold full');
+    } else {
+      if (a === 'auto') s.auto = k;
+      mining(k);
+    }
+  }
+  if (a === 'stop') s.auto = null;
+  if (a === 'refine' || a === 'refineall') {
+    let q = a === 'refine' ? 1 : Math.floor(own(k) / 10);
+    if (q > 0 && own(k) >= q * 10) {
+      add(k, -q * 10);
+      add(ores[k][0], q * ores[k][1]);
+      academyEvent('refine');
+      note('Refined ' + k);
+    }
+  }
+  if (a === 'bp' && !s.bp[k] && s.credits >= recipes[k][2]) {
+    s.credits -= recipes[k][2];
+    s.bp[k] = { me: 0, te: 0 };
+  }
+  if (a === 'build' && s.bp[k] && has(batchReq(k)) && !busy('build') && !productionActive()) {
+    const q = batchQty(k);
+    pay(batchReq(k, q));
+    queue('build', k, buildTime(k, q), { station: s.loc, quantity: q });
+    note('Manufacturing ' + q + ' × ' + k);
+  }
+  if (
+    (a === 'me' || a === 'te') &&
+    s.bp[k] &&
+    s.bp[k][a] < 5 &&
+    s.credits >= 100 &&
+    !busy('research')
+  ) {
+    s.credits -= 100;
+    queue('research', k, 25, { field: a });
+  }
+  if (a === 'buy') FrontierExchange.execute(exchangeApi, k, 'buy', 1);
+  if (a === 'sell' || a === 'sellall')
+    FrontierExchange.execute(exchangeApi, k, 'sell', a === 'sell' ? 1 : own(k));
+  if (a === 'assemble' && ships[k] && own(k) > 0) {
+    add(k, -1);
+    store().ships[k] = (store().ships[k] || 0) + 1;
+    s.hangar = store().ships;
+  }
+  if (
+    a === 'board' &&
+    shipUnlocked(k) &&
+    store().ships[k] &&
+    !s.jobs.length &&
+    load() <=
+      ships[k][2] +
+        Object.values(s.fittings[k] || {}).reduce((a, m) => a + (modules[m]?.cargo || 0), 0) &&
+    s.ship !== k
+  ) {
+    store().ships[k]--;
+    store().ships[s.ship] = (store().ships[s.ship] || 0) + 1;
+    s.ship = k;
+    s.hangar = store().ships;
+  }
+  if (a === 'combatscan') scanCombat();
+  if (a === 'salvage') salvageWreck(k);
+  if (a === 'sitefight' || a === 'siteauto') {
+    let i = +k;
+    if (encounterTypes[i] && (i < 3 || discoveries().includes(i))) {
+      startBattle(sitePower(i), a === 'siteauto' && i < 3, i);
+      render();
+      if (battle()) E('flight').parentElement.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  }
+  if (a === 'fight' || a === 'autofight') {
+    startBattle(+k, a === 'autofight');
+    render();
+    if (battle()) E('flight').parentElement.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  if (a === 'tactic') {
+    let j = battle();
+    if (j) {
+      if (k === 'retreat') endBattle(j, false, true);
+      else if (k === 'fire') j.fire = !j.fire;
+      else if (k === 'auto') j.auto = !j.auto;
+      else if (['approach', 'orbit', 'keep'].includes(k)) j.stance = k;
+      else battleAbility(j, k);
+    }
+  }
+  if (a === 'explore' && !s.jobs.some((j) => ['travel', 'combat', 'mining'].includes(j.type)))
+    queue('explore', 'Relic site', FrontierTechnology.explorationTime(20, s.skills.Science));
+  if (a === 'skill' && s.skills[k] < 10 && s.xp >= (s.skills[k] + 1) ** 2 * 35) {
+    s.xp -= (s.skills[k] + 1) ** 2 * 35;
+    s.skills[k]++;
+  }
+  save();
+  render();
+  if (((a === 'dock' && s.docked) || a === 'undock') && matchMedia('(max-width:1049px)').matches)
+    E('view').scrollIntoView({ block: 'start' });
+});
+function beginGalaxyJump(id) {
+  if (
+    window.frontierPaused ||
+    s.docked ||
+    spaceBusy() ||
+    id === s.loc ||
+    !systems[id] ||
+    !links.some(([a, b]) => (a === s.loc && b === id) || (b === s.loc && a === id))
+  )
+    return false;
+  s.auto = null;
+  return queue('travel', systems[id][0], 12, { dest: id });
+}
+const galaxyChart = FrontierGalaxy.create({
+  systems: systems.map(([name, security, , , resources], id) => ({
+    name,
+    security,
+    resources,
+    region: region(id),
+    regionName: regionNames[region(id)],
+    faction: faction(id),
+    station: stationNames[id],
+  })),
+  links,
+  state: () => ({
+    loc: s.loc,
+    docked: s.docked,
+    busy: !!window.frontierPaused || spaceBusy(),
+    travel: s.jobs.find((job) => job.type === 'travel'),
+    explored: new Set([
+      ...Object.keys(s.galaxyExplored || {})
+        .filter((id) => s.galaxyExplored[id])
+        .map(Number),
+      ...Object.keys(s.combatSites || {})
+        .filter((id) => s.combatSites[id]?.length)
+        .map(Number),
+    ]),
+    facilities: new Set(
+      Object.keys({ ...world.outposts, ...world.planets, ...world.claims }).map(Number),
+    ),
+  }),
+  jump: (id) => {
+    if (!beginGalaxyJump(id)) return false;
+    save();
+    return true;
+  },
+});
+window.frontierOpenGalaxy = (id) => {
+  tab = 'Galaxy';
+  galaxyChart.open(Number(id));
+  render();
+  E('view').scrollIntoView({ block: 'start' });
+};
+const exchangeApi = {
+  state: () => s,
+  history: () => world.tradeHistory || [],
+  base,
+  ores,
+  ships,
+  modules,
+  systems,
+  region,
+  regionNames,
+  stationNames,
+  price,
+  buyable: marketBuyable,
+  own,
+  add,
+  inventory,
+  record: tradeRecord,
+  save,
+  render,
+};
+const exchangeV5 = FrontierExchange.install(exchangeApi);
+const techV5 = FrontierTechnology.install({
+  state: () => s,
+  queue: () => world.training,
+  time: trainingTime,
+  cost: trainingCost,
+  newShips,
+});
+E('fullscreen').onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.().catch(() => {});
+};
+tick();
+setInterval(tick, 1000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) tick();
+});
+const flight = E('flight'),
+  fx = flight.getContext('2d');
+const menu = E('menuFlight'),
+  menuContext = menu.getContext('2d');
+let seed = 71;
+function rand() {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+}
+const stars = Array.from({ length: 240 }, () => [rand(), rand(), rand() * 1.6 + 0.2, rand()]);
+const rocks = Array.from({ length: 22 }, () => [rand(), rand(), rand() * 22 + 7, rand() * 6]);
+function shape(points, fill, stroke) {
+  fx.beginPath();
+  points.forEach(([x, y], i) => (i ? fx.lineTo(x, y) : fx.moveTo(x, y)));
+  fx.closePath();
+  fx.fillStyle = fill;
+  fx.fill();
+  if (stroke) {
+    fx.strokeStyle = stroke;
+    fx.stroke();
+  }
+}
+function vessel(x, y, scale, enemy = false) {
+  fx.save();
+  fx.translate(x, y);
+  fx.scale(scale, scale);
+  if (enemy) fx.rotate(Math.PI);
+  let g = fx.createLinearGradient(0, -30, 0, 30);
+  g.addColorStop(0, '#c6d7e2');
+  g.addColorStop(0.5, '#52677e');
+  g.addColorStop(1, '#182c42');
+  let glow = fx.createLinearGradient(-85, 0, -25, 0);
+  glow.addColorStop(0, 'transparent');
+  glow.addColorStop(1, enemy ? '#ff633e' : '#50dfff');
+  shape(
+    [
+      [-85, -9],
+      [-25, -15],
+      [-25, 15],
+      [-85, 9],
+    ],
+    glow,
+  );
+  shape(
+    [
+      [-38, -13],
+      [-22, -28],
+      [18, -22],
+      [48, 0],
+      [18, 22],
+      [-22, 28],
+      [-38, 13],
+    ],
+    g,
+    '#8297aa',
+  );
+  shape(
+    [
+      [-22, -10],
+      [10, -12],
+      [29, 0],
+      [10, 12],
+      [-22, 10],
+    ],
+    '#23394d',
+    '#6d8fa7',
+  );
+  shape(
+    [
+      [-5, -5],
+      [16, -5],
+      [23, 0],
+      [16, 5],
+      [-5, 5],
+    ],
+    enemy ? '#ff8260' : '#77efff',
+  );
+  if (s.ship !== 'Shuttle' && !enemy) {
+    shape(
+      [
+        [-30, -20],
+        [-10, -40],
+        [20, -33],
+        [13, -19],
+      ],
+      g,
+      '#748fa5',
+    );
+    shape(
+      [
+        [-30, 20],
+        [-10, 40],
+        [20, 33],
+        [13, 19],
+      ],
+      g,
+      '#748fa5',
+    );
+  }
+  fx.restore();
+}
+let fallbackLastFrame = -Infinity;
+function drawFlight(ms) {
+  if (window.frontier3D) return;
+  if (document.hidden || ms - fallbackLastFrame < 1000 / Math.min(45, premium.fps || 60) - 1) {
+    requestAnimationFrame(drawFlight);
+    return;
+  }
+  fallbackLastFrame = ms;
+  let w = flight.clientWidth,
+    h = flight.clientHeight,
+    d = Math.min(devicePixelRatio || 1, 2);
+  if (flight.width !== Math.round(w * d) || flight.height !== Math.round(h * d)) {
+    flight.width = Math.round(w * d);
+    flight.height = Math.round(h * d);
+  }
+  fx.setTransform(d, 0, 0, d, 0, 0);
+  let t = window.frontierVisual.reduceMotion ? 0 : ms / 1000,
+    job = s.jobs.find((j) => ['travel', 'mining', 'combat', 'explore'].includes(j.type)),
+    mode = s.docked ? 'DOCKED' : job ? job.type.toUpperCase() : 'IN ORBIT';
+  let bg = fx.createRadialGradient(w * 0.7, h * 0.4, 0, w * 0.7, h * 0.4, w * 0.8);
+  bg.addColorStop(
+    0,
+    ['#19344d', '#302745', '#173b40', '#482c32', '#3b3026', '#29213f', '#1d394c'][s.loc] || '#19344d',
+  );
+  bg.addColorStop(1, '#030711');
+  fx.fillStyle = bg;
+  fx.fillRect(0, 0, w, h);
+  for (let [x, y, r, a] of stars) {
+    let xx = (((x * w - (mode === 'TRAVEL' ? t * 220 : t * 2) * a) % w) + w) % w;
+    fx.fillStyle = 'rgba(200,225,255,' + (0.25 + a * 0.65) + ')';
+    fx.fillRect(xx, y * h, mode === 'TRAVEL' ? r * 18 : r, r);
+  }
+  let px = w * 0.81,
+    py = h * 0.47,
+    pr = h * 0.36;
+  let planet = fx.createRadialGradient(px - pr * 0.35, py - pr * 0.4, 0, px, py, pr);
+  planet.addColorStop(0, '#b4d9e8');
+  planet.addColorStop(0.35, '#547e9c');
+  planet.addColorStop(0.75, '#203650');
+  planet.addColorStop(1, '#080e1d');
+  fx.fillStyle = planet;
+  fx.beginPath();
+  fx.arc(px, py, pr, 0, Math.PI * 2);
+  fx.fill();
+  if (s.docked) {
+    fx.save();
+    fx.translate(w * 0.67, h * 0.43);
+    fx.scale(h / 300, h / 300);
+    fx.strokeStyle = '#728b9f';
+    fx.lineWidth = 12;
+    fx.beginPath();
+    fx.ellipse(0, 0, 105, 52, -0.18, 0, Math.PI * 2);
+    fx.stroke();
+    fx.fillStyle = '#344c63';
+    fx.fillRect(-25, -105, 50, 210);
+    fx.fillStyle = '#91a8b8';
+    fx.fillRect(-12, -105, 12, 210);
+    fx.fillStyle = '#182b3e';
+    fx.fillRect(-55, -24, 110, 48);
+    for (let i = 0; i < 8; i++) {
+      fx.fillStyle = '#70d9f0';
+      fx.fillRect(-45 + i * 12, -8, 5, 3);
+    }
+    fx.restore();
+  }
+  if (mode === 'MINING') {
+    for (let [x, y, r, a] of rocks) {
+      let xx = w * 0.5 + x * w * 0.47,
+        yy = y * h;
+      fx.save();
+      fx.translate(xx, yy);
+      fx.rotate(a + t * 0.06);
+      shape(
+        Array.from({ length: 7 }, (_, i) => [
+          Math.cos((i * 6.283) / 7) * r * (0.8 + 0.2 * Math.sin(i * 3 + a)),
+          Math.sin((i * 6.283) / 7) * r,
+        ]),
+        '#52606c',
+        '#89919a',
+      );
+      fx.restore();
+    }
+    fx.strokeStyle = 'rgba(90,240,255,' + (0.5 + 0.4 * Math.sin(t * 9)) + ')';
+    fx.lineWidth = 3;
+    fx.beginPath();
+    fx.moveTo(w * 0.35, h * 0.46);
+    fx.lineTo(w * 0.62, h * 0.36);
+    fx.stroke();
+  }
+  if (mode === 'COMBAT') {
+    vessel(w * 0.7, h * 0.4, 0.85, true);
+    fx.strokeStyle = '#ffb36a';
+    fx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      let q = (t * 1.8 + i / 3) % 1;
+      let x = w * (0.35 + q * 0.33),
+        y = h * (0.48 - q * 0.08);
+      fx.beginPath();
+      fx.moveTo(x, y);
+      fx.lineTo(x + 20, y - 4);
+      fx.stroke();
+    }
+  }
+  vessel(w * 0.29, h * 0.48 + Math.sin(t * 1.5) * 4, Math.min(1.25, w / 420));
+  E('flightMode').textContent = mode;
+  E('flightInfo').textContent = sys()[0] + ' / ' + s.ship + (job ? ' / ' + job.item : '');
+  if (E('premiumMenu').open) {
+    menu.width = flight.width;
+    menu.height = flight.height;
+    menuContext.drawImage(flight, 0, 0);
+  }
+  if (!window.frontier3D) requestAnimationFrame(drawFlight);
+}
+window.frontierRestartFallback = () => requestAnimationFrame(drawFlight);
+requestAnimationFrame(drawFlight);
+
+window.frontierState = () => ({
+  ship: s.ship,
+  loc: s.loc,
+  docked: s.docked,
+  system: sys()[0],
+  view: tab,
+  visualShip: tab === 'Hangar' && s.docked ? previewShip || s.ship : s.ship,
+  enemyModel: encounterTypes[battle()?.site || 0].model,
+  job: s.jobs.find((j) => ['travel', 'mining', 'combat', 'explore'].includes(j.type)),
+});

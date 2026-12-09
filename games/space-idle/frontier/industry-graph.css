@@ -1,0 +1,77 @@
+.tree-scroll.industry-graph-host {
+  padding: 0;
+  overflow: hidden;
+  max-height: none;
+}
+.industry-graph-host .dep-tree[hidden],
+#industryDialog button[hidden] {
+  display: none;
+}
+.industry-graph-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 8px;
+  border-bottom: 1px solid #29425a;
+}
+.industry-graph {
+  position: relative;
+  height: clamp(220px, 43dvh, 470px);
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  background:
+    radial-gradient(circle, #254660 1px, transparent 1px) 0 0 / 22px 22px,
+    #080f1b;
+}
+.industry-graph:active {
+  cursor: grabbing;
+}
+.industry-graph-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.industry-graph-stage > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.industry-graph-stage > svg > path {
+  fill: none;
+  stroke: #5595ac;
+  stroke-width: 2.5;
+}
+.industry-graph .industry-graph-card {
+  position: absolute;
+  display: block;
+  width: 236px;
+  height: 80px;
+  padding: 0;
+  text-align: left;
+  border: 0;
+  background: none;
+}
+.industry-graph .industry-graph-card .dep-node {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding-right: 26px;
+}
+.industry-graph .industry-graph-toggle {
+  position: absolute;
+  inset: 8px 10px auto auto;
+  color: #8ed6ff;
+  font-size: 18px;
+}
+.industry-source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}

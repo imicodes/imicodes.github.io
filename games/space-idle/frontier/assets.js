@@ -48,19 +48,26 @@ const detailedFleet = {
   Sentinel: 'frontier-shuttle',
   Leviathan: 'frontier-capital',
 };
-export function hull(group, type, enemy, background = false) {
-  const fallback = [...group.children].filter((child) => !group.userData.plumes.includes(child));
+// Rear nozzle centers measured on the rendered models at a five-unit scale.
+const engineSockets = {
+  'frontier-shuttle': [1.09, -0.22, 2.37, 0.19],
+  'frontier-freighter': [0.57, -0.02, 2.48, 0.24],
+  'frontier-capital': [0.57, -0.44, 2.26, 0.105],
+  craft_speederA: [0.89, -0.19, 2.46, 0.23],
+  craft_speederB: [0.78, -0.32, 2.46, 0.24],
+  craft_speederC: [0.76, -0.2, 1.7, 0.19],
+  craft_speederD: [0.95, -0.24, 1.74, 0.2],
+  craft_miner: [0.77, -0.21, 2.46, 0.23],
+};
+export function hull(group, type, enemy, background, addExhaust) {
+  const fallback = [...group.children];
   const cleaned = () => group.userData.released;
   const name = enemy
     ? 'craft_speederB'
     : (!background && detailedFleet[type]) || fleet[type] || 'craft_speederD';
-  place(
-    group,
-    name,
-    type === 'Leviathan' ? 10 : 5,
-    [0, 0, 0],
-    name.startsWith('frontier-') ? 0 : Math.PI,
-  ).then((asset) => {
+  const size = type === 'Leviathan' ? 10 : 5;
+  const detailed = name.startsWith('frontier-');
+  place(group, name, size, [0, 0, 0], detailed ? Math.PI : 0).then((asset) => {
     if (!asset) return;
     asset.position.set(0, 0, 0);
     if (cleaned()) {
@@ -68,6 +75,14 @@ export function hull(group, type, enemy, background = false) {
       return;
     }
     for (const mesh of fallback) mesh.visible = false;
+    group.userData.plumes.length = 0;
+    const socket = engineSockets[name];
+    group.userData.muzzleZ = detailed ? -size * 0.44 : -1.52;
+    if (socket) {
+      const [x, y, z, r] = socket.map((value) => (value * size) / 5);
+      const offsets = name === 'frontier-capital' ? [-x, -x / 3, x / 3, x] : [-x, x];
+      for (const offset of offsets) addExhaust(offset, y, z, r);
+    }
   });
 }
 export function releaseHull(group) {

@@ -258,25 +258,32 @@ try {
       g.add(mesh);
       return mesh;
     }
+    function exhaust(x, y, z, radius) {
+      const length = Math.max(0.65, radius * 5.5);
+      const geometry = new T.ConeGeometry(radius, length, 12);
+      geometry.translate(0, length / 2, 0);
+      const plume = new T.Mesh(
+        geometry,
+        new T.MeshBasicMaterial({
+          color: enemy ? 0xff7644 : 0x6ce3ff,
+          transparent: true,
+          opacity: 0.66,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+        }),
+      );
+      plume.rotation.x = Math.PI / 2;
+      plume.position.set(x, y, z);
+      g.add(plume);
+      g.userData.plumes.push(plume);
+      g.userData.ownedMaterials.push(plume.material);
+    }
     function engine(x, y, z, r) {
       const nozzle = new T.Mesh(new T.CylinderGeometry(r * 0.8, r, 1, 12), dark);
       nozzle.rotation.x = Math.PI / 2;
       nozzle.position.set(x, y, z);
       g.add(nozzle);
-      const plume = new T.Mesh(
-        new T.ConeGeometry(r * 0.75, 2, 12),
-        new T.MeshBasicMaterial({
-          color: enemy ? 0xff6433 : 0x55cfff,
-          transparent: true,
-          opacity: 0.7,
-          depthWrite: false,
-        }),
-      );
-      plume.rotation.x = Math.PI / 2;
-      plume.position.set(x, y, z + 1.4);
-      g.add(plume);
-      g.userData.plumes.push(plume);
-      g.userData.ownedMaterials.push(plume.material);
+      exhaust(x, y, z + 0.49, r * 0.69);
     }
     const variants = {
       Frigate: [2.4, 0.7, 4.8, 1, 0x8eaac2],
@@ -349,7 +356,7 @@ try {
       }
     }
     if (enemy) g.rotation.y = Math.PI;
-    loadHull(g, type, enemy, background);
+    loadHull(g, type, enemy, background, exhaust);
     return g;
   }
   let ship = shipModel('Shuttle');
@@ -525,7 +532,7 @@ try {
   const shots = new T.Group();
   for (let i = 0; i < 8; i++) {
     let o = new T.Mesh(
-      new T.CylinderGeometry(0.055, 0.095, 1.7, 8),
+      new T.CylinderGeometry(0.075, 0.075, 1, 10),
       new T.MeshBasicMaterial({
         color: i < 4 ? 0x79eaff : 0xff8844,
         transparent: true,
@@ -717,6 +724,7 @@ try {
     camera.fov = 48 + warpPower * 15;
     camera.updateProjectionMatrix();
     for (const plume of ship.userData.plumes) {
+      plume.visible = !s.docked;
       plume.scale.y = 1 + warpPower * 3;
       plume.material.opacity = 0.6 + warpPower * 0.35;
     }
@@ -848,30 +856,42 @@ try {
       ship.position.z *= Math.max(0, 1 - dt * 4);
       orbitAngle = 0;
     }
-    shots.children.forEach((o, i) => {
-      const player = i < 4,
-        age = (Date.now() - (player ? j?.playerShot : j?.enemyShot)) / 1000 - (i % 4) * 0.045,
-        q = age / 0.48;
-      o.visible = combat && !settings.reduceMotion && q >= 0 && q <= 1;
-      if (!o.visible) return;
-      const source = player ? ship : enemy,
-        target = player ? enemy : ship;
+    const shotTime = Date.now();
+    shots.children.forEach((bolt, i) => {
+      const player = i < 4;
+      const lane = i % 4;
+      const age = (shotTime - (player ? j?.playerShot : j?.enemyShot)) / 1000 - lane * 0.06;
+      const duration = settings.reduceMotion ? 0.56 : 0.62;
+      bolt.visible = combat && age >= 0 && age < duration && (!settings.reduceMotion || lane === 0);
+      if (!bolt.visible) return;
+      const source = player ? ship : enemy;
+      const target = player ? enemy : ship;
       from
-        .set((i % 2 ? 1 : -1) * 0.7, 0.2, -1.8)
+        .set(lane % 2 ? 0.55 : -0.55, 0.13, source.userData.muzzleZ ?? -1.8)
         .applyQuaternion(source.quaternion)
         .add(source.position);
       to.copy(target.position);
-      dir.subVectors(to, from).normalize();
-      o.position.copy(from).lerp(to, q);
-      o.quaternion.setFromUnitVectors(up, dir);
-      o.scale.setScalar(player && Date.now() - (j.overload || 0) < 600 ? 1.7 : 1);
+      dir.subVectors(to, from);
+      const distance = dir.length();
+      if (distance < 0.05) {
+        bolt.visible = false;
+        return;
+      }
+      const progress = age / duration;
+      const head = settings.reduceMotion ? 0.9 : Math.min(1, 0.17 + progress * 1.08);
+      const tail = settings.reduceMotion ? 0.08 : Math.max(0, head - 0.29);
+      bolt.position.copy(from).lerp(to, (head + tail) * 0.5);
+      bolt.quaternion.setFromUnitVectors(up, dir.multiplyScalar(1 / distance));
+      const width = player && shotTime - (j.overload || 0) < 600 ? 1.9 : 1.3;
+      bolt.scale.set(width, distance * (head - tail), width);
+      bolt.material.opacity = 0.92 - Math.max(0, progress - 0.67) * 2;
     });
     impacts.forEach((o, i) => {
       const age = (Date.now() - (i === 0 ? j?.playerShot : j?.enemyShot)) / 1000 - 0.4;
-      o.visible = combat && !settings.reduceMotion && age >= 0 && age < 0.45;
+      o.visible = combat && age >= 0 && age < 0.45;
       if (o.visible) {
         o.position.copy(i === 0 ? enemy.position : ship.position);
-        o.scale.setScalar(1.2 + age * 4);
+        o.scale.setScalar(settings.reduceMotion ? 1.3 : 1.2 + age * 4);
         o.material.opacity = (1 - age / 0.45) * 0.65;
       }
     });

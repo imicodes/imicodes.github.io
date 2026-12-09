@@ -1,5 +1,10 @@
 # Frontier changelog
 
+## Flight rendering hotfix
+
+- Aligned ship heading and engine exhaust to the imported hulls. Docked player ships no longer emit exhaust.
+- Restored visible player and enemy shots in WebGL and Canvas 2D, including stationary tracers in reduced-motion mode.
+
 ## v5.0 development preview
 
 - Added a full-screen cinematic menu, locally hosted fonts, a persistent resource bar, grouped navigation, and five mobile navigation categories.

@@ -2508,15 +2508,23 @@ function drawFlight(ms) {
   }
   if (mode === 'COMBAT') {
     vessel(w * 0.7, h * 0.4, 0.85, true);
-    fx.strokeStyle = '#ffb36a';
-    fx.lineWidth = 2;
-    for (let i = 0; i < 3; i++) {
-      let q = (t * 1.8 + i / 3) % 1;
-      let x = w * (0.35 + q * 0.33),
-        y = h * (0.48 - q * 0.08);
+    const motion = window.frontierVisual.reduceMotion;
+    const time = Date.now();
+    for (const [timestamp, color, origin, target] of [
+      [job.playerShot, '#87e8ff', [w * 0.29 + 26, h * 0.48], [w * 0.7, h * 0.4]],
+      [job.enemyShot, '#ffad77', [w * 0.7 - 26, h * 0.4], [w * 0.29, h * 0.48]],
+    ]) {
+      const age = (time - timestamp) / 620;
+      if (!(age >= 0 && age < 1)) continue;
+      const head = motion ? 0.92 : Math.min(1, 0.18 + age * 1.02);
+      const tail = motion ? 0.08 : Math.max(0, head - 0.27);
+      const dx = target[0] - origin[0],
+        dy = target[1] - origin[1];
+      fx.strokeStyle = color;
+      fx.lineWidth = 3;
       fx.beginPath();
-      fx.moveTo(x, y);
-      fx.lineTo(x + 20, y - 4);
+      fx.moveTo(origin[0] + dx * tail, origin[1] + dy * tail);
+      fx.lineTo(origin[0] + dx * head, origin[1] + dy * head);
       fx.stroke();
     }
   }

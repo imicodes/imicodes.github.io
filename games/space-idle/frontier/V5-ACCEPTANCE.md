@@ -53,3 +53,7 @@ The final browser smoke exercised native WebGL and a separate WebGL-disabled con
 ## Audio lifecycle follow-up — 2026-12-09
 
 Audio lifecycle hardening: clamp invalid volume settings, suppress duplicate pending playback requests, pause all clips when hidden, and tolerate absent menu elements. Mock Audio/DOM regression passed for autoplay gating, volume clamping, mining effect, hidden-tab suspension and no effect replay on visibility restore. Real browser audio balance and resume behavior remain unverified.
+
+## Local persistence regression (2026-12-09)
+
+Local save failure warning is deduplicated and clears after a successful retry. Mock storage/DOM regression passed for legacy save loading, repeated quota failures, preservation of prior stored progress, and recovery. Browser visual and actual storage-denial tests remain open. Existing save key and Firebase paths unchanged. Sections 13–15 remain partial.

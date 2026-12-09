@@ -56,7 +56,21 @@ let user = null,
   lastSave = 0;
 const cloud = () => window.frontierCloud,
   saveRef = (u) => doc(db, 'frontierPlayers', u.uid);
-function shouldReview(local,remote){return !!local && !!remote && (Number(local.kills||0)>Number(remote.kills||0)||Number(local.xp||0)>Number(remote.xp||0));}
+const ownerKey = 'space-frontier-cloud-owner';
+function shouldReview(local, remote) {
+  return !!local && !!remote && (Number(local.last || 0) > Number(remote.last || 0) ||
+    Number(local.kills || 0) > Number(remote.kills || 0) ||
+    Number(local.xp || 0) > Number(remote.xp || 0));
+}
+function chooseLocal(local, remote, owner, uid) {
+  return owner === uid && shouldReview(local, remote);
+}
+function rememberOwner(uid) {
+  try { localStorage.setItem(ownerKey, uid); } catch {}
+}
+function forgetOwner() {
+  try { localStorage.removeItem(ownerKey); } catch {}
+}
 function display() {
   let me = cloud().presence(),
     list = Object.entries(players).filter(
@@ -97,9 +111,13 @@ async function pushSave() {
     }
   } catch (err) {
     if (e === epoch) {
-      ready = false;
-      window.frontierPaused = true;
-      status('Sync paused: ' + err.message + ' · reload to resume cloud save');
+      if (err.message === 'Another device saved first') {
+        ready = false;
+        window.frontierPaused = true;
+        status('Save conflict · local progress retained · reload to review');
+      } else {
+        status('Cloud save pending · local progress retained · retrying');
+      }
     }
   } finally {
     busy = false;
@@ -138,6 +156,7 @@ onAuthStateChanged(auth, async (u) => {
   $('frontierLogin').hidden = !!u;
   $('frontierLogout').hidden = !u;
   if (!u) {
+    forgetOwner();
     window.frontierPaused = false;
     status('Guest mode · local save');
     $('onlineCount').textContent = 'Sign in to see nearby commanders.';
@@ -150,10 +169,16 @@ onAuthStateChanged(auth, async (u) => {
     rev = d.data()?.revision || 0;
     if (d.exists()) {
       const local = cloud().snapshot(), remote = d.data().state;
-      if (shouldReview(local, remote)) {
+      let owner = null;
+      try { owner = localStorage.getItem(ownerKey); } catch {}
+      const keepLocal = chooseLocal(local, remote, owner, u.uid) &&
+        confirm('Local progress may be newer. Local victories: ' + local.kills +
+          ', cloud victories: ' + remote.kills +
+          '. OK keeps the entire local save and uploads it. Cancel reviews the cloud version.');
+      if (!keepLocal && shouldReview(local, remote)) {
         // Never replace potentially newer progress without explicit consent.
         // Do not upload unverified local progress to another account.
-        if (!confirm('Your local game has more victories or experience than the cloud save. Load the cloud version anyway? Cancel to keep local progress without cloud sync.')) {
+        if (!confirm('Your local game may contain newer progress than the cloud save. Load the cloud version anyway? Cancel to keep local progress without cloud sync.')) {
           status('Cloud restore cancelled · local progress retained · sign out or reload to review');
           window.frontierPaused = false;
           return;
@@ -167,13 +192,18 @@ onAuthStateChanged(auth, async (u) => {
         window.frontierPaused = false;
         return;
       }
-      cloud().restore(remote);
+      if (keepLocal) {
+        localStorage.setItem('space-frontier-before-local-upload', JSON.stringify(remote));
+      } else {
+        cloud().restore(remote);
+      }
     } else {
       if (!confirm('No cloud save exists. Link the current local game to this Google account?')) {
         await signOut(auth);
         return;
       }
     }
+    rememberOwner(u.uid);
     ready = true;
     window.frontierPaused = false;
     await pushSave();
@@ -219,5 +249,5 @@ setInterval(() => {
 }, 20000);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pushSave();
-  else if (ready) publish();
+  else if (ready) { pushSave(); publish(); }
 });

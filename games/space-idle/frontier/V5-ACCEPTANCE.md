@@ -49,3 +49,7 @@ Only files under `games/space-idle/frontier/` were changed. [Asset credits and l
 | Fleet and tactical regression | [Fleet](qa/screenshots/candidate-fleet-webgl.webp), [combat](qa/screenshots/candidate-combat-webgl.webp). From the prior integration art pass. |
 
 The final browser smoke exercised native WebGL and a separate WebGL-disabled context. The 2D canvas rendered and responded to Undock. The desktop run verified OS reduced motion, loaded the vendored fonts, applied interface scale and a graphics preset, and successfully fetched the music after user interaction.
+
+## Audio lifecycle follow-up — 2026-12-09
+
+Audio lifecycle hardening: clamp invalid volume settings, suppress duplicate pending playback requests, pause all clips when hidden, and tolerate absent menu elements. Mock Audio/DOM regression passed for autoplay gating, volume clamping, mining effect, hidden-tab suspension and no effect replay on visibility restore. Real browser audio balance and resume behavior remain unverified.

@@ -75,8 +75,27 @@ const FrontierTechnology = (() => {
     return minutes + 'm' + (remainder ? ' ' + remainder + 's' : '');
   }
 
+  function trainingPlan(levels, targets, queue = [], now = Date.now()) {
+    const projected = {...levels};
+    for (const row of queue) projected[row.k] = Math.min(10, (projected[row.k] || 0) + 1);
+    const steps = [];
+    function requireLevel(skill, target) {
+      if ((projected[skill] || 0) >= target) return;
+      const prior = prerequisites[skill];
+      if (prior && !(projected[skill] || 0)) requireLevel(prior, 1);
+      while ((projected[skill] || 0) < target) {
+        const level = (projected[skill] || 0) + 1;
+        projected[skill] = level;
+        steps.push({skill, level, seconds:60*level**2, cost:100*level**2});
+      }
+    }
+    for (const [skill,target] of Object.entries(targets)) requireLevel(skill,target);
+    const seconds = steps.reduce((n,s)=>n+s.seconds,0);
+    return {steps, seconds, cost:steps.reduce((n,s)=>n+s.cost,0), wait:steps.length || queue.length ? Math.max(0,Math.ceil(((queue.at(-1)?.end || now)-now)/1000)) : 0};
+  }
   function install(api) {
     let selection = 'Mining';
+    let targetShip = 'Orca';
     let mounted;
     let currentGraph;
 
@@ -86,8 +105,9 @@ const FrontierTechnology = (() => {
       currentGraph = '';
       host.innerHTML =
         '<header class="tech-head"><div><p>Research laboratory</p><h2>Technology tree</h2></div><span data-tech-summary></span></header>' +
-        '<div class="tech-layout"><div class="tech-graph" data-tech-graph></div><aside class="tech-sidebar"><section data-tech-details></section>' +
+        '<div class="tech-layout"><div class="tech-graph" data-tech-graph></div><aside class="tech-sidebar"><section data-tech-details></section><section data-tech-plan></section>' +
         '<section class="tech-training"><h3>Offline training queue</h3><ol data-tech-queue></ol></section></aside></div>';
+      host.addEventListener('change', event => { if(event.target.matches('[data-plan-ship]')) {targetShip=event.target.value;refresh(host);} });
       host.addEventListener('click', (event) => {
         if (window.frontierPaused) return;
         const node = event.target.closest('[data-tech-node]');
@@ -212,6 +232,14 @@ const FrontierTechnology = (() => {
             ?.focus({ preventScroll: true });
       }
 
+      const spec = api.newShips[targetShip];
+      const targets = {Command:spec[6]};
+      const specialised = api.specialisedShips?.[targetShip];
+      if(specialised) targets[specialised[0]]=specialised[1];
+      const plan = trainingPlan(levels,targets,queue);
+      const planPanel = host.querySelector('[data-tech-plan]');
+      const planMarkup = '<h3>Ship training planner</h3><label>Target ship <select data-plan-ship>'+Object.keys(api.newShips).map(name=>'<option '+(name===targetShip?'selected':'')+'>'+e(name)+'</option>').join('')+'</select></label><p>'+ (api.shipRequirement(targetShip)? 'Remaining training: '+duration(plan.seconds)+' · '+format.format(plan.cost)+' CR (additional)':'Ready to board — skill requirements met')+'</p><p>Existing queue: '+duration(plan.wait)+'</p><ol>'+plan.steps.map(step=>'<li>'+e(step.skill)+' '+step.level+' · '+duration(step.seconds)+'</li>').join('')+'</ol>'+ (plan.steps.length?'<p>Queue the listed skills in order using the technology tree.</p>':'');
+      if(planPanel.dataset.markup!==planMarkup && !planPanel.contains(document.activeElement)){planPanel.innerHTML=planMarkup;planPanel.dataset.markup=planMarkup;}
       const nextTime = api.time(skill);
       const nextCost = api.cost(skill);
       const reason =
@@ -307,6 +335,6 @@ const FrontierTechnology = (() => {
     return { refresh };
   }
 
-  return { install, prerequisiteMet, explorationTime };
+  return { install, prerequisiteMet, explorationTime, trainingPlan };
 })();
 if (typeof module === 'object') module.exports = FrontierTechnology;

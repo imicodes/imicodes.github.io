@@ -201,6 +201,13 @@ const newShips = {
   Battleship: [8, 22, 250, 6, 4, 5, 5, 5, 'Leviathan'],
   Orca: [65, 9, 1200, 4, 4, 6, 5, 5, 'Prospector'],
   Dreadnought: [8, 30, 750, 10, 7, 7, 8, 8, 'Leviathan'],
+  'Assault Frigate': [5, 15, 65, 3, 2, 3, 3, 3, 'Shuttle'],
+  'Battlecruiser': [7, 19, 180, 5, 3, 4, 4, 4, 'Sentinel'],
+  'Mining Frigate': [24, 4, 180, 2, 2, 2, 1, 1, 'Prospector'],
+  Exhumer: [58, 7, 550, 3, 4, 4, 4, 4, 'Prospector'],
+  Freighter: [2, 3, 3500, 1, 2, 5, 6, 6, 'Prospector'],
+  'Exploration Vessel': [5, 7, 150, 2, 4, 3, 2, 2, 'Shuttle'],
+  Carrier: [6, 25, 900, 7, 6, 7, 8, 8, 'Leviathan'],
   Titan: [8, 36, 1500, 12, 9, 9, 10, 10, 'Leviathan'],
 };
 const shipModels = {};
@@ -239,6 +246,7 @@ const extraSkills = [
   'Science',
   'Trade',
   'Leadership',
+  'Industrial Command', 'Mining Vessels', 'Combat Vessels', 'Exploration Vessels', 'Capital Command',
 ];
 for (const k of extraSkills) s.skills[k] ??= 0;
 const world = s.world || (s.world = {});
@@ -384,9 +392,20 @@ for (let i = 7; i < 100; i++) {
   stationNames.push(systems[i][0] + ' Exchange');
 }
 base['Alien Relic'] = 12000;
-function shipUnlocked(k) {
-  return !newShips[k] || s.skills.Command >= newShips[k][6];
+const specialisedShips = {
+  'Assault Frigate': ['Combat Vessels', 2], Battlecruiser: ['Combat Vessels', 3],
+  'Mining Frigate': ['Mining Vessels', 1], Exhumer: ['Mining Vessels', 4],
+  Freighter: ['Industrial Command', 3], 'Exploration Vessel': ['Exploration Vessels', 1],
+  Carrier: ['Capital Command', 3],
+};
+function shipRequirement(k) {
+  if (!newShips[k]) return '';
+  if ((s.skills.Command || 0) < newShips[k][6]) return 'Command ' + newShips[k][6];
+  const spec = specialisedShips[k];
+  if (spec && (s.skills[spec[0]] || 0) < spec[1]) return spec.join(' ');
+  return '';
 }
+function shipUnlocked(k) { return !shipRequirement(k); }
 function trainingTime(k) {
   return 60 * (s.skills[k] + 1) ** 2;
 }
@@ -1970,7 +1989,7 @@ function render() {
             button('Inspect', 'preview:' + k) +
               button('Assemble', 'assemble:' + k, !own(k)) +
               button(
-                'Board',
+                shipRequirement(k) ? 'Requires ' + shipRequirement(k) : 'Board',
                 'board:' + k,
                 !shipUnlocked(k) || !s.hangar[k] || s.ship === k || s.jobs.length > 0,
               ),
@@ -2407,6 +2426,7 @@ const techV5 = FrontierTechnology.install({
   time: trainingTime,
   cost: trainingCost,
   newShips,
+  shipRequirement,
 });
 E('fullscreen').onclick = () => {
   if (document.fullscreenElement) document.exitFullscreen();

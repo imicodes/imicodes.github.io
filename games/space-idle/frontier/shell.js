@@ -69,6 +69,7 @@
     });
     $('menuAccount').addEventListener('click', () => {
       $menu().close();
+      $('accountMenu').open = true;
       const signIn = $('frontierLogin');
       (signIn.hidden ? $('frontierLogout') : signIn).focus();
       $('onlinePanel').scrollIntoView({ block: 'nearest' });

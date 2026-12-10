@@ -1,3 +1,9 @@
+## v0.6.10 — Industrial operations and automation
+
+- Timed facility construction and upgrades, configurable operator recipes, operating surcharge and expense/production ledger.
+- Timed warehouse shipments and recurring supply routes with per-origin capacity.
+- Four bounded worker calculation tests and syntax validation passed. Fuel is represented by a cash operating surcharge, not physical fuel inventory. Routes dispatch once on resume rather than replaying all missed trips; realised sales accounting and live browser/save regression pending.
+
 ## v0.6.9 — Industrial Empire
 
 - Construct and upgrade four station-based facility types; shipyard and laboratory speed bonuses.

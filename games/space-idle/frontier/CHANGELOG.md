@@ -1,5 +1,10 @@
 # Frontier changelog
 
+## v0.5.2 — Industrial mining operations (2026-12-10)
+
+- Added mining-only extra ore capacity for specialised hulls, station compression and decompression at 10:1, hull yield bonuses and Orca local NPC mining support.
+- Three multiplier checks passed; full separate inventory accounting and browser verification remain pending.
+
 ## v0.5.1 — Specialised resource extraction (2026-12-10)
 
 - Added standard, rich and pristine ore yield grades, ice and gas harvesting sites and equipment requirements.

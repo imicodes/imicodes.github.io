@@ -630,11 +630,34 @@ function queue(type, item, seconds, data = {}) {
   s.jobs.push({ type, item, end: Date.now() + seconds * 1000, ...data });
   return true;
 }
+function depositCapacity(loc,ore){
+ const rarity=Math.max(0,Object.keys(ores).indexOf(ore));
+ return Math.max(600,Math.floor((2400+((loc*137+rarity*311)%1200))*(1-rarity*.12)));
+}
+function depositSnapshot(record,max,now){
+ const previous=record&&Number.isFinite(record.remaining)?Math.max(0,Math.min(max,record.remaining)):max;
+ const elapsed=record&&Number.isFinite(record.at)?Math.max(0,now-record.at):0;
+ return Math.min(max,previous+Math.floor(elapsed/60000)*Math.ceil(max/60));
+}
+function depositInfo(ore,now=Date.now()){
+ const max=depositCapacity(s.loc,ore),key=s.loc+':'+ore;
+ const record=s.deposits?.[key];
+ return {key,max,remaining:depositSnapshot(record,max,now)};
+}
+function consumeDeposit(ore,amount,now){
+ const d=depositInfo(ore,now);
+ (s.deposits||={})[d.key]={remaining:Math.max(0,d.remaining-amount),at:now};
+}
+function depositLabel(ore){
+ const d=depositInfo(ore);
+ return 'Asteroid deposit · '+d.remaining.toLocaleString()+' / '+d.max.toLocaleString()+' ore · '+Math.round(d.remaining/d.max*100)+'% remaining · regenerates over 60 min';
+}
 function canMine(k) {
   return (
     !s.docked &&
     cargo() < capacity() &&
     sys()[4].includes(k) &&
+    depositInfo(k).remaining > 0 &&
     !s.jobs.some((j) => ['travel', 'combat', 'explore'].includes(j.type))
   );
 }
@@ -649,7 +672,9 @@ function finish(j, now) {
   FrontierAudio.effect(j.type);
   if (j.type === 'mining') {
     const continuous = s.auto === j.item && canMine(j.item);
-    const result = miningCatchUp(now, j.end, j.amount, capacity() - cargo(), continuous);
+    const available=depositInfo(j.item,now).remaining;
+    const result = miningCatchUp(now, j.end, j.amount, Math.min(capacity() - cargo(),available), continuous);
+    if(result.amount>0)consumeDeposit(j.item,result.amount,now);
     if (result.cycles) {
       add(j.item, result.amount);
       missionEvent('mine', result.cycles);
@@ -662,9 +687,10 @@ function finish(j, now) {
           (result.cycles > 1 ? ' across ' + result.cycles + ' cycles' : ''),
       );
     }
-    if (result.next !== null) mining(j.item, result.next);
+    if (result.next !== null && depositInfo(j.item,now).remaining>0) mining(j.item, result.next);
     else {
       if (s.auto && cargo() >= capacity()) note('Cargo hold full — auto-mining stopped');
+      else if(s.auto && depositInfo(j.item,now).remaining===0)note('Deposit depleted — survey another belt or wait for regeneration');
       s.auto = null;
     }
   }
@@ -2104,8 +2130,8 @@ function render() {
         .map((k) =>
           card(
             k,
-            'Asteroid belt · ' + ships[s.ship][0] + ' base ore per 8s',
-            button('Mine', 'mine:' + k, busy('mining') || busy('travel') || cargo() >= capacity()) +
+            depositLabel(k) + ' · ' + ships[s.ship][0] + ' base ore per 8s',
+            button('Mine', 'mine:' + k, busy('mining') || busy('travel') || cargo() >= capacity() || depositInfo(k).remaining===0) +
               button(
                 'Auto mine',
                 'auto:' + k,

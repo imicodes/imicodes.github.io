@@ -1,3 +1,10 @@
+## v0.6.14 — Management-first layout
+
+- Hide permanent flight scene in both interface modes and expand gameplay workspace.
+- Retain renderer and all assets in place; load on explicit Visual mode or ship inspection only.
+- Skip 2D drawing outside visual mode and focus combat controls instead of hidden scene.
+- JavaScript syntax checked; live browser and layout regression pending.
+
 ## v0.6.13 — Dedicated station interiors
 
 - Dock into the main hangar, then visit distinct rooms for fitting, manufacturing, refining, research, invention, market trading, logistics, fleet command and quarters.

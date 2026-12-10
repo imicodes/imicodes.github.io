@@ -1013,6 +1013,28 @@ function endBattle(j, win, retreat = false) {
     );
   }
 }
+// Weapon application: range falloff and angular movement are independent factors.
+function weaponApplication(range, optimal, falloff, angular=0, tracking=1){
+ return 1/(1+(Math.max(0,range-optimal)/falloff)**2+(angular/tracking)**2);
+}
+function tacticalApplication(j){
+ const angular=j.stance==='orbit'?.65:j.stance==='approach'?.25:.15;
+ return {laser:weaponApplication(j.range,12,8,angular,.8),rail:weaponApplication(j.range,22,10,angular,.45),drone:weaponApplication(j.range,18,12,angular,1.5),missile:weaponApplication(j.range,24,12,angular,1.2)};
+}
+function damageResistance(fit){
+ const count=name=>Object.values(fit||{}).filter(k=>k===name).length;
+ return {shield:Math.min(.45,count('Shield Booster')*.08),armour:Math.min(.45,count('Armour Plating')*.08),hull:0};
+}
+function resistedHit(j, damage, resistance){
+ let remaining=damage, applied=0;
+ for(const layer of ['shield','armour','hull']){
+  const multiplier=1-(resistance[layer]||0);
+  const hit=Math.min(j[layer],remaining*multiplier);
+  j[layer]-=hit; applied+=hit; remaining-=hit/multiplier;
+  if(remaining<=0)break;
+ }
+ return applied;
+}
 function battleStep(now) {
   let j = battle();
   if (!j) return;
@@ -1072,6 +1094,7 @@ function battleStep(now) {
       battleLog(j, 'Dreadnought heavy salvo');
     }
   }
+  const application=tacticalApplication(j);
   if (j.fire && j.cap >= 4) {
     let shot = Math.max(
       1,
@@ -1083,14 +1106,14 @@ function battleStep(now) {
           (0.8 + Math.random() * 0.4),
       ),
     );
-    if (bonus('laser')) shot += Math.round(bonus('laser') * 10 * (j.es > 0 ? 1.6 : 0.8) * rangeFactor);
-    if (bonus('rail')) shot += Math.round(bonus('rail') * 14 * (j.range >= 10 ? 1.5 : 0.7));
-    if (bonus('drone')) shot += bonus('drone') * (9 + s.skills.Drones);
+    if (bonus('laser')) shot += Math.round(bonus('laser') * 10 * (j.es > 0 ? 1.6 : 0.8) * application.laser);
+    if (bonus('rail')) shot += Math.round(bonus('rail') * 14 * application.rail);
+    if (bonus('drone')) shot += Math.round(bonus('drone') * (9 + s.skills.Drones) * application.drone);
     if (bonus('missile')) {
       let ammo = Math.min(own('Missile Ammo'), bonus('missile'));
       if (ammo) {
         add('Missile Ammo', -ammo);
-        shot += ammo * (24 + s.skills.Missiles * 2);
+        shot += Math.round(ammo * (24 + s.skills.Missiles * 2) * application.missile);
         j.missileShot = Date.now();
       } else if (j.round % 5 === 1) battleLog(j, 'Missile ammunition depleted');
     }
@@ -1104,7 +1127,7 @@ function battleStep(now) {
       return;
     }
   }
-  battleHit(j, ['shield', 'armour', 'hull'], d);
+  d = Math.round(resistedHit(j,d,damageResistance(fitted()))*10)/10;
   j.enemyShot = Date.now();
   j.enemyDamage = d;
   battleLog(j, 'Incoming damage −' + d);
@@ -1199,7 +1222,7 @@ function battleUI(j) {
   return (
     '<div class="panel combat-panel"><h2>Tactical battle · ' +
     j.range +
-    ' km</h2><div class="combat-grid"><section><h3>' +
+    ' km</h2><p>Weapon application: '+Object.entries(tacticalApplication(j)).map(([k,v])=>k+' '+Math.round(v*100)+'%').join(' · ')+'</p><div class="combat-grid"><section><h3>' +
     s.ship +
     '</h3>' +
     bar('Shield', j.shield, j.max, '#429fff') +
@@ -1384,8 +1407,8 @@ function fittingStats(ship, fit, skills){
  return {shield:hp,armour:hp*.8,hull:hp*.7,total:hp*2.5,cap:100,recharge:5+sum('energy')+(skills.Engineering||0),damage:(ships[ship][1]+weapon)*(1+(skills.Combat||0)*.08+(skills.Gunnery||0)*.04)*.35,cargo:ships[ship][2]+sum('cargo'),mining:ships[ship][0]+sum('mining')};
 }
 function fittingStatsUI(ship,fit){
- const a=fittingStats(ship,fit,s.skills);
- return '<dl class="ship-stat-grid">'+[['Shield HP',a.shield],['Armour HP',a.armour],['Hull HP',a.hull],['Total raw HP',a.total],['Capacitor',a.cap],['Recharge / round',a.recharge],['Base shot estimate',a.damage],['Cargo',a.cargo],['Mining power',a.mining]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+Math.round(v*10)/10+'</dd></div>').join('')+'</dl><p>Base shot excludes range, ammunition, special weapon effects and random variation. Raw HP excludes future resistance mechanics.</p>';
+ const a=fittingStats(ship,fit,s.skills); const resist=damageResistance(fit);
+ return '<dl class="ship-stat-grid">'+[['Shield HP',a.shield],['Armour HP',a.armour],['Hull HP',a.hull],['Total raw HP',a.total],['Shield resistance %',resist.shield*100],['Armour resistance %',resist.armour*100],['Effective HP',a.shield/(1-resist.shield)+a.armour/(1-resist.armour)+a.hull],['Capacitor',a.cap],['Recharge / round',a.recharge],['Base shot estimate',a.damage],['Cargo',a.cargo],['Mining power',a.mining]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+Math.round(v*10)/10+'</dd></div>').join('')+'</dl><p>Base shot excludes range, ammunition, special weapon effects and random variation. Effective HP includes fitted shield and armour resistance.</p>';
 }
 let simulatedFit=null, simulationShip=null;
 function showFitSimulation(reset=false){

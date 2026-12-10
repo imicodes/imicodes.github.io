@@ -1,3 +1,9 @@
+## v0.6.9 — Industrial Empire
+
+- Construct and upgrade four station-based facility types; shipyard and laboratory speed bonuses.
+- Hire NPC operators for hulls, iron and circuits, consuming local materials and wages; bounded eight-hour offline catch-up.
+- Warehouse is a foundation only; no unique storage bonus. Construction is immediate. Syntax and four worker calculation checks passed; browser and full save regression pending.
+
 ## v0.6.8.3 — Manufacturing workspace
 
 - Embedded dependency tree with allocated stock and missing materials, procurement checklist and ordered production steps.

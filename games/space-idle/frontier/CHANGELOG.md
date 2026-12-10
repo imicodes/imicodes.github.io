@@ -1,3 +1,7 @@
+## v0.6.11 — Enclosed station hangar
+
+- Separate docked scene, active ship, maintenance machinery and bounded orbit camera.
+
 ## v0.6.10 — Industrial operations and automation
 
 - Timed facility construction and upgrades, configurable operator recipes, operating surcharge and expense/production ledger.

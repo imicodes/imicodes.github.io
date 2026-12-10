@@ -1,5 +1,10 @@
 # Frontier release notes
 
+## v0.6.11 — Enclosed station hangar
+
+- Docking selects a separate station scene on the existing renderer. The main hangar has a sealed industrial shell, docking platform, cargo props, and an overhead crane.
+- The camera orbits the active hull with limits for standard and capital ships. Manual mode, reset, zoom and reduced motion use the existing controls.
+
 ## v6.0.0-preview.2 — account save candidate
 
 - Guest and signed-in saves now use separate browser profiles. Existing account-linked local saves migrate only to their matching UID. Starting a new account offers a local guest copy only after you choose it.

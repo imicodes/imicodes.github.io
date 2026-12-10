@@ -3029,106 +3029,125 @@ function drawFlight(ms) {
     aftermath = job ? null : combatAftermath(),
     mode = s.docked ? 'DOCKED' : job ? job.type.toUpperCase() : aftermath ? 'COMBAT' : 'IN ORBIT';
   job ||= aftermath?.finalShot;
-  const ambientCamera = FrontierShell.cameraAt(ms);
+  const ambientCamera = s.docked ? 0 : FrontierShell.cameraAt(ms);
   if (ambientCamera > 0) {
     job = null;
     mode = ambientCamera === 1 ? 'STATION VIEW' : ambientCamera === 2 ? 'PLANET VIEW' : 'ASTEROID BELT';
   }
-  let bg = fx.createRadialGradient(w * 0.7, h * 0.4, 0, w * 0.7, h * 0.4, w * 0.8);
-  bg.addColorStop(
-    0,
-    ['#19344d', '#302745', '#173b40', '#482c32', '#3b3026', '#29213f', '#1d394c'][s.loc] || '#19344d',
-  );
-  bg.addColorStop(1, '#030711');
-  fx.fillStyle = bg;
-  fx.fillRect(0, 0, w, h);
-  for (let [x, y, r, a] of stars) {
-    let xx = (((x * w - (mode === 'TRAVEL' ? t * 220 : t * 2) * a) % w) + w) % w;
-    fx.fillStyle = 'rgba(200,225,255,' + (0.25 + a * 0.65) + ')';
-    fx.fillRect(xx, y * h, mode === 'TRAVEL' ? r * 18 : r, r);
-  }
-  let px = w * (ambientCamera === 2 ? 0.6 : 0.81),
-    py = h * 0.47,
-    pr = h * (ambientCamera === 2 ? 0.54 : 0.36);
-  let planet = fx.createRadialGradient(px - pr * 0.35, py - pr * 0.4, 0, px, py, pr);
-  planet.addColorStop(0, '#b4d9e8');
-  planet.addColorStop(0.35, '#547e9c');
-  planet.addColorStop(0.75, '#203650');
-  planet.addColorStop(1, '#080e1d');
-  fx.fillStyle = planet;
-  fx.beginPath();
-  fx.arc(px, py, pr, 0, Math.PI * 2);
-  fx.fill();
-  if (ambientCamera === 1 || (ambientCamera <= 0 && s.docked)) {
-    fx.save();
-    fx.translate(w * 0.67, h * 0.43);
-    fx.scale(h / 300, h / 300);
-    fx.strokeStyle = '#728b9f';
-    fx.lineWidth = 12;
-    fx.beginPath();
-    fx.ellipse(0, 0, 105, 52, -0.18, 0, Math.PI * 2);
-    fx.stroke();
-    fx.fillStyle = '#344c63';
-    fx.fillRect(-25, -105, 50, 210);
-    fx.fillStyle = '#91a8b8';
-    fx.fillRect(-12, -105, 12, 210);
-    fx.fillStyle = '#182b3e';
-    fx.fillRect(-55, -24, 110, 48);
-    for (let i = 0; i < 8; i++) {
-      fx.fillStyle = '#70d9f0';
-      fx.fillRect(-45 + i * 12, -8, 5, 3);
+  const stationInterior = s.docked && !(ambientCamera > 0);
+  if (stationInterior) {
+    fx.fillStyle = '#263441';
+    fx.fillRect(0, 0, w, h);
+    fx.fillStyle = '#131d27';
+    fx.fillRect(w * 0.2, h * 0.16, w * 0.6, h * 0.49);
+    fx.fillRect(0, h * 0.67, w, h * 0.33);
+    fx.fillStyle = '#3b4a57';
+    fx.fillRect(w * 0.17, h * 0.65, w * 0.66, h * 0.14);
+    for (const x of [0.11, 0.2, 0.8, 0.89]) {
+      fx.fillStyle = '#405362';
+      fx.fillRect(w * x - 6, 0, 12, h * 0.68);
+      fx.fillStyle = '#8acfe8';
+      fx.fillRect(w * x - 1, h * 0.18, 2, h * 0.4);
     }
-    fx.restore();
-  }
-  if (mode === 'MINING' || ambientCamera === 3) {
-    for (let [x, y, r, a] of rocks) {
-      let xx = w * 0.5 + x * w * 0.47,
-        yy = y * h;
+    fx.fillStyle = '#dfa846';
+    fx.fillRect(w * 0.17, h * 0.77, w * 0.66, 3);
+  } else {
+    let bg = fx.createRadialGradient(w * 0.7, h * 0.4, 0, w * 0.7, h * 0.4, w * 0.8);
+    bg.addColorStop(
+      0,
+      ['#19344d', '#302745', '#173b40', '#482c32', '#3b3026', '#29213f', '#1d394c'][s.loc] || '#19344d',
+    );
+    bg.addColorStop(1, '#030711');
+    fx.fillStyle = bg;
+    fx.fillRect(0, 0, w, h);
+    for (let [x, y, r, a] of stars) {
+      let xx = (((x * w - (mode === 'TRAVEL' ? t * 220 : t * 2) * a) % w) + w) % w;
+      fx.fillStyle = 'rgba(200,225,255,' + (0.25 + a * 0.65) + ')';
+      fx.fillRect(xx, y * h, mode === 'TRAVEL' ? r * 18 : r, r);
+    }
+    let px = w * (ambientCamera === 2 ? 0.6 : 0.81),
+      py = h * 0.47,
+      pr = h * (ambientCamera === 2 ? 0.54 : 0.36);
+    let planet = fx.createRadialGradient(px - pr * 0.35, py - pr * 0.4, 0, px, py, pr);
+    planet.addColorStop(0, '#b4d9e8');
+    planet.addColorStop(0.35, '#547e9c');
+    planet.addColorStop(0.75, '#203650');
+    planet.addColorStop(1, '#080e1d');
+    fx.fillStyle = planet;
+    fx.beginPath();
+    fx.arc(px, py, pr, 0, Math.PI * 2);
+    fx.fill();
+    if (ambientCamera === 1 || (ambientCamera <= 0 && s.docked)) {
       fx.save();
-      fx.translate(xx, yy);
-      fx.rotate(a + t * 0.06);
-      shape(
-        Array.from({ length: 7 }, (_, i) => [
-          Math.cos((i * 6.283) / 7) * r * (0.8 + 0.2 * Math.sin(i * 3 + a)),
-          Math.sin((i * 6.283) / 7) * r,
-        ]),
-        '#52606c',
-        '#89919a',
-      );
+      fx.translate(w * 0.67, h * 0.43);
+      fx.scale(h / 300, h / 300);
+      fx.strokeStyle = '#728b9f';
+      fx.lineWidth = 12;
+      fx.beginPath();
+      fx.ellipse(0, 0, 105, 52, -0.18, 0, Math.PI * 2);
+      fx.stroke();
+      fx.fillStyle = '#344c63';
+      fx.fillRect(-25, -105, 50, 210);
+      fx.fillStyle = '#91a8b8';
+      fx.fillRect(-12, -105, 12, 210);
+      fx.fillStyle = '#182b3e';
+      fx.fillRect(-55, -24, 110, 48);
+      for (let i = 0; i < 8; i++) {
+        fx.fillStyle = '#70d9f0';
+        fx.fillRect(-45 + i * 12, -8, 5, 3);
+      }
       fx.restore();
     }
-    if (mode === 'MINING') {
-      fx.strokeStyle = 'rgba(90,240,255,' + (0.5 + 0.4 * Math.sin(t * 9)) + ')';
-      fx.lineWidth = 3;
-      fx.beginPath();
-      fx.moveTo(w * 0.35, h * 0.46);
-      fx.lineTo(w * 0.62, h * 0.36);
-      fx.stroke();
+    if (mode === 'MINING' || ambientCamera === 3) {
+      for (let [x, y, r, a] of rocks) {
+        let xx = w * 0.5 + x * w * 0.47,
+          yy = y * h;
+        fx.save();
+        fx.translate(xx, yy);
+        fx.rotate(a + t * 0.06);
+        shape(
+          Array.from({ length: 7 }, (_, i) => [
+            Math.cos((i * 6.283) / 7) * r * (0.8 + 0.2 * Math.sin(i * 3 + a)),
+            Math.sin((i * 6.283) / 7) * r,
+          ]),
+          '#52606c',
+          '#89919a',
+        );
+        fx.restore();
+      }
+      if (mode === 'MINING') {
+        fx.strokeStyle = 'rgba(90,240,255,' + (0.5 + 0.4 * Math.sin(t * 9)) + ')';
+        fx.lineWidth = 3;
+        fx.beginPath();
+        fx.moveTo(w * 0.35, h * 0.46);
+        fx.lineTo(w * 0.62, h * 0.36);
+        fx.stroke();
+      }
+    }
+    if (mode === 'COMBAT') {
+      vessel(w * 0.7, h * 0.4, 0.85, true);
+      const motion = window.frontierVisual.reduceMotion;
+      const time = Date.now();
+      for (const [timestamp, color, origin, target] of [
+        [job.playerShot, '#87e8ff', [w * 0.29 + 26, h * 0.48], [w * 0.7, h * 0.4]],
+        [job.enemyShot, '#ffad77', [w * 0.7 - 26, h * 0.4], [w * 0.29, h * 0.48]],
+      ]) {
+        const age = (time - timestamp) / 620;
+        if (!(age >= 0 && age < 1)) continue;
+        const head = motion ? 0.92 : Math.min(1, 0.18 + age * 1.02);
+        const tail = motion ? 0.08 : Math.max(0, head - 0.27);
+        const dx = target[0] - origin[0],
+          dy = target[1] - origin[1];
+        fx.strokeStyle = color;
+        fx.lineWidth = 3;
+        fx.beginPath();
+        fx.moveTo(origin[0] + dx * tail, origin[1] + dy * tail);
+        fx.lineTo(origin[0] + dx * head, origin[1] + dy * head);
+        fx.stroke();
+      }
     }
   }
-  if (mode === 'COMBAT') {
-    vessel(w * 0.7, h * 0.4, 0.85, true);
-    const motion = window.frontierVisual.reduceMotion;
-    const time = Date.now();
-    for (const [timestamp, color, origin, target] of [
-      [job.playerShot, '#87e8ff', [w * 0.29 + 26, h * 0.48], [w * 0.7, h * 0.4]],
-      [job.enemyShot, '#ffad77', [w * 0.7 - 26, h * 0.4], [w * 0.29, h * 0.48]],
-    ]) {
-      const age = (time - timestamp) / 620;
-      if (!(age >= 0 && age < 1)) continue;
-      const head = motion ? 0.92 : Math.min(1, 0.18 + age * 1.02);
-      const tail = motion ? 0.08 : Math.max(0, head - 0.27);
-      const dx = target[0] - origin[0],
-        dy = target[1] - origin[1];
-      fx.strokeStyle = color;
-      fx.lineWidth = 3;
-      fx.beginPath();
-      fx.moveTo(origin[0] + dx * tail, origin[1] + dy * tail);
-      fx.lineTo(origin[0] + dx * head, origin[1] + dy * head);
-      fx.stroke();
-    }
-  }
-  vessel(w * 0.29, h * 0.48 + Math.sin(t * 1.5) * 4, Math.min(1.25, w / 420));
+  vessel(w * (stationInterior ? 0.5 : 0.29), h * (stationInterior ? 0.55 : 0.48) + Math.sin(t * 1.5) * 4, Math.min(1.25, w / 420));
   E('flightMode').textContent =
     aftermath && !(ambientCamera > 0) ? aftermath.outcome.toUpperCase() : mode;
   E('flightInfo').textContent = sys()[0] + ' / ' + s.ship + (job ? ' / ' + job.item : '');

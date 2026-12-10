@@ -124,6 +124,14 @@ const buildRoom = {
 };
 export function stationRoom(view, quarters) {
   const room = new T.Group();
+  // Back, sides and ceiling behind service-specific foreground geometry.
+  segment(room, [36, 0.5, 38], [0, -3.65, -1], black);
+  segment(room, [36, 0.5, 38], [0, 8, -1], black);
+  segment(room, [36, 12, 0.5], [0, 2, -20], plating);
+  segment(room, [36, 12, 0.5], [0, 2, 18], black);
+  for (const side of [-1, 1]) {
+    segment(room, [0.5, 12, 38], [side * 18, 2, -1], plating);
+  }
   if (view === 'Quarters') quarters(room);
   else buildRoom[view](room);
   for (const asset of rooms[view]) place(room, ...asset);

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { hull as loadHull, releaseHull, place } from './assets.js';
-import { stationRoom } from './station-scenes.js';
+import { stationRoom } from './station-scenes.js?v=0.6.11';
+import { aimHangar, enclosedHangar } from './hangar.js?v=0.6.11';
 const host = document.getElementById('space3d'),
   status = document.getElementById('rendererStatus');
 try {
@@ -12,6 +13,11 @@ try {
   host.append(renderer.domElement);
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(48, 1, 0.1, 3000);
+  const stationScene = new T.Scene();
+  stationScene.name = 'Frontier station interior';
+  scene.name = 'Frontier exterior';
+  stationScene.background = new T.Color(0x141e2a);
+  stationScene.add(new T.HemisphereLight(0xc1ddff, 0x4e5860, 1.8));
   scene.background = new T.Color(0x030711);
   scene.add(new T.AmbientLight(0x829fc9, 1.1));
   let sun = new T.DirectionalLight(0xffe4c0, 3.4);
@@ -362,6 +368,8 @@ try {
   let ship = shipModel('Shuttle');
   scene.add(ship);
   let current = 'Shuttle';
+  let inspectionHull;
+  let inspectedType;
   let enemyType = 'Sentinel',
     enemy = shipModel(enemyType, true);
   enemy.position.set(8, 1, -7);
@@ -413,7 +421,7 @@ try {
   }
   scene.add(traffic);
   const interior = new T.Group();
-  scene.add(interior);
+  stationScene.add(interior);
   function dressQuarters(room) {
     const deck = new T.Mesh(new T.CylinderGeometry(11, 11, 0.45, 28), metal);
     deck.position.set(4, -2.75, 1.6);
@@ -621,7 +629,7 @@ try {
   };
   document.getElementById('cameraPause').onclick = (e) => {
     rotate = !rotate;
-    e.target.textContent = rotate ? 'Pause rotation' : 'Resume rotation';
+    e.target.textContent = rotate ? 'Camera: Cinematic' : 'Camera: Manual';
   };
   function resize() {
     if (document.getElementById('premiumMenu').open) return;
@@ -699,6 +707,7 @@ try {
       menuOpen = document.getElementById('premiumMenu').open,
       ambient = window.FrontierShell.cameraAt(ms);
     if (menuOpen) s = { ...s, docked: true, view: 'Station', job: null, aftermath: null };
+    else if (s.docked && ambient !== null) ambient = 0;
     else if (ambient !== null && ambient !== 0)
       s = {
         ...s,
@@ -710,11 +719,12 @@ try {
     const aftermath = s.job ? null : s.aftermath;
     if (aftermath) s = { ...s, job: aftermath.finalShot, enemyModel: aftermath.model };
     let mode = s.docked ? 'DOCKED' : s.job ? s.job.type.toUpperCase() : 'IN ORBIT';
-    if (s.visualShip !== current) {
+    const hullType = s.docked ? s.ship : s.visualShip || s.ship;
+    if (hullType !== current) {
       releaseHull(ship);
-      ship = shipModel(s.visualShip || s.ship);
+      ship = shipModel(hullType);
       scene.add(ship);
-      current = s.visualShip;
+      current = hullType;
     }
     const jumping = mode === 'TRAVEL' && !settings.reduceMotion,
       remaining = jumping ? Math.max(0, (s.job.end - Date.now()) / 1000) : 0,
@@ -786,36 +796,41 @@ try {
     clouds.visible = quality !== 'Low';
     clouds.rotation.y += settings.reduceMotion ? 0 : dt * 0.012;
     nebula.visible = quality !== 'Low' && !jumping;
-    const inside =
-      (ambient === null || ambient === 0) &&
-      s.docked &&
-      ['Hangar', 'Industry', 'Refinery', 'Market', 'Skills', 'Quarters', 'Fitting'].includes(s.view);
-    interior.visible = inside;
-    ship.visible = !inside || s.view === 'Hangar' || s.view === 'Fitting';
-    if (inside && !roomSets.has(s.view)) {
-      const room = stationRoom(s.view, dressQuarters);
-      roomSets.set(s.view, room);
+    const inside = s.docked;
+    const roomId = ['Industry', 'Refinery', 'Market', 'Skills', 'Quarters', 'Fitting'].includes(s.view)
+      ? s.view
+      : 'Hangar';
+    const hangar = roomId === 'Hangar';
+    if (inside && !roomSets.has(roomId)) {
+      const room = hangar ? enclosedHangar() : stationRoom(roomId, dressQuarters);
+      roomSets.set(roomId, room);
       interior.add(room);
     }
-    for (const [id, room] of roomSets) room.visible = inside && id === s.view;
-    if (inside && s.view === 'Quarters' && !drag && ambient === null) {
-      camera.position.set(1.8, 1.45, 10);
-      camera.lookAt(9, 0, -9);
+    for (const [id, room] of roomSets) room.visible = inside && id === roomId;
+    const requestedInspection = inside && hangar && s.visualShip !== s.ship ? s.visualShip : null;
+    if (inspectedType !== requestedInspection) {
+      if (inspectionHull) releaseHull(inspectionHull);
+      inspectionHull = requestedInspection ? shipModel(requestedInspection) : null;
+      inspectedType = requestedInspection;
+      if (inspectionHull) {
+        inspectionHull.position.set(-8, -0.7, -4);
+        inspectionHull.scale.setScalar(0.54);
+        stationScene.add(inspectionHull);
+      }
     }
-    if (
-      inside &&
-      ambient === null &&
-      s.view !== 'Quarters' &&
-      s.view !== 'Hangar' &&
-      s.view !== 'Fitting'
-    ) {
-      const ratio = Math.max(0.52, Math.min(1, dist / 24));
-      camera.position.set(
-        1.1 + Math.sin(yaw) * 4.2,
-        1.1 + pitch * 2.1,
-        (10.9 + 1.8 * Math.cos(yaw)) * ratio,
-      );
-      camera.lookAt(0, -0.55, -4.8);
+    if (inside) {
+      if (hangar) {
+        const idleYaw = rotate && !drag && !settings.reduceMotion ? Math.sin(t * 0.22) * 0.25 : 0;
+        aimHangar(camera, yaw + idleYaw, pitch, dist * 0.55, s.ship === 'Leviathan');
+        roomSets.get(roomId).userData.update(t, s.ship === 'Leviathan');
+      } else if (roomId === 'Quarters' && !drag) {
+        camera.position.set(1.8, 1.45, 10);
+        camera.lookAt(9, 0, -9);
+      } else {
+        const ratio = Math.max(0.52, Math.min(1, dist / 24));
+        camera.position.set(1.1 + Math.sin(yaw) * 4.2, 1.1 + pitch * 2.1, (10.9 + 1.8 * Math.cos(yaw)) * ratio);
+        camera.lookAt(0, -0.55, -4.8);
+      }
     }
     station.visible = s.docked && !inside;
     stationDetail.visible = detail && !detailedStation;
@@ -962,7 +977,16 @@ try {
       menuCanvas.hidden = false;
       resize();
     }
-    renderer.render(scene, camera);
+    const visibleScene = inside ? stationScene : scene;
+    if (ship.parent !== visibleScene) visibleScene.add(ship);
+    ship.visible = !inside || hangar || roomId === 'Fitting';
+    if (inside) {
+      ship.position.set(0, 0, 0);
+      if (inspectionHull) for (const plume of inspectionHull.userData.plumes) plume.visible = false;
+      ship.rotation.set(0, 0, 0);
+      for (const plume of ship.userData.plumes) plume.visible = false;
+    }
+    renderer.render(visibleScene, camera);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

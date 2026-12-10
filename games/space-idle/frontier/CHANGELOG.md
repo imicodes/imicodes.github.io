@@ -1,5 +1,12 @@
 # Frontier changelog
 
+## v0.6 — Blueprint laboratory (2026-12-10)
+
+- Existing blueprints remain unlimited originals; timed copying produces five-run copies with inherited ME and TE.
+- Direct single-run copy manufacturing consumes one run and materials.
+- Research costs and durations increase by level; copying and research share a laboratory lane.
+- Three calculation checks passed; browser testing, copy trading, invention and recursive copy production remain pending.
+
 ## v0.5.2 — Industrial mining operations (2026-12-10)
 
 - Added mining-only extra ore capacity for specialised hulls, station compression and decompression at 10:1, hull yield bonuses and Orca local NPC mining support.

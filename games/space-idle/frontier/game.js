@@ -1665,10 +1665,25 @@ function sellNpcCopy(k){
  const b=blueprintCopies(k)[0];if(!s.docked||!b||inventionOnly(k))return;
  b.runs--;s.credits+=npcCopyPrice(k,false);s.blueprintCopies=s.blueprintCopies.filter(x=>x.runs>0);note('Sold one blueprint run to NPC broker');
 }
-function industryShoppingUI(k){
- const p=productionPlan(k,batchQty(k));
- return '<h3>Production planning</h3><p>'+p.steps.length+' steps · '+p.blueprints.length+' missing originals</p>'+Object.entries(p.missing).map(([m,v])=>'<p>'+m+' × '+v+' · '+Object.entries(s.stations).filter(([loc,st])=>systems[loc]&&String(loc)!==String(s.loc)&&(st.items?.[m]||0)>0).map(([loc,st])=>systems[loc][0]+': '+st.items[m]).join(' · ')+'</p>').join('')+button('Queue complete production chain','pqueue:'+k,!s.docked||s.jobs.some(j=>j.type==='build')||p.blueprints.length>0||Object.keys(p.missing).length>0);
+function icDependency(k,q){
+ const stock={...(s.docked?store().items:s.cargo)};
+ function branch(item,count,root=false,path=[]){
+  const have=root?0:Math.min(count,Math.max(0,stock[item]||0));if(!root)stock[item]=(stock[item]||0)-have;
+  const missing=count-have;let children=[];
+  if(missing&&!path.includes(item)&&path.length<12){
+   if(recipes[item])children=Object.entries(req(item)).map(([m,v])=>branch(m,v*missing,false,[...path,item]));
+   else {const ore=Object.entries(ores).find(([o,[m]])=>m===item);if(ore)children=[branch(ore[0],Math.ceil(missing/ore[1][1])*10,false,[...path,item])];}
+  }
+  return '<li><div class="ic-dep '+(root?'ic-dep-root':missing?'ic-dep-need':'ic-dep-ready')+'">'+itemIcon(item)+'<span><strong>'+item+' × '+n(count)+'</strong><small>'+(root?'Final assembly':n(have)+' allocated · '+n(missing)+' missing')+(recipes[item]&&!s.bp[item]?' · Original required':'')+'</small></span></div>'+(children.length?'<ul>'+children.join('')+'</ul>':'')+'</li>';
+ }
+ return '<div class="ic-dep-scroll"><ul class="ic-dep-tree">'+branch(k,q,true)+'</ul></div>';
 }
+function industryShoppingUI(k){
+ const p=productionPlan(k,batchQty(k)),missing=Object.entries(p.missing),ready=!p.blueprints.length&&!missing.length;
+ return '<h3>Production chain</h3><div class="ic-metrics">'+icMetric('STEPS',p.steps.length)+icMetric('EST. TIME',icDuration(p.seconds))+icMetric('MISSING INPUTS',missing.length+p.blueprints.length)+'</div>'+icDependency(k,batchQty(k))+'<h3>Procurement checklist</h3>'+(missing.map(([m,v])=>'<div class="ic-tile"><div class="ic-line">'+itemIcon(m)+'<strong>'+m+'</strong><small>Missing '+n(v)+'</small></div><small>'+ (Object.entries(s.stations).filter(([loc,st])=>systems[loc]&&String(loc)!==String(s.loc)&&(st.items?.[m]||0)>0).map(([loc,st])=>systems[loc][0]+': '+st.items[m]).join(' · ')||'No known remote stock')+'</small></div>').join('')||'<p>All raw inputs available.</p>')+p.blueprints.map(m=>'<p class="industry-missing">Original required: '+m+'</p>').join('')+'<h3>Execution sequence</h3><div class="ic-sequence">'+p.steps.map((j,i)=>'<div><small>'+String(i+1).padStart(2,'0')+'</small>'+itemIcon(j.item)+'<span>'+j.item+' × '+j.q+'</span><small>'+j.type+'</small></div>').join('')+'</div><div class="ic-action">'+button('Queue complete production chain','pqueue:'+k,!s.docked||!ready||s.jobs.some(j=>j.type==='build'))+'</div>';
+}
+function icBatchControls(k,b){const q=batchQty(k);return '<div class="ic-tile"><div class="ic-label">BATCH QUANTITY</div><div class="ic-batch">'+button('−','treeminus:'+k,!b||q<=1)+'<strong>'+q+'</strong>'+button('+','treeplus:'+k,!b||q>=999)+[1,5,10,25,100].map(v=>button('×'+v,'icbatch'+v+':'+k,!b)).join('')+'</div></div>';}
+function icShipPreview(k){if(!ships[k])return '';const v=ships[k],slots=slotCounts[k]||[];return '<div class="ic-ship-preview">'+itemIcon(k)+'<div class="ic-label">HULL SPECIFICATION · '+shipCategory(k)+'</div><div class="ic-metrics">'+icMetric('MINING',v[0])+icMetric('COMBAT',v[1])+icMetric('CARGO',n(v[2]))+'</div><p>High '+(slots[0]||0)+' · Medium '+(slots[1]||0)+' · Low '+(slots[2]||0)+' slots</p>'+button('Full ship information','shipinfo:'+k)+'</div>';}
 function icMetric(label,value){return '<div><small>'+label+'</small><strong>'+value+'</strong></div>';}
 function icProgress(value,max){return '<div class="ic-progress"><b style="width:'+Math.max(0,Math.min(100,value/Math.max(1,max)*100))+'%"></b></div>';}
 function icDuration(seconds){seconds=Math.max(0,Math.ceil(seconds));return Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m '+seconds%60+'s';}
@@ -1699,8 +1714,9 @@ function industryCommandUI(){
  if(industryPage==='Copying')body+=b?'<div class="ic-metrics">'+icMetric('OUTPUT RUNS',5)+icMetric('COST',n(blueprintCopyQuote(k).cost)+' CR')+icMetric('DURATION',icDuration(blueprintCopyQuote(k).seconds))+'</div>'+button('Create five-run copy · '+blueprintCopyQuote(k).cost+' CR','bpcopy:'+k,!s.docked||labBusy()||s.credits<blueprintCopyQuote(k).cost)+'<p>Sell runs to the NPC broker or consume them in invention.</p>':'<p>Original required.</p>';
  if(industryPage==='Invention'){const eligible=qualifiedInventionCopy(k),chance=eligible?inventionChance(eligible.me,eligible.te):0;body+=inventionTargets[k]?'<div class="ic-tile"><div class="ic-line"><strong>Invention output</strong>'+itemIcon(inventionTargets[k])+'<strong>'+inventionTargets[k]+'</strong></div><div class="ic-metrics">'+icMetric('SUCCESS',Math.round(chance*100)+'%')+icMetric('OUTPUT RUNS',3)+icMetric('DURATION',icDuration(90*localFacility().labFactor))+'</div>'+icProgress(chance,1)+'<h3>Required inputs</h3><p class="'+(eligible?'industry-ready':'industry-missing')+'">Researched copy run · '+(eligible?'Ready':'Requires ME 2 and TE 2')+'</p>'+['Ancient Data','Recovered Technology'].map(m=>'<div class="ic-material">'+itemIcon(m)+'<span>'+m+'</span><strong class="'+(own(m)>=1?'industry-ready':'industry-missing')+'">'+own(m)+' / 1</strong></div>').join('')+'<p>500 CR · inputs consumed even if invention fails.</p>'+button('Start invention','invent:'+k,!inventionReady(k))+button('Create source copy','industrypage:Copying')+'</div>':'<p>No invention path for this product.</p>';}
  if(industryPage==='Manufacture'||industryPage==='Profits'){
+ if(industryPage==='Manufacture')body+=icShipPreview(k)+icBatchControls(k,b);
  body+='<div class="ic-metrics"><div><small>OUTPUT</small><strong>× '+q+'</strong></div><div><small>DURATION</small><strong>'+Math.floor(quote.seconds/60)+'m '+quote.seconds%60+'s</strong></div><div><small>INSTALLATION</small><strong>'+n(quote.fee)+' CR</strong></div></div><div class="ic-label">MATERIAL REQUIREMENTS</div><div class="ic-materials">'+Object.entries(materials).map(([m,v])=>'<div class="ic-material">'+itemIcon(m)+'<span>'+m+'<i><b style="width:'+Math.min(100,own(m)/Math.max(1,v)*100)+'%"></b></i></span><strong class="'+(own(m)>=v?'industry-ready':'industry-missing')+'">'+n(own(m))+' / '+n(v)+'</strong></div>').join('')+'</div>'+'<p>Base material value '+quote.cost+' CR · estimated regional sale '+Math.floor(price(k)*.8)*q+' CR · estimated margin '+(Math.floor(price(k)*.8)*q-quote.cost-quote.fee)+' CR (excludes blueprint and market fees)</p>';
- if(industryPage==='Manufacture')body+=button('− batch','treeminus:'+k,!b)+button('+ batch','treeplus:'+k,!b)+(b?button('Manufacture × '+q,'build:'+k,!s.docked||!has(materials)||directBuildBusy()||productionActive()||s.credits<quote.fee):'')+(cp?button('Manufacture from copy','copybuild:'+k,!s.docked||directBuildBusy()||productionActive()||!has(copyRequirements(k,cp,1))):'')+button('Open production tree','tree:'+k)+(b?industryShoppingUI(k):'')+ (ships[k]?button('Ship information','shipinfo:'+k):'');
+ if(industryPage==='Manufacture')body+='<div class="ic-action">'+(b?button('Manufacture × '+q,'build:'+k,!s.docked||!has(materials)||directBuildBusy()||productionActive()||s.credits<quote.fee):'')+(cp?button('Manufacture from copy','copybuild:'+k,!s.docked||directBuildBusy()||productionActive()||!has(copyRequirements(k,cp,1))):'')+button('Expand production tree','tree:'+k)+'</div>'+(b?industryShoppingUI(k):'');
  }
  return nav+'<div class="ic-layout">'+picker+body+'</section></div>'+(industryPage==='Profits'?icProfitTable(keys):'');
 }
@@ -2471,6 +2487,7 @@ document.addEventListener('click', (e) => {
       .forEach((d, i) => (d.open = a === 'treeexpand' || i === 0));
     return;
   }
+  if(/^icbatch(1|5|10|25|100)$/.test(a)&&recipes[k]&&s.bp[k]){buildQty[k]=Number(a.slice(7));render();return;}
   if (a === 'treeplus' || a === 'treeminus') {
     buildQty[k] = Math.max(1, Math.min(999, batchQty(k) + (a === 'treeplus' ? 1 : -1)));
     render();

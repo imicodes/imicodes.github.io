@@ -1,0 +1,21 @@
+import {create,migrate,enterprise,peerTrade,capitalize,totalCurrency,step} from './sim.mjs';
+const assert=(v,m)=>{if(!v)throw Error(m)};
+const s=migrate(create(42)), initial=totalCurrency(s);
+const a={type:'Sawmill',x:17,y:17,progress:100},b={type:'Workshop',x:18,y:17,progress:100};
+s.buildings.push(a,b);
+assert(enterprise(s,a,0)&&enterprise(s,b,1),'enterprise creation');
+a.business.inventory.planks=10;
+assert(peerTrade(s,b,a,'planks',2,3),'peer trade');
+assert(a.business.balance===16&&b.business.balance===4,'cash settlement');
+assert(a.business.inventory.planks===8&&b.business.inventory.planks===2,'stock settlement');
+const snapshot=JSON.stringify(s);
+assert(!peerTrade(s,b,a,'planks',9,3),'insufficient funds');
+assert(!peerTrade(s,b,b,'planks',1,1),'self trade');
+assert(!peerTrade(s,b,a,'planks',1,0),'invalid price');
+assert(JSON.stringify(s)===snapshot,'rejected trades unchanged');
+assert(capitalize(s,b,5),'investment');
+assert(capitalize(s,b,-5),'withdrawal');
+assert(!capitalize(s,b,-100),'overdraw rejected');
+assert(totalCurrency(s)===initial,'currency conserved');
+for(let i=0;i<1000;i++){step(s);assert(totalCurrency(s)===initial,'currency at tick '+i);assert(Object.values(s.resources).every(v=>v>=0),'public stock at tick '+i);}
+console.log('Genesis enterprise regression passed: 1000 ticks');

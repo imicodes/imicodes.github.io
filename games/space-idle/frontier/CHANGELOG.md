@@ -1,5 +1,15 @@
 # Frontier changelog
 
+## v0.6.8 — Industry command centre expansion (2026-12-10)
+
+- v0.6.3: Nine dedicated industry tabs and selected-product workflow.
+- v0.6.4: NPC one-run copy broker; invention consumes a qualified researched copy run.
+- v0.6.5: Mass Production training and up to four direct manufacturing slots; recursive planner remains exclusive.
+- v0.6.6: Shopping list, remote inventory visibility, batch controls and existing production planner integration.
+- v0.6.7: Quantum Processor, Advanced Alloy and Fusion Reactor recipes.
+- v0.6.8: Selected-product estimated margin and recent completed build history.
+- Partial milestones: player trading, parallel research, full accounting, owned infrastructure and end-to-end offline regression remain pending. JavaScript syntax and three calculation checks passed.
+
 ## v0.6.2 — Industrial facilities (2026-12-10)
 
 - Added four regional facility types and three local access upgrades.

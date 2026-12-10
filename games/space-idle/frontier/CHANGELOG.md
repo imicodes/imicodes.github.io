@@ -1,3 +1,9 @@
+## v0.6.8.3 — Manufacturing workspace
+
+- Embedded dependency tree with allocated stock and missing materials, procurement checklist and ordered production steps.
+- Batch presets and larger hull specification panel using existing icons.
+- JavaScript syntax checked; browser verification and interactive 3D previews pending.
+
 ## v0.6.8.2 — Industrial interface polish
 
 - Research and facility progression bars, invention inputs and probability, blueprint copy cards and copying metrics.

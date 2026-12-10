@@ -1,3 +1,10 @@
+## v0.6.25 — Mobile refinement
+
+- Fixed five-group mobile navigation with safe-area spacing, compact non-sticky phone header and larger touch targets.
+- Responsive dialogs, fitting, industry, search and scrollable tables; preserve table scroll on live updates.
+- Reduced-motion CSS and 16px mobile inputs. No gameplay or save changes.
+- JavaScript syntax checked; real-device and browser regression testing pending.
+
 ## v0.6.24 — Universal search and contextual actions
 
 - Header search and Ctrl/Cmd+K shortcut; category filtering and local inventory/blueprint/skill details.

@@ -41,6 +41,20 @@ export function tradeStock(s,b,k,n,buy){
  else{if((inv[k]||0)<n||s.economy.treasury<cost||s.resources[k]+n>capacity(s,k))return false;inv[k]-=n;s.resources[k]+=n;a.balance+=cost;s.economy.treasury-=cost;a.sales+=cost;}
  s.economy.trades++;return true;
 }
+// Direct business-to-business spot trades, settled atomically without treasury involvement.
+export function peerTrade(s,buyer,seller,k,n,unitPrice){
+ if(buyer===seller||!s.buildings.includes(buyer)||!s.buildings.includes(seller)||!buyer.business||!seller.business||!Object.hasOwn(s.resources,k)||!Number.isSafeInteger(n)||n<1||n>120||!Number.isSafeInteger(unitPrice)||unitPrice<1||unitPrice>100)return false;
+ const a=buyer.business,b=seller.business,ai=a.inventory??={},bi=b.inventory??={},cost=n*unitPrice;
+ if(a.balance<cost||(bi[k]||0)<n||(ai[k]||0)+n>120)return false;
+ a.balance-=cost;b.balance+=cost;bi[k]-=n;ai[k]=(ai[k]||0)+n;
+ a.purchases=(a.purchases||0)+cost;b.sales=(b.sales||0)+cost;s.economy.trades++;return true;
+}
+export function capitalize(s,b,n){
+ if(!s.buildings.includes(b)||!b.business||!Number.isSafeInteger(n)||n===0)return false;
+ const a=b.business,p=s.people.find(p=>p.alive&&p.id===a.ownerId);
+ if(!p||n>p.money||-n>a.balance)return false;
+ p.money-=n;a.balance+=n;return true;
+}
 function canProduce(s,type,b){let a=industry[type];if(!b?.business)return Object.entries(a.input).every(([k,v])=>s.resources[k]>=v)&&s.resources[a.output]+a.quantity<=capacity(s,a.output);
  const account=b.business,inv=account.inventory||{};let cost=1;
  for(const [k,v] of Object.entries(a.input)){let missing=Math.max(0,v-(inv[k]||0));if(s.resources[k]<missing)return false;cost+=missing*price(s,k);}

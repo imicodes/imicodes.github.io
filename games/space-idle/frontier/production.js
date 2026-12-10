@@ -46,7 +46,7 @@ function productionPlan(k, q) {
     n -= a;
     a = Math.min(n, stock[m] || 0);
     stock[m] = (stock[m] || 0) - a;
-    reserved[m] = (reserved[m] || 0) + a;
+    if (a > 0) reserved[m] = (reserved[m] || 0) + a;
     return n - a;
   }
   function need(m, n, root = false) {

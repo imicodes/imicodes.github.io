@@ -51,6 +51,16 @@
     return [];
   }
 
+  function routeThrough(links, start, stops) {
+    const route = [start];
+    for (const stop of stops) {
+      const leg = shortestRoute(links, route.at(-1), stop);
+      if (!leg.length) return [];
+      route.push(...leg.slice(1));
+    }
+    return route;
+  }
+
   function positions(systems) {
     const sizes = new Map();
     return systems.map((system) => {
@@ -119,6 +129,7 @@
     let markers, edges, liveLeg, previousKey, resizeObserver;
     const filters = { search: '', resource: '', station: '', overlay: 'faction' };
     const pointers = new Map();
+    let waypoints = [], pendingStops = [];
     let gesture,
       suppressClick = false;
 
@@ -129,12 +140,13 @@
         destination ??
         (selected === current.loc && current.travel ? current.travel.dest : selected) ??
         current.loc;
-      const route = shortestRoute(links, start, goal);
+      const route = routeThrough(links, start, destination === null ? [...waypoints, goal] : pendingStops);
       return current.travel && route.length ? [current.loc, ...route] : route;
     }
 
     function cancel(message) {
       destination = expected = null;
+      pendingStops = [];
       status = message;
     }
 
@@ -142,12 +154,17 @@
       if (destination === null) return;
       const current = state();
       if (current.travel?.dest === expected) return;
-      if (current.loc === destination && !current.travel) return cancel('Route complete.');
+
       if (current.travel || (expected !== null && current.loc !== expected))
         return cancel('Route interrupted. Replot before resuming.');
       if (current.docked || current.busy)
         return cancel('Route paused by another operation. Replot when clear.');
-      const next = shortestRoute(links, current.loc, destination)[1];
+      while (pendingStops[0] === current.loc) pendingStops.shift();
+      if (!pendingStops.length) {
+        waypoints = [];
+        return cancel('Route complete.');
+      }
+      const next = shortestRoute(links, current.loc, pendingStops[0])[1];
       if (next === undefined || !jump(next))
         return cancel('Next jump unavailable. Replot before resuming.');
       expected = next;
@@ -356,6 +373,12 @@
         : jumps
           ? `<button type="button" data-galaxy-route="start" ${current.docked || current.busy ? 'disabled' : ''}>${jumps === 1 ? 'Jump to system' : 'Engage route'}</button>`
           : '';
+      const stopControls = engaged ? '' :
+        '<p>Intermediate stops: ' + (waypoints.map(id => escape(systems[id].name)).join(' → ') || 'None') + '</p>' +
+        '<button type="button" data-galaxy-route="waypoint" ' +
+        (waypoints.length >= 6 || waypoints.includes(selected) || selected === current.loc ? 'disabled' : '') +
+        '>Add selected stop</button>' +
+        (waypoints.length ? '<button type="button" data-galaxy-route="clear">Clear stops</button>' : '');
       const detail = `<small>${escape(target.regionName.toUpperCase())}</small>
         <h3>${escape(target.name)}</h3>
         <dl><div><dt>Security</dt><dd>${target.security.toFixed(1)}</dd></div>
@@ -376,7 +399,7 @@
                 .join('')}</ol>`
             : ''
         }
-        ${current.docked && jumps ? '<p>Undock before engaging a route.</p>' : ''}${action}`;
+        ${current.docked && jumps ? '<p>Undock before engaging a route.</p>' : ''}${stopControls}${action}`;
       if (view.detail.dataset.content !== detail) {
         const focus = view.detail.contains(document.activeElement)
           ? document.activeElement.dataset.galaxyRoute
@@ -439,8 +462,14 @@
           cancel('Remaining jumps cancelled.');
           refresh();
         }
-        if (route === 'start') {
+        if (route === 'waypoint' && destination === null && selected !== state().loc && waypoints.length < 6 && !waypoints.includes(selected)) {
+          waypoints.push(selected);
+          refresh();
+        }
+        if (route === 'clear' && destination === null) { waypoints = []; refresh(); }
+        if (route === 'start' && selected !== undefined && !state().docked && !state().busy && activeRoute().length > 1) {
           destination = selected;
+          pendingStops = [...waypoints, selected];
           expected = null;
           status = 'Route engaged.';
           advance();
@@ -576,5 +605,5 @@
     }
     return { mount, advance, open, cancel };
   }
-  globalThis.FrontierGalaxy = { markup, create, shortestRoute, positions };
+  globalThis.FrontierGalaxy = { markup, create, shortestRoute, routeThrough, positions };
 })();

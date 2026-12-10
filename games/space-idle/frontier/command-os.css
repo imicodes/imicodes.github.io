@@ -1,0 +1,45 @@
+:root {
+  --command-surface: #101820;
+  --command-panel: #18232d;
+  --command-edge: #334652;
+  --command-text: #e2ebf2;
+  --command-muted: #a1b5c4;
+  --command-interactive: #85cbd5;
+  --command-industry: #e6b96f;
+  --command-good: #83d7af;
+  --command-danger: #ffa9ae;
+}
+body { background: var(--command-surface); color: var(--command-text); }
+.command-ribbon, #view .panel, #view .ic-work, #view .ic-browser,
+#view .ic-tile, #view .fit-bank, #view .net-facility {
+  color: var(--command-text);
+  background: var(--command-panel);
+  border-color: var(--command-edge);
+}
+#view .panel, #view .ic-work { border-radius: 8px; }
+#view .asset-toolbar, #view .industry-toolbar { display: flex; flex-wrap: wrap; gap: 6px; }
+#view .asset-table-wrap { border: 1px solid var(--command-edge); border-radius: 7px; overflow: auto; }
+#view .asset-table th { color: var(--command-muted); letter-spacing: 0.04em; }
+#view .asset-table td, #view .asset-table th { border-color: var(--command-edge); }
+#view .asset-table tbody tr:nth-child(even) { background: rgb(130 170 190 / 6%); }
+#view small { color: var(--command-muted); }
+#view .ic-label, #view .industry-tag { color: var(--command-industry); }
+#view .industry-ready { color: var(--command-good); }
+#view .industry-missing { color: var(--command-danger); }
+#view button.active, #view button[aria-pressed='true'] { color: var(--command-interactive); border-color: currentColor; }
+:where(button, select, input, a):focus-visible { outline: 2px solid var(--command-interactive); outline-offset: 2px; }
+dialog { color: var(--command-text); border-color: var(--command-edge); }
+dialog::backdrop { background: rgb(6 12 18 / 78%); }
+@media (pointer: coarse) {
+  #view :is(button, select, input) { min-height: 44px; }
+}
+@media (max-width: 1049px) {
+  #view table.asset-table { display: table; }
+  #view .asset-table tbody { display: table-row-group; }
+  #view .asset-table tr, #view .asset-table tr:first-child { display: table-row; }
+  #view .asset-table td, #view .asset-table td:last-child { display: table-cell; }
+  #view .asset-table td::before { content: none; }
+}
+
+.floating-event { animation-duration: var(--frontier-feedback-duration, 3s); }
+body:not(.reduce-motion) #view button:active:not(:disabled) { opacity: var(--frontier-feedback-opacity, 0.9); }

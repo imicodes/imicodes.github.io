@@ -2,7 +2,7 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const groups = [
-    ['Command', '◈', ['Command', 'Operations', 'Career']],
+    ['Command', '◈', ['Command', 'Finance', 'Operations', 'Career']],
     ['Navigate', '◉', ['Galaxy', 'Exploration', 'Combat']],
     ['Fleet', '⌁', ['Hangar', 'Fitting', 'Station']],
     ['Industry', '◇', ['Mining', 'Refinery', 'Industry', 'Market']],

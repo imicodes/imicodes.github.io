@@ -93,9 +93,20 @@ const FrontierTechnology = (() => {
     const seconds = steps.reduce((n,s)=>n+s.seconds,0);
     return {steps, seconds, cost:steps.reduce((n,s)=>n+s.cost,0), wait:steps.length || queue.length ? Math.max(0,Math.ceil(((queue.at(-1)?.end || now)-now)/1000)) : 0};
   }
+  const careers = {
+    Mining: { Mining: 4, 'Mining Vessels': 2 },
+    Combat: { Combat: 4, Gunnery: 3, Engineering: 2 },
+    Industry: { Industry: 4, 'Mass Production': 2 },
+    Trading: { Trade: 4 },
+    Exploration: { Science: 3, 'Exploration Vessels': 2 },
+    'Fleet command': { Leadership: 4, Command: 4 },
+    'Capital ships': { Command: 7, 'Capital Command': 4, Engineering: 4 },
+  };
   function install(api) {
     let selection = 'Mining';
     let targetShip = 'Orca';
+    let targetCareer = '';
+    let query = '';
     let mounted;
     let currentGraph;
 
@@ -105,16 +116,30 @@ const FrontierTechnology = (() => {
       currentGraph = '';
       host.innerHTML =
         '<header class="tech-head"><div><p>Research laboratory</p><h2>Technology tree</h2></div><span data-tech-summary></span></header>' +
+        '<label>Search skills <input type="search" data-tech-search placeholder="Skill name"></label><div class="asset-toolbar" data-tech-results></div>' +
         '<div class="tech-layout"><div class="tech-graph" data-tech-graph></div><aside class="tech-sidebar"><section data-tech-details></section><section data-tech-plan></section>' +
         '<section class="tech-training"><h3>Offline training queue</h3><ol data-tech-queue></ol></section></aside></div>';
-      host.addEventListener('change', event => { if(event.target.matches('[data-plan-ship]')) {targetShip=event.target.value;event.target.blur();refresh(host);host.querySelector('[data-plan-ship]')?.focus();} });
+      const search = host.querySelector('[data-tech-search]');
+      search.value = query;
+      search.addEventListener('input', () => { query = search.value; refresh(host); });
+      host.addEventListener('change', event => {
+        if (event.target.matches('[data-plan-ship], [data-plan-career]')) {
+          const selector = event.target.matches('[data-plan-ship]') ? '[data-plan-ship]' : '[data-plan-career]';
+          if (selector === '[data-plan-ship]') targetShip = event.target.value;
+          else targetCareer = event.target.value;
+          event.target.blur();
+          refresh(host);
+          host.querySelector(selector)?.focus();
+        }
+      });
       host.addEventListener('click', (event) => {
         if (window.frontierPaused) return;
         const node = event.target.closest('[data-tech-node]');
         if (node) {
           selection = node.dataset.techNode;
           refresh(host);
-          host.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+          if (node.isConnected) node.focus({ preventScroll: true });
+          else host.querySelector('[data-tech-graph] [aria-pressed="true"]')?.focus({ preventScroll: true });
         }
       });
       host.addEventListener('keydown', (event) => {
@@ -142,6 +167,12 @@ const FrontierTechnology = (() => {
       const prereq = prerequisiteMet(skill, levels);
       const queued = queue.some((row) => row.k === skill);
       const names = Object.keys(levels);
+      const result = host.querySelector('[data-tech-results]');
+      const matching = query.trim() ? names.filter(name => name.toLowerCase().includes(query.trim().toLowerCase())) : [];
+      const matches = matching.map(name => '<button type="button" data-tech-node="' + e(name) + '" aria-pressed="' +
+        (name === skill) + '">' + e(name) + ' · ' + levels[name] + '</button>').join('') ||
+        (query.trim() ? '<p>No matching skills.</p>' : '');
+      if (result.dataset.markup !== matches) { result.innerHTML = matches; result.dataset.markup = matches; }
       const total = Object.values(levels).reduce((sum, lvl) => sum + (Number(lvl) || 0), 0);
       host.querySelector('[data-tech-summary]').textContent =
         total + ' levels trained · ' + format.format(state.credits) + ' CR';
@@ -233,13 +264,24 @@ const FrontierTechnology = (() => {
       }
 
       const spec = api.newShips[targetShip];
-      const targets = {Command:spec[6]};
+      const targets = { Command: spec[6] };
       const specialised = api.specialisedShips?.[targetShip];
-      if(specialised) targets[specialised[0]]=specialised[1];
-      const plan = trainingPlan(levels,targets,queue);
+      if (specialised) targets[specialised[0]] = specialised[1];
+      const plan = trainingPlan(levels, careers[targetCareer] || targets, queue);
       const planPanel = host.querySelector('[data-tech-plan]');
-      const planMarkup = '<h3>Ship training planner</h3><label>Target ship <select data-plan-ship>'+Object.keys(api.newShips).map(name=>'<option '+(name===targetShip?'selected':'')+'>'+e(name)+'</option>').join('')+'</select></label><p>'+ (api.shipRequirement(targetShip)? 'Remaining training: '+duration(plan.seconds)+' · '+format.format(plan.cost)+' CR (additional)':'Skill requirements met')+'</p><p>Existing queue: '+duration(plan.wait)+'</p><ol>'+plan.steps.map(step=>'<li>'+e(step.skill)+' '+step.level+' · '+duration(step.seconds)+'</li>').join('')+'</ol>'+ (plan.steps.length?'<p>Queue the listed skills in order using the technology tree.</p>':'');
-      if(planPanel.dataset.markup!==planMarkup && !planPanel.contains(document.activeElement)){planPanel.innerHTML=planMarkup;planPanel.dataset.markup=planMarkup;}
+      const option = (name, selected) => '<option' + (selected ? ' selected' : '') + '>' + e(name) + '</option>';
+      const planMarkup = '<h3>Training planner</h3><label>Career plan <select data-plan-career><option value="">Ship requirements</option>' +
+        Object.keys(careers).map(name => option(name, name === targetCareer)).join('') + '</select></label>' +
+        '<label>Target ship <select data-plan-ship ' + (targetCareer ? 'disabled' : '') + '>' +
+        Object.keys(api.newShips).map(name => option(name, name === targetShip)).join('') + '</select></label>' +
+        '<p>' + (plan.steps.length ? 'Additional training: ' + duration(plan.seconds) + ' · ' + format.format(plan.cost) + ' CR' : 'Requirements covered by trained or queued levels.') +
+        '</p><p>Existing queue: ' + duration(plan.wait) + '</p><ol>' + plan.steps.map(step =>
+          '<li>' + e(step.skill) + ' ' + step.level + ' · ' + duration(step.seconds) + '</li>').join('') +
+        '</ol>' + (plan.steps.length ? '<p>Queue the listed skills in order using the technology tree or skill search.</p>' : '');
+      if (planPanel.dataset.markup !== planMarkup && !planPanel.contains(document.activeElement)) {
+        planPanel.innerHTML = planMarkup;
+        planPanel.dataset.markup = planMarkup;
+      }
       const nextTime = api.time(skill);
       const nextCost = api.cost(skill);
       const reason =
@@ -332,7 +374,7 @@ const FrontierTechnology = (() => {
           .join('') || '<li>No training scheduled.</li>';
     }
 
-    return { refresh };
+    return { refresh, select(key) { selection = key; } };
   }
 
   return { install, prerequisiteMet, explorationTime, trainingPlan };

@@ -16,16 +16,24 @@
   });
 
   let rendererLoad;
-  function loadVisuals(){return rendererLoad ||= import('./rendering.js?v=0.6.13').catch(e=>{console.warn('Optional visual mode unavailable',e);});}
+  function loadVisuals() {
+    return rendererLoad ||= import('./rendering.js?v=0.6.13').catch(error => {
+      rendererLoad = undefined;
+      console.warn('Optional visual mode unavailable', error);
+    });
+  }
   document.getElementById('ambientOpen').addEventListener('click',loadVisuals);
   const viewer = document.getElementById('shipViewer');
   const title = document.getElementById('shipViewerTitle');
   const status = document.getElementById('shipViewerStatus');
+  let previewRequest = 0;
   document.addEventListener('click', async (event) => {
     const launch = event.target.closest('button[data-ship-viewer]');
     if (!launch) return;
     const name = launch.dataset.shipViewer;
+    const request = ++previewRequest;
     await loadVisuals();
+    if (request !== previewRequest || !launch.isConnected) return;
     viewer.dataset.ship = name;
     title.textContent = name;
     status.textContent = window.frontier3D
@@ -33,6 +41,6 @@
       : '3D preview requires WebGL.';
     viewer.querySelector('.ship-viewer-controls').hidden = !window.frontier3D;
     document.getElementById('shipViewerViewport').hidden = !window.frontier3D;
-    viewer.showModal();
+    if (!viewer.open) viewer.showModal();
   });
 })();

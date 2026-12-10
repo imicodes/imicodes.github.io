@@ -1,3 +1,75 @@
+## v0.6.43 — Market balance and trade conservation
+
+- Bulk sale proceeds now follow per-unit market impact. Prices, executed totals and displayed Sell quotes agree, closing a same-station rebuy loop without changing owned stock.
+
+## v0.6.42 — Responsive and lazy-rendering checks
+
+- Expanded the responsive regression matrix and hardened on-demand ship previews against repeated clicks.
+
+## v0.6.41 — Accessible feedback controls
+
+- Added master volume, animation intensity and rate-limited operation alert sounds using the existing licensed sound pack.
+
+## v0.6.40 — Personal objectives
+
+- Track a real wealth, combat, exploration, industrial or fleet objective in the command centre using existing progress. Objectives do not award bonus currency.
+
+## v0.6.39 — Skill search and career planning
+
+- Search trained and available skills. Compare seven career plans against existing skills and queued training, with costs, prerequisites and durations.
+
+## v0.6.38 — Tactical battle reports
+
+- New tactical engagements keep actual applied damage, ammunition, reward or repair cost, and recovered salvage in a bounded report history.
+
+## v0.6.37 — Refinery batch processing
+
+- Select multiple materials for refining, compression or decompression with a batch limit, output previews and stock remainders.
+
+## v0.6.36 — Financial ledger
+
+- Recorded cash events now feed a Finance workspace with category filters and hourly and daily totals. Existing balances and earlier records are preserved.
+
+## v0.6.35 — Multi-stop navigation
+
+- Plot intermediate stops in the galaxy map. Routes follow existing jump lanes and advance only when the ship actually arrives.
+
+## v0.6.34 — Named vessel roster
+
+- Added individually named active and stored vessels with explicit boarding. Existing ship ownership quantities remain authoritative.
+
+## v0.6.33 — Measured industrial operations
+
+- Production networks now show recorded consumption, output, net stock and operating costs alongside configured rates. Reports start with new facility runs.
+
+## v0.6.32 — Manufacturing procurement workflow
+
+- Production chains now show local allocations, shortages, remote stock, contextual actions and base-price estimates. Reservations are revalidated before queueing.
+
+## v0.6.31 — Saved loadouts and safe fitting
+
+- Fitting sockets can replace equipment safely. Save, rename, apply and delete named hull loadouts with inventory, slot, CPU, power and cargo validation.
+
+## v0.6.30 — Inventory and bulk transfers
+
+- Added ore and general hold readouts, blueprint and remote stock views, asset sorting and valuation, and capacity-aware custom or bulk transfers.
+
+## v0.6.29 — Object information and contextual search
+
+- Added a shared information panel for items, ships, modules, skills, blueprints, facilities and systems. Search can open the selected object in the matching workspace.
+
+## v0.6.28 — Command centre and notifications
+
+- Added real stock and credit estimates, operations metrics, and bounded actionable notification history with filters and read state.
+
+## v0.6.27 — Command OS visual system
+
+- Introduced shared graphite surfaces, readable table styling, consistent action and status colours, keyboard focus indicators and larger touch targets.
+
+## v0.6.26 — Cargo and workstation reliability
+
+- Unified ore and general cargo allocation for transfers, mining, module removal and boarding. Added cargo regressions and a repeatable desktop and mobile browser smoke test.
+
 ## v0.6.25 — Mobile refinement
 
 - Fixed five-group mobile navigation with safe-area spacing, compact non-sticky phone header and larger touch targets.

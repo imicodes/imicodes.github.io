@@ -35,6 +35,17 @@ const FrontierExchange = (() => {
     return { units, total, firstPrice, lastPrice, multiplier };
   }
 
+  function salesQuote(quantity, multiplier, quote) {
+    let total = 0;
+    let remaining = quantity;
+    while (remaining > 0 && multiplier > 0.5) {
+      multiplier = Math.max(0.5, multiplier / 1.01);
+      total += salePrice(quote(multiplier));
+      remaining--;
+    }
+    return { total: total + remaining * salePrice(quote(multiplier)), multiplier };
+  }
+
   function execute(api, key, side, quantity) {
     const state = api.state();
     if (!state.docked || !isItem(api.base, key) || !Number.isSafeInteger(quantity) || quantity < 1)
@@ -53,12 +64,11 @@ const FrontierExchange = (() => {
       api.record(key, quantity, quote.total / quantity, 'Buy', quote.total);
     } else if (side === 'sell') {
       if (api.own(key) < quantity) return false;
-      const unit = salePrice(api.price(key));
-      const total = unit * quantity;
-      state.credits += total;
+      const quote = salesQuote(quantity, multiplier, value => api.price(key, state.loc, value));
+      state.credits += quote.total;
       api.add(key, -quantity);
-      state.prices[priceKey] = Math.max(0.5, multiplier * 0.99 ** quantity);
-      api.record(key, quantity, unit, 'Sell', total);
+      state.prices[priceKey] = quote.multiplier;
+      api.record(key, quantity, quote.total / quantity, 'Sell', quote.total);
     } else return false;
     return true;
   }
@@ -347,7 +357,9 @@ const FrontierExchange = (() => {
       const number = valid ? current : 1;
       const records = api.history();
       const ask = api.price(selected);
-      const bid = salePrice(ask);
+      const multiplier = state.prices[state.loc + ":" + selected] || 1;
+      const askAt = value => api.price(selected, state.loc, value);
+      const bid = salesQuote(1, multiplier, askAt).total;
       const owned = api.own(selected);
       const key = JSON.stringify([
         selected,
@@ -402,7 +414,6 @@ const FrontierExchange = (() => {
             ?.focus({ preventScroll: true });
       }
       const buyable = api.buyable(selected);
-      const multiplier = state.prices[state.loc + ':' + selected] || 1;
       const estimate = purchaseQuote(number, Infinity, multiplier, (m) =>
         api.price(selected, state.loc, m),
       );
@@ -426,10 +437,10 @@ const FrontierExchange = (() => {
       buy.textContent = 'Buy ' + nf.format(number) + ' · ' + cr(estimate.total);
       const sell = host.querySelector('[data-exchange-sell]');
       sell.disabled = !valid || owned < number;
-      sell.textContent = 'Sell ' + nf.format(number) + ' · ' + cr(bid * number);
+      sell.textContent = 'Sell ' + nf.format(number) + ' · ' + cr(salesQuote(number, multiplier, askAt).total);
       const sellAll = host.querySelector('[data-exchange-sell-all]');
       sellAll.disabled = !owned;
-      sellAll.textContent = 'Sell all · ' + cr(bid * owned);
+      sellAll.textContent = 'Sell all · ' + cr(salesQuote(owned, multiplier, askAt).total);
       host.querySelector('[data-exchange-validation]').textContent = !valid
         ? 'Enter a whole quantity from 1 to 9,999.'
         : !buyable
@@ -454,11 +465,19 @@ const FrontierExchange = (() => {
     return {
       refresh,
       select(key) {
-        if (isItem(api.base, key)) selected = key;
+        if (!isItem(api.base, key)) return;
+        selected = key;
+        search = '';
+        filter = 'All';
+        const host = document.getElementById('exchangeV5');
+        const query = host?.querySelector('[data-exchange-search]');
+        const category = host?.querySelector('[data-exchange-filter]');
+        if (query) query.value = search;
+        if (category) category.value = filter;
       },
     };
   }
 
-  return { install, execute, purchaseQuote };
+  return { install, execute, purchaseQuote, salesQuote };
 })();
 if (typeof module === 'object') module.exports = FrontierExchange;

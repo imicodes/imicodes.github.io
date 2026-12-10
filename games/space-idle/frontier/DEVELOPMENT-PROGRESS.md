@@ -1,0 +1,25 @@
+# Frontier development progress
+
+Branch baseline: GitHub main at v0.6.25. The roadmap checklist records full acceptance separately from individual implementation commits.
+
+| Release | Work and evidence |
+| --- | --- |
+| v0.6.26 | Consolidated hold allocation and bounded transfers, fixed capacity checks in fitting and boarding, and improved focus and table scroll restoration. Four cargo regressions and a repeatable two-width browser smoke suite added. Full gameplay and authenticated cloud audit remains open. |
+| v0.6.27 | Shared Command OS palette and component states across existing workspaces. Further consolidation of duplicated interface markup remains open. |
+| v0.6.28 | Real balance, priced assets, retained trades, facilities, pilots, production, training and freight metrics. New saved alerts are actionable and capped at 80. General financial accounting and predictive shortages remain open. |
+| v0.6.29 | Contextual information and exact workspace links. Browser checks exercised item details, Market navigation and notification actions. Fixed a mobile rule that concealed the first data row. |
+| v0.6.30 | Capacity-aware asset terminal with quantities, sorting, valuations, blueprint/remote views and selected transfers. Browser regression verifies conservation and clamps loads to the hold limit. |
+| v0.6.31 | Stored named hull loadouts, atomic stock changes, validated exact-slot replacement and cargo-safe removal. Three pure fitting regressions and browser equip/remove/apply checks passed. Live side-by-side comparison remains open. |
+| v0.6.32 | Integrated procurement amounts, stock/market links, valuation and reservation validation with the existing recursive queue. A dependency regression verifies that shared inputs are reserved once. Transport remains a separate workspace. |
+| v0.6.33 | Added recorded material consumption, output and expenses to configured production networks. Saved run history is bounded; elapsed-time rates, zoom and multi-facility graph interactions remain open. |
+| v0.6.34 | Backfilled named vessel identities and explicit boarding on top of existing ship counts. A pure legacy accounting check verifies that roster migration never changes ownership. Per-hull loadouts, fleet groups and vessel-specific automation remain open. |
+| v0.6.35 | Added ordered intermediate stops using existing lanes and travel checks. Route unit tests pass. Facility and fleet map filters and persisted itineraries remain open. |
+| v0.6.36 | Finance records cash flow from actual trades, training, production fees, combat and empire events. History is bounded and begins at upgrade. Return-on-investment analysis and charts remain open. |
+| v0.6.37 | Added docked multi-resource batch processing and quantity previews for all three existing conversions. New extraction priorities and NPC supply rules remain open. |
+| v0.6.38 | Added bounded tactical battle reports for actual applied damage, missiles, elapsed time, rounds, credits and recovered salvage. Existing combat AI and outcome rules are retained. Offline tactical campaign acceptance remains open. |
+| v0.6.39 | Searchable skill selection and seven career projections using the current queue and prerequisites. Automated prerequisite, time and cost coverage added. Custom persistent plans remain open. |
+| v0.6.40 | Six measurable, reward-free personal goals with a saved command-centre tracker. Existing academy milestones still operate separately. Expanded achievement history remains open. |
+| v0.6.41 | Master gain, reduced-motion integration, adjustable notification animation, and throttled existing notification audio. Physical-device audio checks remain open. |
+| v0.6.42 | Twelve workspaces checked at all nine specified viewport profiles. No eager Three.js, renderer or GLB requests during management. Mobile menu used with touch emulation. Requires real-device and long-session performance profiling. |
+| v0.6.43 | Closed a bulk-sale same-station rebuy loop by making sale impact apply to each filled unit. Verified both round-trip directions in 60 configurations and bounded the large-stack quote. Wider economy and progression simulation remains open. |
+| v0.6.44 | Acceptance harness and evidence added. Full acceptance is still open. See V0.6.44-ACCEPTANCE.md. |

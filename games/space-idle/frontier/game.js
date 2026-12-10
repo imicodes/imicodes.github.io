@@ -174,6 +174,7 @@ if (s.docked && s.shipMigration)
 let tab = 'Command';
 const tabs = [
   'Command',
+  'Finance',
   'Galaxy',
   'Station',
   'Fitting',
@@ -200,7 +201,11 @@ const E = (id) => document.getElementById(id),
     Object.entries(c)
       .map(([k, v]) => v + ' ' + k)
       .join(' · '),
-  note = (m) => {
+  note = (m, category, target) => {
+    if (category) {
+      recordCommandNotice(s, m, category, target);
+      window.FrontierAudio?.effect('notice');
+    }
     s.log.unshift(m);
     s.log = s.log.slice(0, 20);
     showEvent(m);
@@ -330,7 +335,7 @@ function academyEvent(k, count = 1) {
 function academyClaim() {
   let a = academy[world.academy.index];
   if (!a || world.academy.count < a.target) return;
-  s.credits += a.cr;
+  changeCredits(a.cr, 'Career', a.name);
   world.academy.index++;
   world.academy.count = 0;
   note('Career milestone completed: ' + a.name);
@@ -446,7 +451,7 @@ function trainSkill(k) {
     s.credits < trainingCost(k)
   )
     return;
-  s.credits -= trainingCost(k);
+  changeCredits(-trainingCost(k), 'Training', k);
   let start = Math.max(Date.now(), world.training.at(-1)?.end || 0);
   world.training.push({ k, end: start + trainingTime(k) * 1000 });
   note('Training queued: ' + k);
@@ -456,7 +461,7 @@ function worldTick(now) {
   while (world.training.length && world.training[0].end <= now) {
     let t = world.training.shift();
     s.skills[t.k] = Math.min(10, s.skills[t.k] + 1);
-    note(t.k + ' training completed');
+    note(t.k + ' training completed', "Skills", t.k);
   }
   for (const p of world.pilots) {
     if (!p.job || p.end > now) continue;
@@ -466,7 +471,7 @@ function worldTick(now) {
       let ore = systems[p.loc][4][0];
       st.items[ore] = (st.items[ore] || 0) + q * 5;
     } else {
-      s.credits += q * 25;
+      changeCredits(q * 25, 'NPC operations', 'Pilot patrol');
     }
     p.end = now + 60000;
   }
@@ -501,7 +506,7 @@ function claimMission() {
   world.rep[f] = (world.rep[f] || 0) + 5;
   world.completed++;
   academyEvent('mission');
-  s.credits += m.target * 150 * (region(s.loc) + 1);
+  changeCredits(m.target * 150 * (region(s.loc) + 1), 'Missions');
   s.xp += 10;
   delete world.missions[s.loc];
   note('Mission completed — reputation gained');
@@ -587,16 +592,16 @@ function worldUI() {
 function worldAction(k) {
   if (k === 'mission') claimMission();
   if (k === 'hire' && s.docked && s.credits >= 2500 && world.pilots.length < 1 + s.skills.Leadership) {
-    s.credits -= 2500;
+    changeCredits(-2500, 'Empire operations');
     world.pilots.push({ loc: s.loc });
   }
   if (k === 'outpost' && s.docked && s.credits >= 20000 && own('Hull') >= 20) {
-    s.credits -= 20000;
+    changeCredits(-20000, 'Empire operations');
     add('Hull', -20);
     world.outposts[s.loc] = { level: (world.outposts[s.loc]?.level || 0) + 1 };
   }
   if (k === 'planet' && s.docked && s.credits >= 10000 && own('Engine') >= 10) {
-    s.credits -= 10000;
+    changeCredits(-10000, 'Empire operations');
     add('Engine', -10);
     world.planets[s.loc] = {
       level: (world.planets[s.loc]?.level || 0) + 1,
@@ -612,7 +617,7 @@ function worldAction(k) {
     (world.rep[faction(s.loc)] || 0) >= 25 &&
     s.credits >= 50000
   ) {
-    s.credits -= 50000;
+    changeCredits(-50000, 'Empire operations');
     world.claims[s.loc] = true;
     note('Territory claimed');
   }
@@ -632,13 +637,15 @@ function load() {
   return Object.values(s.cargo).reduce((a, b) => a + b, 0);
 }
 function transfer(k, q, toStation) {
+  if (!s.docked) return 0;
   let from = toStation ? s.cargo : store().items,
     to = toStation ? store().items : s.cargo;
-  q = Math.min(q, from[k] || 0, toStation ? Infinity : Math.max(0, capacity() - load()));
+  q = transferableQuantity(q, from[k], toStation ? Infinity : cargoSpace(k));
   if (q > 0) {
     from[k] -= q;
     to[k] = (to[k] || 0) + q;
   }
+  return q;
 }
 function queue(type, item, seconds, data = {}) {
   if (type==='build'?directBuildBusy():s.jobs.some((j) => j.type === type)) return false;
@@ -663,7 +670,17 @@ function harvestRequirement(k){
 const miningHoldBonus={Prospector:180,'Mining Frigate':120,'Mining Barge':600,Exhumer:900,Orca:1800};
 function oreHoldCapacity(ship=s.ship){return miningHoldBonus[ship]||0;}
 function oreHoldUsed(){return Object.entries(s.cargo).reduce((n,[k,v])=>n+(ores[k]?v:0),0);}
-function miningFreeSpace(){return Math.max(0,Math.max(0,capacity()-(cargo()-oreHoldUsed()))+oreHoldCapacity()-oreHoldUsed());}
+function cargoHolds(ship = s.ship, generalCapacity = capacity(ship)) {
+  return cargoAllocation(s.cargo, item => Object.hasOwn(ores, item), generalCapacity, oreHoldCapacity(ship));
+}
+function cargoSpace(item) {
+  const { generalFree, oreFree } = cargoHolds();
+  return generalFree + (Object.hasOwn(ores, item) ? oreFree : 0);
+}
+function miningFreeSpace(item = s.auto) {
+  const { generalFree, oreFree } = cargoHolds();
+  return item ? cargoSpace(item) : generalFree + oreFree;
+}
 function miningFleetMultiplier(ship,skills,pilots,loc){
  const hull=({Prospector:1.05,'Mining Frigate':1.1,'Mining Barge':1.15,Exhumer:1.2,Orca:1.15})[ship]||1;
  const support=ship==='Orca'?Math.min(.25,pilots.filter(p=>p.job==='mine'&&p.loc===loc).length*.05):0;
@@ -708,7 +725,7 @@ function depositLabel(ore){
 function canMine(k) {
   return (
     !s.docked &&
-    miningFreeSpace()>0 &&
+    miningFreeSpace(k)>0 &&
     localHarvestResources().includes(k) &&
     !harvestRequirement(k) &&
     depositInfo(k).remaining > 0 &&
@@ -727,7 +744,7 @@ function finish(j, now) {
   if (j.type === 'mining') {
     const continuous = s.auto === j.item && canMine(j.item);
     const available=depositInfo(j.item,now).remaining;
-    const result = miningCatchUp(now, j.end, j.amount, Math.min(miningFreeSpace(),available), continuous);
+    const result = miningCatchUp(now, j.end, j.amount, Math.min(miningFreeSpace(j.item),available), continuous);
     if(result.amount>0)consumeDeposit(j.item,result.amount,now);
     if (result.cycles) {
       add(j.item, result.amount);
@@ -743,8 +760,8 @@ function finish(j, now) {
     }
     if (result.next !== null && depositInfo(j.item,now).remaining>0) mining(j.item, result.next);
     else {
-      if (s.auto && miningFreeSpace()<=0) note('Mining holds full — auto-mining stopped');
-      else if(s.auto && depositInfo(j.item,now).remaining===0)note('Deposit depleted — survey another belt or wait for regeneration');
+      if (s.auto && miningFreeSpace()<=0) note('Mining holds full — auto-mining stopped', "Station");
+      else if(s.auto && depositInfo(j.item,now).remaining===0)note('Deposit depleted — survey another belt or wait for regeneration', "Mining");
       s.auto = null;
     }
   }
@@ -761,21 +778,21 @@ function finish(j, now) {
     st.items[j.item] = (st.items[j.item] || 0) + q;
     (s.industryHistory||=[]).unshift({item:j.item,quantity:q,at:j.end,station:j.station});s.industryHistory=s.industryHistory.slice(0,100);
     s.xp += Math.max(1, Math.ceil(q * 2));
-    note('Manufactured ' + q + ' × ' + j.item);
+    note('Manufactured ' + q + ' × ' + j.item, "Industry", j.item);
   }
   if(j.type==='invention'){if(j.success){(s.blueprintCopies||=[]).push({item:j.item,me:0,te:0,runs:j.runs});note('Invention successful: '+j.item);}else note('Invention failed: '+j.item);}
   if(j.type==='copy'){(s.blueprintCopies||=[]).push({item:j.item,me:j.me,te:j.te,runs:j.runs});note(j.item+' blueprint copy complete');}
   if (j.type === 'research') {
     s.bp[j.item][j.field]++;
-    note(j.item + ' research complete');
+    note(j.item + ' research complete', "Industry", j.item);
   }
   if (j.type === 'combat') {
     let win = j.power >= j.enemy || Math.random() < j.power / (j.power + j.enemy);
     if (win) {
       s.kills++;
-      s.credits += j.enemy * 8;
+      changeCredits(j.enemy * 8, 'Combat', 'Bounty');
       s.xp += 15;
-      add('Cobalt', Math.min(Math.ceil(j.enemy / 8), Math.max(0, capacity() - load())));
+      add('Cobalt', Math.min(Math.ceil(j.enemy / 8), cargoSpace()));
       if (Math.random() < 0.25) {
         let missing = Object.keys(recipes).filter((k) => !s.bp[k]&&!inventionOnly(k));
         if (missing.length) {
@@ -787,7 +804,7 @@ function finish(j, now) {
       note('Pirates defeated. Bounty ' + j.enemy * 8);
     } else {
       let loss = Math.min(s.credits, j.enemy * 3);
-      s.credits -= loss;
+      changeCredits(-loss, 'Combat', 'Repairs');
       note('Retreated. Repair cost ' + loss);
     }
   }
@@ -808,14 +825,14 @@ function finish(j, now) {
     return;
   }
   if (j.type === 'explore') {
-    if (s.loc >= 2 && Math.random() < 0.45 && load() < capacity()) {
+    if (s.loc >= 2 && Math.random() < 0.45 && cargoSpace() > 0) {
       add('Ancient Data', 1);
       note('Recovered Ancient Data');
     }
     s.xp += 5;
     let reward = 40 + Math.floor(Math.random() * 200 * (s.loc + 1));
-    s.credits += reward;
-    add('Silicon', Math.min(3 + s.loc, Math.max(0, capacity() - load())));
+    changeCredits(reward, 'Exploration', 'Relic recovery');
+    add('Silicon', Math.min(3 + s.loc, cargoSpace()));
     note('Relic site recovered: ' + reward + ' credits');
   }
 }
@@ -920,12 +937,14 @@ function salvageWreck(id) {
   if (s.docked || spaceBusy()) return;
   let w = wrecks().find((w) => w.id === id);
   if (!w) return;
-  let q = Math.min(w.q, Math.max(0, capacity() - load()));
+  let q = Math.min(w.q, cargoSpace());
   if (!q) {
     note('Cargo full — salvage unavailable');
     return;
   }
   add(w.item, q);
+  const report = (s.battleReports || []).find(entry => entry.wreckId === id);
+  if (report) report.salvaged += q;
   w.q -= q;
   if (!w.q) s.wrecks = s.wrecks.filter((x) => x !== w);
   note('Salvaged ' + q + ' ' + w.item);
@@ -941,7 +960,7 @@ function wreckUI() {
               ' × ' +
               w.q +
               ' ' +
-              button('Salvage', 'salvage:' + w.id, spaceBusy() || load() >= capacity()) +
+              button('Salvage', 'salvage:' + w.id, spaceBusy() || cargoSpace() === 0) +
               '</p>',
           )
           .join('') +
@@ -962,6 +981,7 @@ function startBattle(enemy, auto = false, site = 0) {
     hp = 70 + ships[s.ship][1] * 3 + bonus('defence') * 4;
   queue('combat', encounterTypes[site].name, 3600, {
     tactical: true,
+    telemetry: { dealt: 0, received: 0, ammo: 0 },
     balance2: true,
     site,
     enemy,
@@ -985,7 +1005,7 @@ function startBattle(enemy, auto = false, site = 0) {
     events: [],
   });
   s.auto = null;
-  note('Combat initiated');
+  note('Combat initiated', "Combat");
 }
 function battleHit(j, keys, d) {
   for (const k of keys) {
@@ -1000,6 +1020,29 @@ function battleLog(j, m) {
   j.events = j.events.slice(0, 5);
 }
 let battleResult = null;
+function recordBattleReport(j, result, salvaged) {
+  const list = s.battleReports ||= [];
+  list.unshift({
+    at: result.ended, ship: result.ship, target: result.target, outcome: result.outcome,
+    credits: result.credits, elapsed: j.startedAt ? Math.max(0, (result.ended - j.startedAt) / 1000) : null,
+    rounds: j.round || 0, dealt: j.telemetry?.dealt ?? null, received: j.telemetry?.received ?? null,
+    ammo: j.telemetry?.ammo ?? null, salvaged, wreckId: result.wreckId,
+  });
+  list.splice(60);
+}
+function battleHistoryUI() {
+  const reports = s.battleReports || [];
+  if (!reports.length) return '<section class="panel"><h3>Battle reports</h3><p>Completed tactical engagements will appear here.</p></section>';
+  const observed = value => value === null ? '—' : n(value);
+  return '<section class="panel"><h3>Battle reports</h3><p>' + reports.filter(report => report.outcome === 'Victory').length +
+    ' victories in ' + reports.length + ' retained engagements. Older engagements may lack telemetry.</p>' +
+    osTable(['Engagement', 'Outcome', 'Rounds / elapsed', 'Damage out / in', 'Missiles used', 'Net credits', 'Recovered salvage'],
+      reports.map(report => [
+        escapeText(report.ship) + ' / ' + escapeText(report.target), escapeText(report.outcome),
+        n(report.rounds) + ' / ' + (report.elapsed === null ? '—' : icDuration(report.elapsed)),
+        observed(report.dealt) + ' / ' + observed(report.received), observed(report.ammo), n(report.credits) + ' CR', n(report.salvaged),
+      ])) + '</section>';
+}
 function endBattle(j, win, retreat = false) {
   if (!retreat) FrontierAudio.effect('combat');
   s.jobs = s.jobs.filter((x) => x !== j);
@@ -1016,6 +1059,7 @@ function endBattle(j, win, retreat = false) {
     credits: 0,
     wreckId: null,
   };
+  let salvaged = 0;
   if (win) {
     missionEvent('combat');
     if (j.alien) {
@@ -1026,12 +1070,12 @@ function endBattle(j, win, retreat = false) {
     s.kills++;
     let bounty = Math.round(j.enemy * 8 * e.reward);
     battleResult.credits = bounty;
-    s.credits += bounty;
+    changeCredits(bounty, 'Combat', 'Bounty');
     s.xp += 5 + i * 4;
     let q = Math.ceil(j.enemy / (i >= 3 ? 18 : 8));
     if (j.auto) {
-      let loot = Math.min(q, Math.max(0, capacity() - load()));
-      if (loot) add(e.loot, loot);
+      let loot = Math.min(q, cargoSpace());
+      if (loot) { add(e.loot, loot); salvaged = loot; }
       q -= loot;
     }
     if (q) {
@@ -1067,11 +1111,13 @@ function endBattle(j, win, retreat = false) {
         ' CR · ' +
         (q ? 'Wreck available for salvage' : 'Salvage recovered'),
     );
-    if (j.auto && i < 3 && j.hull > j.max * 0.45 && load() < capacity()) startBattle(j.enemy, true, i);
+    recordBattleReport(j, battleResult, salvaged);
+    if (j.auto && i < 3 && j.hull > j.max * 0.45 && cargoSpace() > 0) startBattle(j.enemy, true, i);
   } else {
     let loss = Math.min(s.credits, Math.ceil(j.enemy * (retreat ? 1 : 3)));
-    s.credits -= loss;
+    changeCredits(-loss, 'Combat', 'Repairs');
     battleResult.credits = -loss;
+    recordBattleReport(j, battleResult, 0);
     note(
       (retreat ? 'Retreated' : 'Ship disabled — emergency recovery') + '. Repair cost ' + loss + ' CR',
     );
@@ -1225,11 +1271,13 @@ function battleStep(now) {
       let ammo = Math.min(own('Missile Ammo'), bonus('missile'));
       if (ammo) {
         add('Missile Ammo', -ammo);
+        if (j.telemetry) j.telemetry.ammo += ammo;
         dealt += enemyTypedHit(j,Math.round(ammo * (24 + s.skills.Missiles * 2) * application.missile),'Explosive');
         j.missileShot = Date.now();
       } else if (j.round % 5 === 1) battleLog(j, 'Missile ammunition depleted');
     }
     j.cap -= 4;
+    if (j.telemetry) j.telemetry.dealt += dealt;
     shot=Math.round(dealt*10)/10;
     j.playerShot = Date.now();
     j.playerDamage = shot;
@@ -1240,7 +1288,9 @@ function battleStep(now) {
     }
   }
   const incomingType=damageTypes[i%4];
-  d = Math.round(resistedHit(j,d,typedResistance(fitted(),incomingType))*10)/10;
+  const applied = resistedHit(j,d,typedResistance(fitted(),incomingType));
+  if (j.telemetry) j.telemetry.received += applied;
+  d = Math.round(applied*10)/10;
   j.enemyShot = Date.now();
   j.enemyDamage = d;
   battleLog(j, incomingType+' incoming damage −' + d);
@@ -1268,7 +1318,9 @@ function battleAbility(j, a) {
     j.cap -= 30;
     j.cool = 8;
     let d = Math.round(j.power * 1.8);
+    const before = j.es + j.ea + j.eh;
     battleHit(j, ['es', 'ea', 'eh'], d);
+    if (j.telemetry) j.telemetry.dealt += before - j.es - j.ea - j.eh;
     j.playerShot = Date.now();
     j.playerDamage = d;
     j.overload = Date.now();
@@ -1286,7 +1338,7 @@ function combatAftermath() {
 }
 function battleResultUI(result) {
   const wreck = wrecks().find((entry) => entry.id === result.wreckId);
-  const cargoFull = load() >= capacity();
+  const cargoFull = cargoSpace() === 0;
   const credits =
     result.outcome === 'Victory'
       ? '+' + n(result.credits) + ' CR bounty'
@@ -1586,12 +1638,12 @@ function empireBuild(type){
  const d=empireDefinitions[type];if(!d||!s.docked)return;
  const old=empireLocal(type),level=old?.level||0,q=empireQuote(type,level);
  if(old?.constructionEnd||level>=3||s.credits<q.cost||!has(q.materials))return;
- pay(q.materials);s.credits-=q.cost;empireLedger('Construction',q.cost,d.name);
+ pay(q.materials);changeCredits(-q.cost, 'Facility construction', d.name);empireLedger('Construction',q.cost,d.name);
  empireFacilities()[empireKey(s.loc,type)]={...old,loc:s.loc,type,level,active:false,constructionEnd:Date.now()+120000*(level+1),next:0};
 }
 function empireWorker(type){
  const f=empireLocal(type),d=empireDefinitions[type];if(!s.docked||!f?.level||f.constructionEnd||!d?.output||f.worker||s.credits<1500)return;
- s.credits-=1500;f.worker=true;empireLedger('Hiring',1500,d.name);
+ changeCredits(-1500, 'Industrial wages', d.name);f.worker=true;empireLedger('Hiring',1500,d.name);
 }
 function empireToggle(type){const f=empireLocal(type);if(!s.docked||!f?.worker||f.constructionEnd||!empireDefinitions[type]?.output)return;f.active=!f.active;f.next=Date.now()+60000;}
 const empireOrders={shipyard:['Hull','Engine','Shield'],laboratory:['Circuit','Quantum Processor','Advanced Alloy'],refinery:['Iron','Silicon','Cobalt']};
@@ -1613,21 +1665,21 @@ function empireShipments(){return s.empireShipments||(s.empireShipments=[]);}
 function empireDispatch(dest,item,source=s.loc,automatic=false){
  const f=empireFacilities()[empireKey(source,'warehouse')],to=Number(dest),target=empireFacilities()[empireKey(to,'warehouse')],qty=10,st=s.stations[source];
  if((!automatic&&!s.docked)||!f?.level||f.constructionEnd||!target?.level||target.constructionEnd||to===source||!Object.hasOwn(base,item)||ships[item]||(st?.items?.[item]||0)<qty||s.credits<50||empireShipments().filter(j=>j.from===source).length>=f.level*3)return false;
- st.items[item]-=qty;s.credits-=50;empireLedger('Freight',50,item);
+ st.items[item]-=qty;changeCredits(-50, 'Freight', item);empireLedger('Freight',50,item);
  empireShipments().push({from:source,to,item,qty,end:Date.now()+120000+Math.abs(to-source)*10000});return true;
 }
 function empireRoutes(){return s.empireRoutes||(s.empireRoutes=[]);}
 function empireRouteToggle(dest,item){if(!s.docked||!empireLocal('warehouse')?.level||!empireFacilities()[empireKey(Number(dest),'warehouse')]?.level||!Object.hasOwn(base,item)||ships[item])return;const routes=empireRoutes(),i=routes.findIndex(x=>x.from===s.loc&&x.to===Number(dest)&&x.item===item);if(i>=0)routes.splice(i,1);else if(routes.length<20)routes.push({from:s.loc,to:Number(dest),item,next:Date.now()});}
 function empireTick(now){
  for(const route of empireRoutes())if(now>=route.next){empireDispatch(route.to,route.item,route.from,true);route.next=now+120000;}
- for(const j of [...empireShipments()])if(j.end<=now){const st=s.stations[j.to]||(s.stations[j.to]={items:{},ships:{}});st.items[j.item]=(st.items[j.item]||0)+j.qty;s.empireShipments=s.empireShipments.filter(x=>x!==j);}
+ for(const j of [...empireShipments()])if(j.end<=now){const st=s.stations[j.to]||(s.stations[j.to]={items:{},ships:{}});st.items[j.item]=(st.items[j.item]||0)+j.qty;s.empireShipments=s.empireShipments.filter(x=>x!==j);note('Delivered '+j.qty+' '+j.item+' to '+systems[j.to][0], 'Operations');}
  for(const f of Object.values(empireFacilities())){
   if(f.constructionEnd&&f.constructionEnd<=now){f.level++;delete f.constructionEnd;note(empireDefinitions[f.type].name+' construction complete');}
   const d=empireRecipe(f);if(!d||!f.active||f.constructionEnd||now<f.next)continue;
   const st=s.stations[f.loc]||(s.stations[f.loc]={items:{},ships:{}}),q=empireCycles(f,d,st.items,s.credits,now);
-  if(q){for(const [k,v] of Object.entries(d.inputs))st.items[k]-=v*f.level*q;const cost=(d.wage+2)*f.level*q,output=q*f.level*d.quantity;s.credits-=cost;st.items[d.output]=(st.items[d.output]||0)+output;f.completed=(f.completed||0)+q;empireLedger('Operations',cost,d.output+' × '+output);s.empireLedger.produced[d.output]=(s.empireLedger.produced[d.output]||0)+output;}
+  if(q){for(const [k,v] of Object.entries(d.inputs))st.items[k]-=v*f.level*q;const cost=(d.wage+2)*f.level*q,output=q*f.level*d.quantity;changeCredits(-cost, 'Industrial wages', d.output);st.items[d.output]=(st.items[d.output]||0)+output;f.completed=(f.completed||0)+q;empireLedger('Operations',cost,d.output+' × '+output);recordFacilityRun(s,f,d,q,cost,now);s.empireLedger.produced[d.output]=(s.empireLedger.produced[d.output]||0)+output;}
   f.next=now+60000;
-  if(!q){f.active=false;note(d.name+' stopped: insufficient inputs or operating funds');}
+  if(!q){f.active=false;note(d.name+' stopped: insufficient inputs or operating funds', "Operations");}
  }
 }
 function empireLogisticsUI(){
@@ -1647,7 +1699,7 @@ function facilityUI(){
 function upgradeFacility(){
  const f=localFacility(),price=2500*(f.level+1);
  if(!s.docked||f.level>=3||s.credits<price)return;
- s.credits-=price;(s.facilityUpgrades||={})[s.loc]=f.level+1;note('Industrial facility access upgraded');
+ changeCredits(-price, 'Facility upgrade', f.name);(s.facilityUpgrades||={})[s.loc]=f.level+1;note('Industrial facility access upgraded');
 }
 function inventionChance(me,te){return Math.min(.85,.4+.045*(me+te));}
 function labBusy(){return ['research','copy','invention'].some(k=>busy(k));}
@@ -1656,7 +1708,7 @@ function startInvention(k){
  if(!inventionReady(k))return;
  const target=inventionTargets[k],b=qualifiedInventionCopy(k);
  if(queue('invention',target,Math.ceil(90*localFacility().labFactor),{success:Math.random()<inventionChance(b.me,b.te),runs:3})){
-  b.runs--;s.blueprintCopies=s.blueprintCopies.filter(x=>x.runs>0);pay({'Ancient Data':1,'Recovered Technology':1});s.credits-=500;note('Invention started: '+target);
+  b.runs--;s.blueprintCopies=s.blueprintCopies.filter(x=>x.runs>0);pay({'Ancient Data':1,'Recovered Technology':1});changeCredits(-500, 'Blueprint invention', target);note('Invention started: '+target);
  }
 }
 function inventionOnly(k){return Object.values(inventionTargets).includes(k);}
@@ -1683,7 +1735,7 @@ function copyBuild(k){
  const seconds=Math.max(1,Math.ceil(recipes[k][1]*(1-b.te*.05)));
  const quote=facilityQuote(k,materials,seconds);
  if(s.credits<quote.fee)return;
- if(queue('build',k,quote.seconds,{station:s.loc,quantity:1,blueprintCopy:true})){s.credits-=quote.fee;
+ if(queue('build',k,quote.seconds,{station:s.loc,quantity:1,blueprintCopy:true})){changeCredits(-quote.fee, 'Manufacturing fee', k);
   pay(materials);b.runs--;s.blueprintCopies=s.blueprintCopies.filter(x=>x.runs>0);
   note('Manufacturing '+k+' from blueprint copy');
  }
@@ -1700,11 +1752,11 @@ function qualifiedInventionCopy(k){return blueprintCopies(k).find(b=>b.me>=2&&b.
 function npcCopyPrice(k,buy){return Math.max(1,Math.ceil(recipes[k][2]*(buy?.22:.035)));}
 function buyNpcCopy(k){
  if(!s.docked||!recipes[k]||inventionOnly(k)||s.credits<npcCopyPrice(k,true))return;
- s.credits-=npcCopyPrice(k,true);(s.blueprintCopies||=[]).push({item:k,me:0,te:0,runs:1});note('Purchased one-run NPC blueprint copy');
+ changeCredits(-npcCopyPrice(k,true), 'Blueprint purchase', k);(s.blueprintCopies||=[]).push({item:k,me:0,te:0,runs:1});note('Purchased one-run NPC blueprint copy');
 }
 function sellNpcCopy(k){
  const b=blueprintCopies(k)[0];if(!s.docked||!b||inventionOnly(k))return;
- b.runs--;s.credits+=npcCopyPrice(k,false);s.blueprintCopies=s.blueprintCopies.filter(x=>x.runs>0);note('Sold one blueprint run to NPC broker');
+ b.runs--;changeCredits(npcCopyPrice(k,false), 'Blueprint sale', k);s.blueprintCopies=s.blueprintCopies.filter(x=>x.runs>0);note('Sold one blueprint run to NPC broker');
 }
 function icDependency(k,q){
  const stock={...(s.docked?store().items:s.cargo)};
@@ -1719,9 +1771,44 @@ function icDependency(k,q){
  }
  return '<div class="ic-dep-scroll"><ul class="ic-dep-tree">'+branch(k,q,true)+'</ul></div>';
 }
-function industryShoppingUI(k){
- const p=productionPlan(k,batchQty(k)),missing=Object.entries(p.missing),ready=!p.blueprints.length&&!missing.length;
- return '<h3>Production chain</h3><div class="ic-metrics">'+icMetric('STEPS',p.steps.length)+icMetric('EST. TIME',icDuration(p.seconds))+icMetric('MISSING INPUTS',missing.length+p.blueprints.length)+'</div>'+icDependency(k,batchQty(k))+'<h3>Procurement checklist</h3>'+(missing.map(([m,v])=>'<div class="ic-tile"><div class="ic-line">'+itemIcon(m)+'<strong>'+m+'</strong><small>Missing '+n(v)+'</small></div><small>'+ (Object.entries(s.stations).filter(([loc,st])=>systems[loc]&&String(loc)!==String(s.loc)&&(st.items?.[m]||0)>0).map(([loc,st])=>systems[loc][0]+': '+st.items[m]).join(' · ')||'No known remote stock')+'</small></div>').join('')||'<p>All raw inputs available.</p>')+p.blueprints.map(m=>'<p class="industry-missing">Original required: '+m+'</p>').join('')+'<h3>Execution sequence</h3><div class="ic-sequence">'+p.steps.map((j,i)=>'<div><small>'+String(i+1).padStart(2,'0')+'</small>'+itemIcon(j.item)+'<span>'+j.item+' × '+j.q+'</span><small>'+j.type+'</small></div>').join('')+'</div><div class="ic-action">'+button('Queue complete production chain','pqueue:'+k,!s.docked||!ready||s.jobs.some(j=>j.type==='build'))+'</div>';
+function industryShoppingUI(k) {
+  const quantity = batchQty(k);
+  const plan = productionPlan(k, quantity);
+  const missing = Object.entries(plan.missing);
+  const ready = !plan.blueprints.length && !missing.length;
+  const consumed = { ...plan.reserved };
+  for (const [item, amount] of missing) consumed[item] = (consumed[item] || 0) + amount;
+  const materialsValue = quotedStock(consumed, item => base[item]);
+  const bid = Object.hasOwn(base, k) ? Math.floor(price(k) * 0.8) * quantity : null;
+  const stockRows = Object.entries(consumed).map(([item, amount]) => {
+    const remote = Object.entries(s.stations).filter(([loc, station]) => Number(loc) !== s.loc && systems[loc] && station.items?.[item] > 0)
+      .map(([loc, station]) => systems[loc][0] + ' × ' + n(station.items[item])).join(' · ');
+    const actions = [
+      Object.hasOwn(base, item) ? button('Market', 'searchmarket:' + item, !s.docked) : '',
+      button('Locate stock', 'searchasset:' + item),
+      recipes[item] ? button('Manufacture', 'searchrecipe:' + item) : '',
+      ores[item] ? '<button data-tab="Mining">Mining</button>' : '',
+    ].join('');
+    return [itemIcon(item) + escapeText(item), n(amount), n(plan.reserved[item] || 0),
+      n(plan.missing[item] || 0), escapeText(remote || '—'), actions];
+  });
+  const metrics = [
+    ['Chain steps', plan.steps.length], ['Estimated active time', icDuration(plan.seconds)],
+    ['Materials at base prices', n(materialsValue) + ' CR'],
+    ['Estimated local sale', bid === null ? 'No quote' : n(bid) + ' CR'],
+    ['Estimated margin before trading impact', bid === null ? '—' : n(bid - materialsValue) + ' CR'],
+  ].map(([label, value]) => icMetric(label, value)).join('');
+  return '<h3>Production chain</h3><div class="ic-metrics">' + metrics + '</div>' +
+    '<p>Chain estimates use available stock and base prices. Direct manufacturing shows its installation fee separately.</p>' +
+    icDependency(k, quantity) + '<h3>Procurement checklist</h3>' +
+    (stockRows.length ? osTable(['Material', 'Required', 'Local allocation', 'Missing', 'Remote stock', 'Actions'], stockRows) : '<p>No raw inputs required.</p>') +
+    plan.blueprints.map(item => '<p class="industry-missing">Original required: ' + escapeText(item) + ' ' +
+      button('Open blueprint', 'searchblueprint:' + item) + '</p>').join('') +
+    '<h3>Execution sequence</h3><div class="ic-sequence">' +
+    plan.steps.map((step, index) => '<div><small>' + (index + 1) + '</small>' + itemIcon(step.item) +
+      '<span>' + escapeText(step.item) + ' × ' + n(step.q) + '</span><small>' + step.type + '</small></div>').join('') +
+    '</div><div class="ic-action">' + button('Queue complete production chain', 'pqueue:' + k,
+      !s.docked || !ready || s.jobs.some(job => job.type === 'build')) + '</div>';
 }
 function icBatchControls(k,b){const q=batchQty(k);return '<div class="ic-tile"><div class="ic-label">BATCH QUANTITY</div><div class="ic-batch">'+button('−','treeminus:'+k,!b||q<=1)+'<strong>'+q+'</strong>'+button('+','treeplus:'+k,!b||q>=999)+[1,5,10,25,100].map(v=>button('×'+v,'icbatch'+v+':'+k,!b)).join('')+'</div></div>';}
 function icShipPreview(k){if(!ships[k])return '';const v=ships[k],slots=slotCounts[k]||[];return '<div class="ic-ship-preview">'+itemIcon(k)+'<div class="ic-label">HULL SPECIFICATION · '+shipCategory(k)+'</div><div class="ic-metrics">'+icMetric('MINING',v[0])+icMetric('COMBAT',v[1])+icMetric('CARGO',n(v[2]))+'</div><p>High '+(slots[0]||0)+' · Medium '+(slots[1]||0)+' · Low '+(slots[2]||0)+' slots</p>'+button('Full ship information','shipinfo:'+k)+shipViewerButton(k)+'</div>';}
@@ -1736,6 +1823,20 @@ function icProfitTable(keys){
  const rows=keys.map(k=>{const b=s.bp[k],cp=blueprintCopies(k)[0];if(!b&&!cp)return null;const m=b?req(k):copyRequirements(k,cp,1),q=facilityQuote(k,m,b?buildTime(k,1):Math.ceil(recipes[k][1]*(1-cp.te*.05))),sale=Math.floor(price(k)*.8),margin=sale-q.cost-q.fee;return {k,cost:q.cost+q.fee,sale,margin,hour:Math.round(margin*3600/q.seconds)};}).filter(Boolean).sort((a,b)=>icProfitSort==='name'?a.k.localeCompare(b.k):b[icProfitSort]-a[icProfitSort]);
  return '<section class="ic-work"><div class="ic-label">PROFIT OPPORTUNITIES · OWNED BLUEPRINTS</div><p>Estimated base material costs and regional sale values; excludes blueprint acquisition, invention and market fees.</p><div class="ic-filters">'+['margin','hour','name'].map(x=>button(x==='hour'?'Profit / hour':x==='name'?'Product name':'Unit margin','icprofits:'+x)).join('')+'</div><div class="ic-table-wrap"><table class="ic-table"><thead><tr><th>Product</th><th>Cost</th><th>Sale</th><th>Margin</th><th>CR/h</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+button(x.k,'industryselect:'+x.k)+'</td><td>'+n(x.cost)+'</td><td>'+n(x.sale)+'</td><td class="'+(x.margin>=0?'industry-ready':'industry-missing')+'">'+n(x.margin)+'</td><td>'+n(x.hour)+'</td></tr>').join('')+'</tbody></table></div></section>';
 }
+function measuredNetworkUI() {
+  const history = s.facilityRuns || [];
+  if (!history.length) return '<h3>Recorded operations</h3><p>New completed facility cycles will appear here.</p>';
+  const now = Date.now(), cutoff = now - 3600000;
+  const recent = summarizeFacilityRuns(history, cutoff);
+  const net = recent.materials.map(([item, [used, produced]]) =>
+    [escapeText(item), n(used), n(produced), n(produced - used)]);
+  return '<h3>Recorded operations · last hour</h3><p>Costs: ' + n(recent.cost) +
+    ' CR. Offline catch-up posts when processed. History retains up to 120 entries.</p>' +
+    osTable(['Material', 'Consumed', 'Produced', 'Net'], net) +
+    '<h4>Latest facility runs</h4>' + osTable(['System', 'Cycles', 'Output', 'Expense'], history.slice(0, 8).map(run =>
+      [escapeText(systems[run.loc]?.[0] || 'Unknown'), n(run.cycles),
+        Object.entries(run.output).map(([item, units]) => escapeText(item) + ' × ' + n(units)).join(', '), n(run.cost) + ' CR']));
+}
 function industrialNetworkUI(){
  const facilities=Object.values(empireFacilities()).filter(f=>empireDefinitions[f.type]), balances={}, shortages=[];
  const cards=facilities.map(f=>{
@@ -1745,7 +1846,7 @@ function industrialNetworkUI(){
  const status=f.constructionEnd?'Construction':!d.output?'Storage':!f.worker?'No operator':running?'Running':'Stopped';
  return '<article class="net-facility"><header><strong>'+empireDefinitions[f.type].name+' · '+(systems[f.loc]?.[0]||f.loc)+'</strong><small>'+status+' / L'+level+'</small></header>'+(d.output?'<div class="net-flow"><div>'+inputs+'</div><span class="net-arrow">→</span><div class="net-node net-machine"><strong>'+empireDefinitions[f.type].name+'</strong><small>'+((d.wage+2)*level)+' CR/min</small></div><span class="net-arrow">→</span><div class="net-node">'+itemIcon(d.output)+'<strong>'+d.output+'</strong><small>'+level*d.quantity+'/min capacity</small></div></div>':'<p>Warehouse · freight storage</p>')+'</article>';
  });
- return '<section class="os-heading"><small>INDUSTRY / AUTOMATION NETWORK</small><h2>Production networks</h2><p>Configured material flows and nominal rates. Actual output depends on local stock and funds.</p></section><div class="os-metrics">'+icMetric('FACILITIES',facilities.length)+icMetric('ACTIVE',facilities.filter(f=>f.active&&!f.constructionEnd).length)+icMetric('INPUT SHORTAGES',shortages.length)+'</div><div class="net-board">'+(cards.join('')||'<p>No owned facilities yet. Construct a facility to begin.</p>')+'</div><h3>Nominal active material balance / minute</h3>'+osTable(['Material','Net rate'],Object.entries(balances).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[itemIcon(k)+k,'<span class="'+(v<0?'net-deficit':'os-state')+'">'+(v>0?'+':'')+v+'</span>']))+'<h3>Local input shortages</h3>'+osTable(['System','Material','Missing for one cycle'],shortages.map(([loc,k,v])=>[loc,itemIcon(k)+k,n(v)]))+button('Manage facilities','industrypage:Facilities')+'<h3>Plan a manufacturing chain</h3><p>Select a blueprint in Manufacture to inspect its material dependency tree and queue the existing production plan.</p>'+button('Open manufacturing planner','industrypage:Manufacture');
+ return '<section class="os-heading"><small>INDUSTRY / AUTOMATION NETWORK</small><h2>Production networks</h2><p>Configured material flows and nominal rates. Actual output depends on local stock and funds.</p></section><div class="os-metrics">'+icMetric('FACILITIES',facilities.length)+icMetric('ACTIVE',facilities.filter(f=>f.active&&!f.constructionEnd).length)+icMetric('INPUT SHORTAGES',shortages.length)+'</div><div class="net-board">'+(cards.join('')||'<p>No owned facilities yet. Construct a facility to begin.</p>')+'</div>'+measuredNetworkUI()+'<h3>Nominal active material balance / minute</h3>'+osTable(['Material','Net rate'],Object.entries(balances).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[itemIcon(k)+k,'<span class="'+(v<0?'net-deficit':'os-state')+'">'+(v>0?'+':'')+v+'</span>']))+'<h3>Local input shortages</h3>'+osTable(['System','Material','Missing for one cycle'],shortages.map(([loc,k,v])=>[loc,itemIcon(k)+k,n(v)]))+button('Manage facilities','industrypage:Facilities')+'<h3>Plan a manufacturing chain</h3><p>Select a blueprint in Manufacture to inspect its material dependency tree and queue the existing production plan.</p>'+button('Open manufacturing planner','industrypage:Manufacture');
 }
 function industryCommandUI(){
  const keys=Object.keys(recipes),k=keys.includes(industrySelected)?industrySelected:keys[0],b=s.bp[k],copies=blueprintCopies(k),cp=copies[0],runs=copies.reduce((n,x)=>n+x.runs,0);
@@ -2076,6 +2177,8 @@ const premium = {
   quality: 'High',
   fps: 60,
   reduceMotion: false,
+  masterVolume: 100,
+  animationIntensity: 100,
   ambientVolume: 0,
   effectsVolume: 0,
   musicVolume: 28,
@@ -2090,10 +2193,12 @@ function audioUpdate() {
   FrontierAudio.mix(s.docked);
 }
 function applyPremium() {
-  const motion = premium.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion = premium.reduceMotion || premium.animationIntensity === 0 || matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.frontierVisual.reduceMotion = motion;
   document.body.classList.toggle('reduce-motion', motion);
   document.documentElement.style.setProperty('--ui-scale', premium.uiScale);
+  document.documentElement.style.setProperty('--frontier-feedback-opacity', motion ? 0.85 : Math.max(0.85, Number(premium.animationIntensity) / 100));
+  document.documentElement.style.setProperty('--frontier-feedback-duration', (0.6 + 2.4 * Math.max(0, Math.min(1, Number(premium.animationIntensity) / 100))) + 's');
   try {
     localStorage.setItem('frontier-visual-v4', JSON.stringify(premium));
   } catch {}
@@ -2104,6 +2209,8 @@ for (let id of [
   'quality',
   'fps',
   'reduceMotion',
+  'masterVolume',
+  'animationIntensity',
   'ambientVolume',
   'effectsVolume',
   'musicVolume',
@@ -2116,7 +2223,7 @@ for (let id of [
   el.addEventListener('change', () => {
     premium[id] = el.type === 'checkbox' ? el.checked : id === 'quality' ? el.value : +el.value;
     applyPremium();
-    if (id === 'ambientVolume') audioUpdate();
+    if (id.endsWith('Volume')) audioUpdate();
   });
 }
 applyPremium();
@@ -2193,10 +2300,55 @@ function extractionTerminal(){
  const rows=localHarvestResources().map(k=>{const d=depositInfo(k),yieldPerCycle=harvestYield(k),blocked=harvestRequirement(k),disabled=!canMine(k)||busy('mining');return [itemIcon(k)+k+'<small>'+(harvestResources[k]?'Harvesting site':oreGrade(s.loc,k).name)+'</small>',n(d.remaining)+' / '+n(d.max)+icProgress(d.remaining,d.max),n(yieldPerCycle)+' / cycle<small>'+n(Math.round(yieldPerCycle*60000/miningCycleMs))+'/min theoretical</small>',n(s.cargo[k]||0),button(blocked||'Mine','mine:'+k,disabled)+button('Auto mine','auto:'+k,disabled)];});
  return '<section class="os-heading"><small>INDUSTRY / RESOURCE EXTRACTION</small><h2>Mining terminal</h2><p>'+sys()[0]+' · '+s.ship+' · Deposits regenerate over time</p></section><div class="os-metrics">'+icMetric('EXTRACTION SPACE',n(miningFreeSpace()))+icMetric('FLEET MULTIPLIER',miningFleetMultiplier(s.ship,s.skills,world.pilots,s.loc).toFixed(2)+'×')+icMetric('AUTOMATION',s.auto||'Inactive')+'</div><div class="resource-holds"><section class="panel"><h3>General cargo allocation</h3><p>'+n(general)+' / '+n(capacity())+'</p>'+icProgress(general,capacity())+'</section><section class="panel"><h3>Dedicated ore hold</h3><p>'+n(Math.min(ore,hold))+' / '+n(hold)+'</p>'+(hold?icProgress(Math.min(ore,hold),hold):'<p>No dedicated hold on this hull.</p>')+'</section></div><section class="panel"><h3>Extraction control</h3><p>'+(job?job.item+' · '+Math.max(0,Math.ceil((job.end-Date.now())/1000))+'s remaining · '+n(job.amount)+' planned units':'No extraction cycle active')+'</p>'+button('Stop automation','stop',!s.auto)+'</section><section class="panel"><h3>Local resource deposits</h3>'+osTable(['Resource','Deposit remaining','Yield','Cargo','Actions'],rows)+'</section>';
 }
-function refineryTerminal(){
- const entries=Object.entries(ores),visible=entries.filter(([k])=>!refineryStockOnly||own(k)>0||own('Compressed '+k)>0);
- return '<section class="os-heading"><small>INDUSTRY / MATERIAL PROCESSING</small><h2>Refining terminal</h2><p>'+stationNames[s.loc]+' · Station inventory</p></section><div class="os-metrics">'+icMetric('RAW STOCK',n(entries.reduce((a,[k])=>a+own(k),0)))+icMetric('COMPRESSED STOCK',n(entries.reduce((a,[k])=>a+own('Compressed '+k),0)))+icMetric('AVAILABLE BATCHES',n(entries.reduce((a,[k])=>a+Math.floor(own(k)/10),0)))+'</div><section class="panel"><h3>Material processing</h3>'+button(refineryStockOnly?'Show all resources':'Show stocked resources','refstock')+osTable(['Input / Stock','Conversion','Output preview','Refining','Compression'],visible.map(([k,[m,v]])=>{const qty=own(k),packed=own('Compressed '+k),batches=Math.floor(qty/10);return [itemIcon(k)+k+'<small>'+n(qty)+' raw · '+n(packed)+' compressed</small>','<div class="resource-conversion">10 → '+v+' '+itemIcon(m)+m+'</div>',n(batches*v)+' '+m+'<small>'+n(qty%10)+' raw remainder</small>',button('Refine 10','refine:'+k,!s.docked||!batches)+button('Refine all','refineall:'+k,!s.docked||!batches),button('Compress '+n(batches*10),'compress:'+k,!s.docked||!batches)+button('Decompress '+n(packed),'decompress:'+k,!s.docked||!packed)];}))+'</section><p>Preview uses the existing 10-unit refining batches. Compression is 10:1; decompress before refining.</p>';
+const refinerySelection = new Set();
+let refineryBatches = '', refineryMode = 'refine', refineryMessage = '';
+function refineryQuote(key, mode, requested) {
+  const [material, yieldAmount] = ores[key];
+  const compressed = 'Compressed ' + key;
+  const input = mode === 'decompress' ? compressed : key;
+  const output = mode === 'decompress' ? key : mode === 'compress' ? compressed : material;
+  const inputSize = mode === 'decompress' ? 1 : 10;
+  const outputSize = mode === 'decompress' ? 10 : mode === 'compress' ? 1 : yieldAmount;
+  const stock = own(input);
+  const batches = Math.min(Math.floor(stock / inputSize), requested);
+  return { input, output, consumed: batches * inputSize, produced: batches * outputSize, remainder: stock - batches * inputSize };
 }
+function requestedRefineryBatches() {
+  if (!refineryBatches.trim()) return Infinity;
+  const value = Number(refineryBatches);
+  return Number.isSafeInteger(value) && value > 0 ? value : 0;
+}
+function refineryTerminal() {
+  const list = Object.keys(ores).filter(key => !refineryStockOnly || own(key) || own('Compressed ' + key));
+  const choices = [['refine', 'Refine'], ['compress', 'Compress'], ['decompress', 'Decompress']];
+  const rows = list.map(key => {
+    const plan = refineryQuote(key, refineryMode, requestedRefineryBatches());
+    return [itemIcon(key) + escapeText(key), n(own(key)) + ' raw · ' + n(own('Compressed ' + key)) + ' packed',
+      n(plan.consumed) + ' ' + plan.input + ' → ' + n(plan.produced) + ' ' + plan.output,
+      n(plan.remainder) + ' ' + plan.input,
+      '<label><input type="checkbox" data-process-ore="' + escapeText(key) + '"' +
+        (refinerySelection.has(key) ? ' checked' : '') + '> Select ' + escapeText(key) + '</label>'];
+  });
+  return '<section class="os-heading"><small>INDUSTRY / MATERIAL PROCESSING</small><h2>Refining terminal</h2><p>' +
+    stationNames[s.loc] + ' · Station inventory</p></section><section class="panel"><div class="asset-toolbar">' +
+    choices.map(([mode, label]) => '<button type="button" data-a="refmode:' + mode + '" aria-pressed="' + (mode === refineryMode) + '">' + label + '</button>').join('') +
+    '<label>Batches per selected material <input id="refBatches" inputmode="numeric" placeholder="All" value="' + escapeText(refineryBatches) + '"></label>' +
+    button(refineryStockOnly ? 'Show all resources' : 'Show stocked resources', 'refstock') +
+    button('Process selected', 'refprocess', !list.some(key => refinerySelection.has(key))) + '</div><p role="status">' +
+    escapeText(refineryMessage) + '</p>' + osTable(['Resource','Stock','Batch preview','Remainder','Select'],rows) + '</section>';
+}
+document.addEventListener('change', event => {
+  const key = event.target.dataset.processOre;
+  if (!key) return;
+  if (event.target.checked) refinerySelection.add(key);
+  else refinerySelection.delete(key);
+  render();
+});
+document.addEventListener('input', event => {
+  if (event.target.id !== 'refBatches') return;
+  refineryBatches = event.target.value;
+  render();
+});
 function miningHeader() {
   let rate = harvestYield(sys()[4][0]);
   return (
@@ -2215,20 +2367,114 @@ function miningHeader() {
     ' ore/min theoretical</p></div>'
   );
 }
-let assetScope='cargo',assetSearch='',assetSort='name',assetLayout='table';
-function inventoryTerminal(){
- const locations=Object.entries(s.stations||{}).filter(([i,a])=>Object.values(a.items||{}).some(v=>v>0)||Object.values(a.ships||{}).some(v=>v>0));
- const local=s.docked?store():{items:{},ships:{}};
- const rows=assetScope==='cargo'?Object.entries(s.cargo).map(([k,q])=>[k,q,'Cargo',s.loc]):assetScope==='items'?Object.entries(local.items).map(([k,q])=>[k,q,'Item hangar',s.loc]):assetScope==='ships'?Object.entries(local.ships).map(([k,q])=>[k,q,'Ship hangar',s.loc]):locations.flatMap(([i,a])=>[...Object.entries(a.items||{}).map(([k,q])=>[k,q,'Item hangar',Number(i)]),...Object.entries(a.ships||{}).map(([k,q])=>[k,q,'Ship hangar',Number(i)])]);
- const filtered=rows.filter(([k,q,t,i])=>q>0&&(k+' '+t+' '+(stationNames[i]||systems[i]?.[0]||i)).toLowerCase().includes(assetSearch.toLowerCase())).sort((a,b)=>assetSort==='quantity'?b[1]-a[1]:assetSort==='value'?(base[b[0]]||0)*b[1]-(base[a[0]]||0)*a[1]:a[0].localeCompare(b[0]));
- const actions=([k,q,t,i])=>!s.docked||i!==s.loc?'':t==='Cargo'?button('Deposit all','deposit:'+k):t==='Item hangar'?button('Load 10','withdraw:'+k)+button('Load all','withdrawall:'+k):button('Inspect','shipinfo:'+k);
- const esc=x=>String(x).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
- const location=i=>esc(stationNames[i]||systems[i]?.[0]||('System '+i));
- return '<section class="os-heading"><small>FLEET / ASSET MANAGEMENT</small><h2>Inventory terminal</h2><p>'+location(s.loc)+' · '+(s.docked?'Docked — transfers available':'In space — transfers locked')+'</p></section><div class="os-metrics"><div><small>Cargo used</small><strong>'+n(cargo())+' / '+capacity()+'</strong></div><div><small>Asset locations</small><strong>'+locations.length+'</strong></div><div><small>Visible stacks</small><strong>'+filtered.length+'</strong></div></div><div class="asset-toolbar">'+[['cargo','Ship cargo'],['items','Item hangar'],['ships','Ship hangar'],['all','All locations']].map(([k,l])=>'<button data-a="assetscope:'+k+'" class="'+(assetScope===k?'active':'')+'">'+l+'</button>').join('')+'</div><div class="asset-toolbar"><input id="assetSearch" aria-label="Search inventory" placeholder="Search items or locations" value="'+esc(assetSearch)+'">'+[['name','Name'],['quantity','Quantity'],['value','Value']].map(([k,l])=>'<button data-a="assetsort:'+k+'" class="'+(assetSort===k?'active':'')+'">'+l+'</button>').join('')+button(assetLayout==='table'?'Grid view':'Table view','assetlayout')+(s.docked?button('Unload all cargo','unload'):'')+'</div>'+(!filtered.length?'<p class="panel">No matching assets.</p>':assetLayout==='grid'?'<div class="asset-grid">'+filtered.map(r=>'<article>'+itemIcon(r[0])+'<strong>'+esc(r[0])+'</strong><small>× '+n(r[1])+' · '+location(r[3])+'</small><div>'+actions(r)+'</div></article>').join('')+'</div>':'<div class="asset-table-wrap"><table class="asset-table"><thead><tr><th>Item</th><th>Quantity</th><th>Location</th><th>Base value</th><th>Actions</th></tr></thead><tbody>'+filtered.map(r=>'<tr><td>'+itemIcon(r[0])+esc(r[0])+'</td><td>'+n(r[1])+'</td><td>'+location(r[3])+'<small>'+r[2]+'</small></td><td>'+n((base[r[0]]||0)*r[1])+' CR</td><td>'+actions(r)+'</td></tr>').join('')+'</tbody></table></div>');
+let assetScope = 'cargo', assetSearch = '', assetSort = 'name', assetLayout = 'table';
+let assetAmount = '';
+const assetSelection = new Set();
+const assetKinds = { cargo: 'Ship cargo', items: 'Item hangar', ships: 'Ship hangar', blueprints: 'Blueprints', all: 'All locations' };
+function assetRows() {
+  const stacks = (stock, kind, loc) => Object.entries(stock || {}).map(([key, quantity]) => ({
+    key, quantity, kind, loc, id: kind + '|' + loc + '|' + key,
+  })).filter(row => row.quantity > 0);
+  const cargoRows = stacks(s.cargo, 'cargo', s.loc);
+  const blueprints = stacks(Object.fromEntries(Object.keys(s.bp).map(key => [key, 1])), 'blueprints', null);
+  const stations = Object.entries(s.stations);
+  const local = s.stations[s.loc];
+  if (assetScope === 'cargo') return cargoRows;
+  if (assetScope === 'blueprints') return blueprints;
+  if (assetScope !== 'all') return stacks(local?.[assetScope], assetScope, s.loc);
+  return [
+    ...cargoRows, ...blueprints,
+    ...stations.flatMap(([id, storage]) => ['items', 'ships'].flatMap(kind => stacks(storage[kind], kind, Number(id)))),
+  ];
 }
+const assetLocation = loc => loc === null ? 'Blueprint library' : stationNames[loc] || systems[loc]?.[0] || 'Unknown station';
+const transferableAsset = row => s.docked && row.loc === s.loc && ['cargo', 'items'].includes(row.kind);
+const matchesAsset = (row, query) => [row.key, assetKinds[row.kind], assetLocation(row.loc)].join(' ').toLowerCase().includes(query);
+function inventoryTerminal() {
+  const available = assetRows();
+  const value = row => (base[row.key] || 0) * row.quantity;
+  const location = row => assetLocation(row.loc);
+  const comparators = {
+    name: (a, b) => a.key.localeCompare(b.key),
+    quantity: (a, b) => b.quantity - a.quantity,
+    value: (a, b) => value(b) - value(a),
+    location: (a, b) => location(a).localeCompare(location(b)),
+    category: (a, b) => a.kind.localeCompare(b.kind),
+  };
+  const filtered = available.filter(row => matchesAsset(row, assetSearch.toLowerCase())).sort(comparators[assetSort]);
+  const holds = cargoHolds();
+  const selected = filtered.filter(row => transferableAsset(row) && assetSelection.has(row.id));
+  const metrics = [
+    ['General cargo', n(holds.generalUsed) + ' / ' + n(capacity())],
+    ['Dedicated ore hold', n(holds.oreUsed) + ' / ' + n(oreHoldCapacity())],
+    ['Visible stacks', filtered.length],
+    ['Visible items at base prices', n(filtered.filter(row => row.kind !== 'blueprints').reduce((total, row) => total + value(row), 0)) + ' CR'],
+  ];
+  const actions = row => {
+    const { key, kind, id } = row;
+    const objectKind = kind === 'blueprints' ? 'Blueprints' : ships[key] ? 'Ships' : modules[key] ? 'Modules' : 'Items';
+    const info = button('Info', escapeText(objectInfoAction(objectKind, key)));
+    if (!transferableAsset(row)) return info;
+    return info + '<label><input type="checkbox" data-asset-select="' + escapeText(id) + '"' +
+      (assetSelection.has(id) ? ' checked' : '') + '> Select ' + escapeText(key) + '</label>' +
+      (kind === 'items' ? '<small>Can load up to ' + n(Math.min(row.quantity, cargoSpace(key))) + '</small>' : '');
+  };
+  const options = Object.entries(assetKinds).map(([key, label]) => [label, 'assetscope:' + key, key === assetScope]);
+  const scopes = options.map(([label, action, pressed]) => '<button type="button" data-a="' + action +
+    '" aria-pressed="' + pressed + '">' + label + '</button>').join('');
+  const sort = Object.keys(comparators).map(key => '<option value="' + key + '"' +
+    (assetSort === key ? ' selected' : '') + '>' + key + '</option>').join('');
+  const rows = filtered.map(row => [itemIcon(row.key) + escapeText(row.key), n(row.quantity),
+    escapeText(location(row)) + '<small>' + assetKinds[row.kind] + '</small>',
+    row.kind === 'blueprints' ? '—' : n(value(row)) + ' CR', actions(row)]);
+  return '<section class="os-heading"><small>FLEET / ASSET MANAGEMENT</small><h2>Inventory terminal</h2><p>' +
+    escapeText(assetLocation(s.loc)) + ' · ' + (s.docked ? 'Docked' : 'In space — transfers locked') + '</p></section>' +
+    '<div class="os-metrics">' + metrics.map(([label, total]) => icMetric(label, total)).join('') + '</div>' +
+    '<div class="asset-toolbar">' + scopes + '</div><div class="asset-toolbar"><input id="assetSearch" aria-label="Search inventory" value="' +
+    escapeText(assetSearch) + '"><label>Sort <select id="assetSort">' + sort + '</select></label>' +
+    button(assetLayout === 'table' ? 'Grid view' : 'Table view', 'assetlayout') + '</div>' +
+    (s.docked ? '<div class="asset-toolbar"><label>Units per selected stack <input id="assetAmount" inputmode="numeric" placeholder="All" value="' +
+      escapeText(assetAmount) + '"></label>' + button('Transfer selected (' + selected.length + ')', 'assettransfer', !selected.length) +
+      button('Load up to capacity', 'assetloadall', !filtered.some(row => row.kind === 'items' && transferableAsset(row))) +
+      button('Unload all cargo', 'unload') + '</div>' : '') +
+    (!rows.length ? '<p class="panel">No matching assets.</p>' : assetLayout === 'grid'
+      ? '<div class="asset-grid">' + rows.map(([item, quantity, station, worth, action]) =>
+        '<article><strong>' + item + '</strong><small>× ' + quantity + ' · ' + station + ' · ' + worth + '</small>' + action + '</article>').join('') + '</div>'
+      : osTable(['Item', 'Quantity', 'Location', 'Base value', 'Actions'], rows));
+}
+document.addEventListener('change', event => {
+  const id = event.target.dataset.assetSelect;
+  if (id) {
+    if (event.target.checked) assetSelection.add(id);
+    else assetSelection.delete(id);
+    render();
+  }
+  if (event.target.id === 'assetSort') { assetSort = event.target.value; render(); }
+});
+document.addEventListener('input', event => {
+  if (event.target.id === 'assetAmount') assetAmount = event.target.value;
+});
 let fleetPage='Owned',empirePage='Overview';
 function osTabs(pages,active,action){return '<div class="asset-toolbar">'+pages.map(p=>'<button data-a="'+action+':'+p+'" class="'+(active===p?'active':'')+'">'+p+'</button>').join('')+'</div>';}
 function osTable(headers,rows){return '<div class="asset-table-wrap"><table class="asset-table"><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';}
+function vesselRoster() {
+  const roster = reconcileVessels(s.vesselRoster, s.ship, s.loc, s.stations, type => Object.hasOwn(ships, type));
+  if (roster) s.vesselRoster = roster;
+  return roster?.records;
+}
+function vesselRosterTable(roster) {
+  return osTable(['Vessel', 'Class', 'System', 'Status', 'Actions'], roster.map(vessel => [
+    '<input id="vessel-name-' + vessel.id + '" maxlength="32" aria-label="Name for vessel ' + vessel.id + '" value="' + escapeText(vessel.name) +
+      '" placeholder="' + escapeText(vessel.type + ' #' + vessel.id) + '">',
+    itemIcon(vessel.type) + escapeText(vessel.type),
+    escapeText(systems[vessel.loc]?.[0] || 'Unknown'),
+    vessel.active ? 'Active vessel' : vessel.loc === s.loc ? 'Local hangar' : 'Remote hangar',
+    button('Name vessel', 'vesselname:' + vessel.id) + button('Information', 'shipinfo:' + vessel.type) +
+      (vessel.active ? '<button data-tab="Fitting">Fit ship</button>' :
+        vessel.loc === s.loc ? button('Board', 'boardvessel:' + vessel.id,
+          !s.docked || !shipUnlocked(vessel.type) || s.jobs.length > 0) : ''),
+  ]));
+}
 function fleetTerminal(){
  const owned=Object.entries(s.stations||{}).flatMap(([loc,a])=>Object.entries(a.ships||{}).filter(([k,q])=>q>0&&ships[k]).map(([k,q])=>[Number(loc),k,q]));
  const head='<section class="os-heading"><small>FLEET / PROPERTY CONTROL</small><h2>Fleet command</h2><p>Active vessel · '+s.ship+' · '+sys()[0]+'</p></section>'+osTabs(['Owned','Catalogue','Pilots'],fleetPage,'fleetpage');
@@ -2252,6 +2498,8 @@ function fleetTerminal(){
               ),
           );}, 'grid');
  if(fleetPage==='Pilots')return head+pilotTerminal();
+ const roster = vesselRoster();
+ if (roster) return head + vesselRosterTable(roster);
  const rows=[[itemIcon(s.ship)+s.ship,'1',sys()[0],'<span class="os-state">Active vessel</span>', '<button data-tab="Fitting">Fit ship</button>'+button('Information','shipinfo:'+s.ship)],...owned.map(([loc,k,q])=>[itemIcon(k)+k,n(q),systems[loc]?.[0]||loc,loc===s.loc?'Local hangar':'Remote hangar',button('Information','shipinfo:'+k)+(loc===s.loc?button(shipRequirement(k)||'Board','board:'+k,!s.docked||!shipUnlocked(k)||s.ship===k||s.jobs.length>0):'')])];
  return head+'<div class="os-metrics"><div><small>Owned vessels</small><strong>'+ (1+owned.reduce((n,r)=>n+r[2],0))+'</strong></div><div><small>Storage systems</small><strong>'+new Set(owned.map(r=>r[0])).size+'</strong></div><div><small>NPC pilots</small><strong>'+world.pilots.length+'</strong></div></div>'+osTable(['Vessel','Quantity','System','Status','Actions'],rows);
 }
@@ -2268,19 +2516,65 @@ function empireTerminal(){
  return head+'<div class="os-metrics">'+[['Facilities',fs.length],['Running',fs.filter(f=>f.active).length],['Pilots',world.pilots.length],['Supply routes',routes.length],['Freight in transit',shipments.length],['Operating expenses',n(s.empireLedger?.expenses||0)+' CR']].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div><h3>Regional holdings</h3>'+osTable(['System','Outpost','Extractor','Claim'],[...new Set([...Object.keys(world.outposts||{}),...Object.keys(world.planets||{}),...Object.keys(world.claims||{})])].map(i=>[systems[i]?.[0]||i,world.outposts[i]?.level||'—',world.planets[i]?.level||'—',world.claims[i]?'Controlled':'—']))+'<button data-tab="Hangar">Fleet command</button>'+button('Manage industry','empiremanage');
 }
 let selectedFitSlot=null,selectedFitShip=null;
-function slotEquipBlock(slot,k){
- if(!s.docked)return 'Dock to equip';
- if(!slotKeys(s.ship).includes(slot)||!modules[k]||!slot.startsWith(modules[k].slot))return 'Incompatible slot';
- if(fitted()[slot])return 'Remove current module first';
- if(!own(k))return 'No local stock';
- return fittingBlock(k);
+const slotType = slot => slot.replace(/\d+$/, '');
+function validateLoadout(target) {
+  if (!s.docked) return { error: 'Dock to change the fitting' };
+  const slots = Object.fromEntries(slotKeys(s.ship).map(slot => [slot, slotType(slot)]));
+  const result = fittingChanges(fitted(), target, store().items, slots, modules);
+  if (result.error) return result;
+  const { used, limit } = fittingBudget(s.ship, target, s.skills.Engineering);
+  if (used[0] > limit[0]) return { error: 'Insufficient CPU' };
+  if (used[1] > limit[1]) return { error: 'Insufficient power grid' };
+  const nextCapacity = ships[s.ship][2] + Object.values(target).reduce((sum, item) => sum + (modules[item]?.cargo || 0), 0);
+  if (!cargoHolds(s.ship, nextCapacity).fits) return { error: 'Unload cargo before reducing capacity' };
+  return result;
 }
+function applyLoadout(target) {
+  const { error, delta } = validateLoadout(target);
+  if (error) return error;
+  for (const [item, amount] of delta) add(item, amount);
+  s.fittings[s.ship] = { ...target };
+  return '';
+}
+function slotEquipBlock(slot, key) {
+  return validateLoadout({ ...fitted(), [slot]: key }).error || '';
+}
+const presetCategories = ['Mining', 'Combat', 'Exploration', 'Hauling', 'Industrial support'];
+let presetStatus = '';
+function fitPresets() {
+  return (s.fittingPresets || []).filter(preset => preset.ship === s.ship);
+}
+function presetsUI() {
+  const categories = presetCategories.map(category => '<option>' + category + '</option>').join('');
+  return '<section class="panel"><h3>Saved loadouts</h3><form id="fitPresetForm" class="asset-toolbar">' +
+    '<label>Name <input name="name" maxlength="32" required></label><label>Category <select name="category">' + categories +
+    '</select></label><button>Save current loadout</button></form><p role="status">' + escapeText(presetStatus) + '</p>' +
+    (fitPresets().length ? osTable(['Name', 'Category', 'Modules', 'Actions'], fitPresets().map(preset => [
+      '<input data-preset-name="' + preset.id + '" aria-label="Loadout name" maxlength="32" value="' + escapeText(preset.name) + '">',
+      escapeText(preset.category), escapeText(Object.values(preset.slots).join(', ') || 'Empty fitting'),
+      button('Apply', 'presetapply:' + preset.id, !s.docked) + button('Rename', 'presetrename:' + preset.id) + button('Delete', 'presetdelete:' + preset.id),
+    ])) : '<p>No saved loadouts for this hull.</p>') + '</section>';
+}
+document.addEventListener('submit', event => {
+  if (event.target.id !== 'fitPresetForm') return;
+  event.preventDefault();
+  if (window.frontierPaused) return;
+  const data = new FormData(event.target);
+  const name = String(data.get('name') || '').trim().slice(0, 32);
+  const category = data.get('category');
+  const presets = s.fittingPresets ||= [];
+  if (!name || !presetCategories.includes(category)) return;
+  if (presets.length >= 40) { presetStatus = 'Delete a loadout before saving another.'; render(); return; }
+  presets.push({ id: crypto.randomUUID(), name, category, ship: s.ship, slots: { ...fitted() } });
+  presetStatus = 'Saved ' + name;
+  save(); render();
+});
 function openSlotPicker(slot){
  if(!slotKeys(s.ship).includes(slot))return;
  selectedFitSlot=slot;selectedFitShip=s.ship;
  let dialog=E('slotPicker');
  if(!dialog){dialog=document.createElement('dialog');dialog.id='slotPicker';dialog.className='slot-picker';document.body.append(dialog);}
- const current=fitted()[slot],list=Object.entries(modules).filter(([k,m])=>slot.startsWith(m.slot)&&own(k)>0);
+ const current=fitted()[slot],list=Object.entries(modules).filter(([k,m])=>slotType(slot)===m.slot&&(own(k)>0||current===k));
  dialog.innerHTML='<div class="slot-picker-head"><div><small>FLEET / EQUIPMENT</small><h2>'+slot+'</h2></div><button data-a="slotclose">Close</button></div><p>'+s.ship+' · '+(current?'Equipped: '+current:'Empty slot')+'</p>'+(current?button('Remove current module','slotremove',!s.docked):'')+fittingBudgetUI()+(list.length?osTable(['Compatible module','Stock','CPU / Grid','Action'],list.map(([k,m])=>[itemIcon(k)+k+'<small>'+Object.entries(m).filter(([a])=>a!=='slot').map(([a,v])=>'+'+v+' '+a).join(' · ')+'</small>',n(own(k)),(fittingResources[k]||[0,0]).join(' / '),button(slotEquipBlock(slot,k)||'Equip here','slotequip:'+k,!!slotEquipBlock(slot,k))])):'<p>No compatible modules in local inventory.</p>')+'<p role="status" id="slotPickerStatus"></p>';
  if(!dialog.open)dialog.showModal();
 }
@@ -2290,18 +2584,172 @@ function fittingTerminal(){
  const rows=groups.map(g=>{const keys=slots.filter(k=>k.toLowerCase().startsWith(g.toLowerCase())||(g==='Medium'&&k.toLowerCase().startsWith('mid')));return '<section class="fit-bank"><header><strong>'+g+' slots</strong><small>'+keys.filter(k=>f[k]).length+' / '+keys.length+'</small></header><div class="fit-sockets">'+keys.map(k=>'<button type="button" data-a="slotpick:'+k+'" class="fit-socket '+(f[k]?'occupied':'')+'"><small>'+k+'</small>'+(f[k]?itemIcon(f[k])+'<strong>'+f[k]+'</strong>':'<span class="fit-empty">＋</span><small>Empty · select module</small>')+'</button>').join('')+'</div></section>';}).join('');
  const unmatched=slots.filter(k=>!groups.some(g=>k.toLowerCase().startsWith(g.toLowerCase()))&&!k.toLowerCase().startsWith('mid'));
  const list=Object.entries(modules).filter(([k,m])=>(fitFilter==='All'||m.slot===fitFilter)&&(!fitStockOnly||own(k)>0));
- return '<section class="os-heading"><small>FLEET / EQUIPMENT CONTROL</small><h2>Ship fitting</h2><p>'+s.ship+' · '+(s.docked?'Docked — fitting enabled':'In space — read only')+'</p></section><div class="fit-terminal"><section class="panel fit-hull"><div class="fit-hull-icon">'+itemIcon(s.ship)+'</div><h3>'+s.ship+'</h3>'+button('Ship information','shipinfo:'+s.ship)+shipViewerButton(s.ship)+button('Simulate fitting','fitsim')+fittingBudgetUI()+rows+unmatched.map(k=>'<p>'+k+' · '+(f[k]||'Empty')+(f[k]?button('Remove','unfit:'+k,!s.docked):'')+'</p>').join('')+'</section><section class="panel"><h3>Module browser</h3>'+osTabs(['All',...groups],fitFilter,'fitfilter')+button(fitStockOnly?'Show all modules':'Local stock only','fitstock')+osTable(['Module','Stock','CPU / Grid','Action'],list.map(([k,m])=>[itemIcon(k)+k+'<small>'+m.slot+' · '+Object.entries(m).filter(([a])=>a!=='slot').map(([a,v])=>'+'+v+' '+a).join(' · ')+'</small>',n(own(k)),(fittingResources[k]||[0,0]).join(' / '),button(fittingBlock(k)||'Equip','fit:'+k,!!fittingBlock(k))]))+'</section></div><section class="panel"><h3>Fitted ship performance</h3>'+fittingStatsUI(s.ship,f)+'</section>';
+ return '<section class="os-heading"><small>FLEET / EQUIPMENT CONTROL</small><h2>Ship fitting</h2><p>'+s.ship+' · '+(s.docked?'Docked — fitting enabled':'In space — read only')+'</p></section><div class="fit-terminal"><section class="panel fit-hull"><div class="fit-hull-icon">'+itemIcon(s.ship)+'</div><h3>'+s.ship+'</h3>'+button('Ship information','shipinfo:'+s.ship)+shipViewerButton(s.ship)+button('Simulate fitting','fitsim')+fittingBudgetUI()+rows+unmatched.map(k=>'<p>'+k+' · '+(f[k]||'Empty')+(f[k]?button('Remove','unfit:'+k,!s.docked):'')+'</p>').join('')+'</section><section class="panel"><h3>Module browser</h3>'+osTabs(['All',...groups],fitFilter,'fitfilter')+button(fitStockOnly?'Show all modules':'Local stock only','fitstock')+osTable(['Module','Stock','CPU / Grid','Action'],list.map(([k,m])=>[itemIcon(k)+k+'<small>'+m.slot+' · '+Object.entries(m).filter(([a])=>a!=='slot').map(([a,v])=>'+'+v+' '+a).join(' · ')+'</small>',n(own(k)),(fittingResources[k]||[0,0]).join(' / '),button(fittingBlock(k)||'Equip','fit:'+k,!!fittingBlock(k))]))+'</section></div><section class="panel"><h3>Fitted ship performance</h3>'+fittingStatsUI(s.ship,f)+'</section>'+presetsUI();
 }
+function objectInfoAction(kind, key) {
+  return 'objectinfo:' + kind + ':' + key;
+}
+function showObjectInfo(kind, key) {
+  const rows = [];
+  const actions = [];
+  const add = (label, value) => rows.push([label, value]);
+  if (kind === 'Systems' && systems[Number(key)]) {
+    const system = systems[Number(key)];
+    add('System', system[0]); add('Station', stationNames[Number(key)]);
+    add('Security', system[1]); add('Ore deposits', system[4].join(', '));
+    actions.push(['Open galaxy', 'searchsystem:' + key]);
+  } else if (kind === 'Skills' && Object.hasOwn(s.skills, key)) {
+    add('Level', s.skills[key] || 0);
+    actions.push(['Open training', 'searchskill:' + key]);
+  } else if (kind === 'Facilities' && Object.hasOwn(empireDefinitions, key)) {
+    const facility = empireDefinitions[key];
+    add('Facility', facility.name);
+    add('Local level', empireLocal(key)?.level || 0);
+    add('Owned locations', Object.values(empireFacilities()).filter(row => row.type === key).map(row => systems[row.loc]?.[0]).join(', ') || 'None');
+    actions.push(['Open facilities', 'empiremanage']);
+  } else if (kind === 'Blueprints' && Object.hasOwn(recipes, key)) {
+    add('Product', key);
+    add('Original', s.bp[key] ? 'Owned' : 'Not owned');
+    add('Base recipe', cost(recipes[key][0]));
+    actions.push(['Open blueprint', 'searchblueprint:' + key], ['Manufacture', 'searchrecipe:' + key]);
+  } else if (['Items', 'Modules', 'Ships'].includes(kind) && (Object.hasOwn(base, key) || Object.hasOwn(ships, key))) {
+    add('Local station stock', s.stations[s.loc]?.items?.[key] || 0);
+    add('Ship cargo', s.cargo[key] || 0);
+    add('Remote station stock', Object.entries(s.stations).filter(([id]) => Number(id) !== s.loc)
+      .map(([id, station]) => [systems[Number(id)]?.[0], (station.items?.[key] || 0) + (station.ships?.[key] || 0)])
+      .filter(([name, quantity]) => name && quantity > 0).map(([name, quantity]) => name + ' × ' + quantity).join(', ') || 'None');
+    if (ships[key]) add('Mining / combat / cargo', ships[key].join(' / '));
+    if (modules[key]) {
+      add('Compatible slot', modules[key].slot);
+      add('CPU / power grid', (fittingResources[key] || [0, 0]).join(' / '));
+      actions.push(['Open fitting', 'searchmodule:' + key]);
+    }
+    if (Object.hasOwn(base, key)) {
+      add('Local market ask', n(price(key)) + ' CR');
+      actions.push(['View market', 'searchmarket:' + key]);
+    }
+    if (ores[key]) add('Ore deposits', systems.filter(system => system[4].includes(key)).map(system => system[0]).join(', ') || 'None listed');
+    if (recipes[key]) {
+      add('Base recipe', cost(recipes[key][0]));
+      actions.push(['View blueprint', 'searchblueprint:' + key]);
+    }
+    actions.push(['Locate inventory', 'searchasset:' + key]);
+  } else return;
+  const dialog = E('objectInfo');
+  E('objectInfoTitle').textContent = kind === 'Systems' ? systems[Number(key)][0] : kind === 'Facilities' ? empireDefinitions[key].name : key;
+  E('objectInfoBody').innerHTML = osTable(['Attribute', 'Value'], rows.map(row => row.map(escapeText))) +
+    '<div class="asset-toolbar">' + actions.map(([label, action]) => button(label, escapeText(action))).join('') + '</div>';
+  if (E('universalSearch').open) E('universalSearch').close();
+  if (!dialog.open) dialog.showModal();
+}
+document.addEventListener('contextmenu', event => {
+  const trigger = event.target.closest('[data-object-info]');
+  if (!trigger) return;
+  const [kind, key] = trigger.dataset.objectInfo.split(':');
+  event.preventDefault();
+  showObjectInfo(kind, key);
+});
 function openUniversalSearch(){
  const dialog=E('universalSearch');if(!dialog.open)dialog.showModal();E('universalQuery').focus();renderUniversalSearch();
 }
 function renderUniversalSearch(){
  const query=E('universalQuery').value.trim().toLowerCase(),scope=E('universalScope').value;
  const esc=v=>String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
- const entries=[...tabs.map(k=>({name:k,type:'Menus',detail:'Open workspace',actions:[['Open','searchmenu:'+k]]})),...systems.map((v,i)=>({name:v[0],type:'Systems',detail:'Security '+v[1],actions:[['Inspect system','searchsystem:'+i]]})),...Object.keys(base).map(k=>({name:k,type:ships[k]?'Ships':modules[k]?'Modules':'Items',detail:'Local stock '+n(own(k))+' · Base value '+n(base[k])+' CR',actions:[...(ships[k]?[['Ship info','searchship:'+k]]:[]),...(modules[k]?[['Fitting','searchmenu:Fitting']]:[]),['Market','searchmarket:'+k],...(recipes[k]?[['Manufacture','searchrecipe:'+k]]:[])]})),...Object.keys(recipes).map(k=>({name:k+' blueprint',type:'Blueprints',detail:s.bp[k]?'Original owned':'Original not owned',actions:[['Blueprint','searchblueprint:'+k],['Manufacture','searchrecipe:'+k]]})),...Object.keys(s.skills).map(k=>({name:k,type:'Skills',detail:'Level '+s.skills[k],actions:[['Training','searchmenu:Skills']]}))];
+ const entries=[...tabs.map(k=>({name:k,type:'Menus',detail:'Open workspace',actions:[['Open','searchmenu:'+k]]})),...systems.map((v,i)=>({name:v[0],type:'Systems',detail:'Security '+v[1],id:String(i),actions:[['Inspect system','searchsystem:'+i]]})),...Object.keys(base).map(k=>({name:k,type:ships[k]?'Ships':modules[k]?'Modules':'Items',detail:'Local stock '+n(own(k))+' · Base value '+n(base[k])+' CR',actions:[...(ships[k]?[['Ship info','searchship:'+k]]:[]),...(modules[k]?[['Fitting','searchmenu:Fitting']]:[]),['Market','searchmarket:'+k],...(recipes[k]?[['Manufacture','searchrecipe:'+k]]:[])]})),...Object.keys(recipes).map(k=>({name:k+' blueprint',id:k,type:'Blueprints',detail:s.bp[k]?'Original owned':'Original not owned',actions:[['Blueprint','searchblueprint:'+k],['Manufacture','searchrecipe:'+k]]})),...Object.entries(empireDefinitions).map(([id,f])=>({name:f.name,id,type:'Facilities',detail:'Station infrastructure',actions:[['Open facilities','empiremanage']]})),...Object.keys(s.skills).map(k=>({name:k,type:'Skills',detail:'Level '+s.skills[k],actions:[['Training','searchskill:'+k]]}))];
  const matches=entries.filter(e=>(scope==='All'||e.type===scope)&&(!query||(e.name+' '+e.type).toLowerCase().includes(query))).sort((a,b)=>Number(b.name.toLowerCase().startsWith(query))-Number(a.name.toLowerCase().startsWith(query))||a.name.localeCompare(b.name));
  E('universalCount').textContent=matches.length+' results'+(matches.length>60?' · showing first 60':'');
- E('universalResults').innerHTML=matches.slice(0,60).map(e=>'<article class="universal-result"><div><small>'+esc(e.type)+'</small><strong>'+esc(e.name)+'</strong><small>'+esc(e.detail)+'</small></div><div>'+e.actions.map(([label,action])=>button(esc(label),esc(action))).join('')+'</div></article>').join('')||'<p>No matching results.</p>';
+ E('universalResults').innerHTML=matches.slice(0,60).map(e=>'<article class="universal-result"><div><small>'+esc(e.type)+'</small><strong>'+esc(e.name)+'</strong><small>'+esc(e.detail)+'</small></div><div>'+(e.type==='Menus'?'':'<button type="button" data-a="'+esc(objectInfoAction(e.type,e.id??e.name))+'" data-object-info="'+esc(e.type+':'+(e.id??e.name))+'">Information</button>')+e.actions.map(([label,action])=>button(esc(label),esc(action))).join('')+'</div></article>').join('')||'<p>No matching results.</p>';
+}
+let noticeFilter = 'All';
+const escapeText = value => String(value).replace(/[&<>"']/g, c => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[c]));
+let financeFilter = 'All';
+function financeTerminal() {
+  const ledger = s.cashLedger || [];
+  const now = Date.now();
+  const hour = cashTotals(ledger, now - 3600000);
+  const day = cashTotals(ledger, now - 86400000);
+  const categories = ['All', ...new Set(ledger.map(entry => entry.category))];
+  const display = ledger.filter(entry => financeFilter === 'All' || entry.category === financeFilter);
+  const money = amount => (amount < 0 ? '−' : '') + n(Math.abs(amount)) + ' CR';
+  const summary = osTable(['Period', 'Income', 'Expense', 'Net'], [
+    ['Last hour', hour], ['Last 24 hours', day],
+  ].map(([period, totals]) => [period, money(totals.income), money(totals.expense), money(totals.net)]));
+  return '<section class="os-heading"><small>COMMAND / ACCOUNTING</small><h2>Finance</h2><p>Available balance: ' +
+    money(s.credits) + '</p></section><section class="panel"><h3>Recorded cash flow</h3>' + summary +
+    '<p>Records begin when this version is first played. Rolling totals include only the latest 200 transactions retained here.</p>' +
+    osTabs(categories, financeFilter, 'financefilter') + (display.length ? osTable(['Time', 'Category', 'Detail', 'System', 'Amount'],
+      display.map(entry => [escapeText(new Date(entry.at).toLocaleString()), escapeText(entry.category), escapeText(entry.detail || '—'),
+        escapeText(systems[entry.loc]?.[0] || '—'), money(entry.amount)])) : '<p>No recorded transactions.</p>') + '</section>';
+}
+const frontierObjectives = {
+  reserve: { label: 'Hold 10,000 CR', target: 10000, tab: 'Finance', value: () => s.credits },
+  combat: { label: 'Win ten engagements', target: 10, tab: 'Combat', value: () => s.kills },
+  industry: { label: 'Own three completed facilities', target: 3, tab: 'Industry',
+    value: () => Object.values(empireFacilities()).filter(facility => facility.level > 0).length },
+  exploration: { label: 'Survey five systems', target: 5, tab: 'Galaxy',
+    value: () => Object.values(s.galaxyExplored || {}).filter(Boolean).length },
+  fleet: { label: 'Own five vessels', target: 5, tab: 'Hangar',
+    value: () => 1 + Object.values(s.stations).reduce((sum, station) => sum + Object.values(station.ships || {}).reduce((total, qty) => total + qty, 0), 0) },
+  capital: { label: 'Own a capital vessel', target: 1, tab: 'Hangar',
+    value: () => (shipCategory(s.ship) === 'Capital vessels' ? 1 : 0) +
+      Object.values(s.stations).reduce((sum, station) => sum + Object.entries(station.ships || {})
+        .filter(([ship]) => ships[ship] && shipCategory(ship) === 'Capital vessels').reduce((total, [, qty]) => total + qty, 0), 0) },
+};
+function objectivesUI(full = false) {
+  const active = s.frontierObjective;
+  const entries = Object.entries(frontierObjectives).filter(([key]) => full || key === active);
+  if (!entries.length) return '<section class="panel"><h3>Personal objective</h3><button data-tab="Career">Choose an objective</button></section>';
+  return '<section class="panel"><h3>' + (full ? 'Personal objectives' : 'Tracked objective') + '</h3>' +
+    entries.map(([key, objective]) => {
+      const value = objective.value();
+      return '<div class="ic-tile"><strong>' + objective.label + '</strong><p>' +
+        n(value) + ' / ' + n(objective.target) + (value >= objective.target ? ' · Met' : '') + '</p>' +
+        '<progress aria-label="' + objective.label + '" max="' + objective.target + '" value="' + Math.min(value, objective.target) + '"></progress>' +
+        button(active === key ? 'Untrack' : 'Track', 'trackobjective:' + key) +
+        '<button data-tab="' + objective.tab + '">Open workspace</button></div>';
+    }).join('') + '</section>';
+}
+function commandCentre() {
+  const facilities = Object.values(empireFacilities());
+  const stations = Object.values(s.stations);
+  const valueOf = item => base[item];
+  const held = stations.reduce((sum, station) =>
+    sum + quotedStock(station.items, valueOf) + quotedStock(station.ships, valueOf), 0);
+  const wealth = s.credits + held + quotedStock(s.cargo, valueOf) + (base[s.ship] || 0);
+  const trades = world.tradeHistory || [];
+  const tradeTotal = side => trades.filter(trade => String(trade.side).toLowerCase() === side).reduce((sum, trade) => sum + (trade.total ?? trade.q * trade.p), 0);
+  const stats = [
+    ['Available credits', n(s.credits) + ' CR'],
+    ['Estimated priced assets + cash', n(wealth) + ' CR'],
+    ['Retained market sales', n(tradeTotal('sell')) + ' CR'],
+    ['Retained market purchases', n(tradeTotal('buy')) + ' CR'],
+    ['Industrial expenses', n(s.empireLedger?.expenses || 0) + ' CR'],
+    ['Fleet vessels', 1 + stations.reduce((sum, station) => sum + Object.values(station.ships || {}).reduce((a, b) => a + b, 0), 0)],
+    ['Pilots assigned', world.pilots.filter(p => p.job).length],
+    ['Running facilities', facilities.filter(f => f.active).length + ' / ' + facilities.length],
+    ['Production orders', (s.production || []).length],
+    ['Skills queued', world.training.length],
+    ['Freight in transit', empireShipments().length],
+    ['Active ship jobs', s.jobs.length],
+  ];
+  const notifications = s.commandNotices || [];
+  const categories = ['All', ...new Set(notifications.map(notice => notice.category))];
+  const filtered = notifications.filter(notice => noticeFilter === 'All' || notice.category === noticeFilter);
+  const jobs = s.jobs.length ? osTable(['Operation', 'Target'], s.jobs.map(job => [escapeText(job.type), escapeText(job.item)])) : '<p>No active ship jobs.</p>';
+  return '<section class="os-heading"><small>FRONTIER / COMMAND NETWORK</small><h2>Command centre</h2><p>' + sys()[0] + '</p></section>' +
+    '<div class="os-metrics">' + stats.map(([name, value]) => icMetric(name, value)).join('') + '</div>' +
+    '<p><small>Estimates use base prices and omit unpriced assets. Market totals cover retained trades.</small></p>' +
+    '<div class="os-command-grid"><section class="panel"><h3>Active ship operations</h3>' + jobs +
+    '<div class="os-shortcuts">' + [['Galaxy','Navigation'],['Hangar','Fleet'],['Station','Inventory'],['Industry','Production'],['Mining','Extraction'],['Market','Exchange'],['Skills','Training'],['Operations','Empire']].map(([tab, label]) => '<button data-tab="' + tab + '">' + label + '</button>').join('') +
+    '</div></section><section class="panel"><h3>Notifications · ' + notifications.filter(notice => !notice.read).length + ' unread</h3>' +
+    osTabs(categories, noticeFilter, 'noticefilter') + button('Mark all read', 'noticereadall', !notifications.some(notice => !notice.read)) +
+    (filtered.length ? osTable(['Status', 'Event', ''], filtered.map(notice => [
+      notice.read ? 'Read' : 'New',
+      '<small>' + escapeText(notice.category) + ' · ' + new Date(notice.at).toLocaleTimeString() + '</small><br>' + escapeText(notice.message),
+      button('Open', 'noticeopen:' + notice.id),
+    ])) : '<p>New operation alerts will appear here as events occur.</p>') + '</section></div>';
 }
 function render() {
   FrontierShell.update({
@@ -2349,10 +2797,8 @@ function render() {
   const navHTML = FrontierShell.navHTML(tabs, tab);
   if (E('nav').innerHTML !== navHTML) E('nav').innerHTML = navHTML;
   let out = '';
-  if(tab === 'Command') {
-    const assets=Object.values(s.stations||{}), fleet=1+assets.reduce((sum,a)=>sum+Object.values(a.ships||{}).reduce((x,y)=>x+y,0),0), facilities=Object.values(s.industrialEmpire||{}), active=facilities.filter(f=>f.active).length;
-    out='<section class="os-heading"><small>FRONTIER / COMMAND NETWORK</small><h2>Command centre</h2><p>Operational overview · '+sys()[0]+'</p></section><div class="os-metrics">'+[['Available credits',n(s.credits)+' CR'],['Fleet vessels',fleet],['Industrial facilities',facilities.length],['Active facilities',active],['Combat victories',n(s.kills)],['Active jobs',s.jobs.length]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div><div class="os-command-grid"><section class="panel"><h3>Operations access</h3><div class="os-shortcuts">'+[['Galaxy','Navigation network'],['Hangar','Fleet management'],['Station','Cargo and assets'],['Industry','Production network'],['Mining','Resource extraction'],['Market','Regional exchange'],['Skills','Training and research'],['Operations','Empire operations']].map(([t,l])=>'<button data-tab="'+t+'"><strong>'+l+'</strong><small>'+t+' →</small></button>').join('')+'</div></section><section class="panel"><h3>Activity intelligence</h3>'+s.log.slice(0,8).map(m=>'<p class="os-event">'+String(m).replace(/[&<>]/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[x]))+'</p>').join('')+'</section></div>';
-  }
+  if (tab === 'Command') out = commandCentre() + objectivesUI();
+  if (tab === 'Finance') out = financeTerminal();
   if (tab === 'Galaxy') out = FrontierGalaxy.markup;
   if (tab === 'Station') out = inventoryTerminal();
   if (tab === 'Fitting') out = fittingTerminal();
@@ -2361,7 +2807,7 @@ function render() {
   if (tab === 'Industry') out = industryUI();
   if (tab === 'Market') out = '<section id="exchangeV5" class="exchange-v5"></section>';
   if (tab === 'Hangar') out = fleetTerminal();
-  if (tab === 'Combat') out = combat ? '<section class="os-heading"><small>NAVIGATION / TACTICAL CONTROL</small><h2>Active engagement</h2><p>'+sys()[0]+' · '+(combat.auto?'Auto-farm enabled':'Single engagement')+'</p></section>'+battleUI(combat) : (result?battleResultUI(result):'')+combatSitesUI()+wreckUI();
+  if (tab === 'Combat') out = combat ? '<section class="os-heading"><small>NAVIGATION / TACTICAL CONTROL</small><h2>Active engagement</h2><p>'+sys()[0]+' · '+(combat.auto?'Auto-farm enabled':'Single engagement')+'</p></section>'+battleUI(combat) : (result?battleResultUI(result):'')+combatSitesUI()+wreckUI()+battleHistoryUI();
   if (tab === 'Exploration')
     out =
       card(
@@ -2376,7 +2822,7 @@ function render() {
       ) +
       wreckUI();
   if (tab === 'Quarters') out = quartersUI();
-  if (tab === 'Career') out = careerUI();
+  if (tab === 'Career') out = careerUI() + objectivesUI(true);
   if (tab === 'Operations') out = empireTerminal();
   if (tab === 'Skills') out = '<section id="techV5" class="tech-v5"></section>';
   if (s.docked && ['Mining', 'Combat', 'Exploration'].includes(tab))
@@ -2392,10 +2838,29 @@ function render() {
       ),
     );
   if (E('view').dataset.renderKey !== out) {
-    const root=E('view'), same=root.dataset.osTab===tab, scrolls=same?[...root.querySelectorAll('.ic-list,.ic-dep-scroll,.asset-table-wrap')].map(el=>[el.className,el.scrollTop,el.scrollLeft]):[];
+    const root = E('view');
+    const same = root.dataset.osTab === tab;
+    const scrollers = () => [...root.querySelectorAll('.ic-list,.ic-dep-scroll,.asset-table-wrap,.os-table-wrap')];
+    const scrolls = same ? scrollers().map(el => [el.scrollTop, el.scrollLeft]) : [];
+    const focus = same && root.contains(document.activeElement) ? document.activeElement : null;
+    const focusKey = focus?.id || focus?.dataset.a;
+    const selection = focus?.tagName === 'INPUT' ? [focus.selectionStart, focus.selectionEnd] : null;
     root.innerHTML = out;
     root.dataset.osTab=tab;
-    for(const [cls,y,x] of scrolls){const el=[...root.querySelectorAll('.ic-list,.ic-dep-scroll,.asset-table-wrap')].find(e=>e.className===cls);if(el){el.scrollTop=y;el.scrollLeft=x;}}
+    scrollers().forEach((el, index) => {
+      if (scrolls[index]) [el.scrollTop, el.scrollLeft] = scrolls[index];
+    });
+    if (focusKey) {
+      const replacement = [...root.querySelectorAll('[id],[data-a]')]
+        .find(el => (el.id || el.dataset.a) === focusKey && el.tagName === focus.tagName && !el.disabled);
+      if (replacement) {
+        if (selection && selection[0] !== null && ['text', 'search'].includes(replacement.type)) {
+          replacement.value = focus.value;
+          replacement.setSelectionRange(...selection);
+        }
+        replacement.focus({ preventScroll: true });
+      }
+    }
     root.dataset.renderKey = out;
   }
   if (tab === 'Galaxy') galaxyChart.mount(E('view'));
@@ -2428,16 +2893,66 @@ document.addEventListener('click', (e) => {
     if (matchMedia('(max-width:1049px)').matches) E('view').scrollIntoView({ block: 'start' });
     return;
   }
-  let [a, k] = b.dataset.a.split(':');
+  let [a, k, objectKey] = b.dataset.a.split(':');
+  if (a === 'objectinfo') { showObjectInfo(k, objectKey); return; }
+  if (b.closest('#objectInfo') && E('objectInfo').open) E('objectInfo').close();
   if(a==='universalsearch'){openUniversalSearch();return;}
-  if(['searchmenu','searchsystem','searchship','searchmarket','searchrecipe','searchblueprint'].includes(a)){
-    E('universalSearch').close();
+  if (a === 'trackobjective' && Object.hasOwn(frontierObjectives, k)) {
+    s.frontierObjective = s.frontierObjective === k ? null : k;
+    save(); render(); return;
+  }
+  if (a === 'financefilter') { financeFilter = k; render(); return; }
+  if (a === 'noticefilter') { noticeFilter = k; render(); return; }
+  if (a === 'noticereadall') {
+    for (const notice of s.commandNotices || []) notice.read = true;
+    save(); render(); return;
+  }
+  if (a === 'noticeopen') {
+    const notice = (s.commandNotices || []).find(entry => entry.id === Number(k));
+    if (!notice || !tabs.includes(notice.category)) return;
+    notice.read = true;
+    tab = notice.category;
+    if (tab === 'Industry' && recipes[notice.target]) {
+      industrySelected = notice.target;
+      industryPage = 'Manufacture';
+    }
+    if (tab === 'Operations') empirePage = 'Overview';
+    save(); render(); return;
+  }
+  if(['searchmenu','searchsystem','searchship','searchmarket','searchrecipe','searchblueprint','searchskill','searchasset','searchmodule'].includes(a)){
+    if (E('universalSearch').open) E('universalSearch').close();
+    if (a === 'searchskill' && Object.hasOwn(s.skills,k)) { tab = 'Skills'; techV5.select(k); }
+    if (a === 'searchasset') { tab = 'Station'; assetScope = 'all'; assetSearch = k; }
+    if (a === 'searchmodule' && modules[k]) { tab = 'Fitting'; fitFilter = modules[k].slot; fitStockOnly = false; }
     if(a==='searchship'&&ships[k]){showShipInfo(k);return;}
     if(a==='searchmenu'&&tabs.includes(k))tab=k;
     if(a==='searchsystem'&&systems[Number(k)]){tab='Galaxy';render();galaxyChart.open(Number(k));return;}
     if(a==='searchmarket'&&Object.hasOwn(base,k)){tab='Market';exchangeV5.select(k);}
     if((a==='searchrecipe'||a==='searchblueprint')&&recipes[k]){tab='Industry';industrySelected=k;industryPage=a==='searchrecipe'?'Manufacture':'Blueprints';}
-    render();return;
+    render();
+    if (a === 'searchmodule') [...E('view').querySelectorAll('[data-a]')].find(el => el.dataset.a === 'fit:' + k)?.closest('tr')?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  if (a === 'refmode' && ['refine', 'compress', 'decompress'].includes(k)) {
+    refineryMode = k; refineryMessage = ''; render(); return;
+  }
+  if (a === 'refprocess') {
+    if (!s.docked || tab !== 'Refinery') return;
+    const batchCount = requestedRefineryBatches();
+    if (!batchCount) { refineryMessage = 'Enter a positive whole number of batches.'; render(); return; }
+    let processed = 0;
+    for (const key of refinerySelection) {
+      if (!Object.hasOwn(ores, key)) continue;
+      const plan = refineryQuote(key, refineryMode, batchCount);
+      if (!plan.consumed) continue;
+      add(plan.input, -plan.consumed);
+      add(plan.output, plan.produced);
+      processed += 1;
+    }
+    if (processed && refineryMode === 'refine') academyEvent('refine');
+    if (processed) FrontierAudio.effect('refine');
+    refineryMessage = processed ? 'Processed ' + processed + ' material stacks.' : 'No complete batches in station stock.';
+    save(); render(); return;
   }
   if(a==='refstock'){refineryStockOnly=!refineryStockOnly;render();return;}
   if(a==='slotpick'){openSlotPicker(k);return;}
@@ -2445,17 +2960,63 @@ document.addEventListener('click', (e) => {
   if(a==='slotequip'||a==='slotremove'){
     const slot=selectedFitSlot;
     if(selectedFitShip!==s.ship||!slotKeys(s.ship).includes(slot)){E('slotPicker').close();return;}
-    if(a==='slotequip'){const reason=slotEquipBlock(slot,k);if(reason){E('slotPickerStatus').textContent=reason;return;}add(k,-1);fitted()[slot]=k;note('Equipped '+k+' in '+slot);}
-    else {const m=fitted()[slot];if(!s.docked||!m||load()>capacity()-(modules[m]?.cargo||0)){E('slotPickerStatus').textContent='Cannot remove module: dock and ensure cargo fits.';return;}add(m,1);delete fitted()[slot];note('Removed '+m);}
+    if(a==='slotequip'){const reason=applyLoadout({...fitted(),[slot]:k});if(reason){E('slotPickerStatus').textContent=reason;return;}note('Equipped '+k+' in '+slot);}
+    else {const target={...fitted()}, item=target[slot];delete target[slot];const reason=applyLoadout(target);if(reason){E('slotPickerStatus').textContent=reason;return;}if(item)note('Removed '+item);}
     save();render();openSlotPicker(slot);return;
   }
   if(a==='fitfilter'&&['All','High','Medium','Low'].includes(k)){fitFilter=k;render();return;}
   if(a==='fitstock'){fitStockOnly=!fitStockOnly;render();return;}
+  if (['presetapply', 'presetrename', 'presetdelete'].includes(a)) {
+    const preset = fitPresets().find(row => row.id === k);
+    if (!preset) return;
+    if (a === 'presetapply') presetStatus = applyLoadout(preset.slots) || 'Applied ' + preset.name;
+    if (a === 'presetrename') {
+      const name = [...E('view').querySelectorAll('[data-preset-name]')].find(input => input.dataset.presetName === k)?.value.trim();
+      if (!name) return;
+      preset.name = name.slice(0, 32);
+      presetStatus = 'Renamed loadout';
+    }
+    if (a === 'presetdelete') {
+      s.fittingPresets = s.fittingPresets.filter(row => row.id !== k);
+      presetStatus = 'Deleted ' + preset.name;
+    }
+    save(); render(); return;
+  }
+  if (a === 'vesselname') {
+    const name = E('vessel-name-' + k)?.value.trim();
+    const vessel = vesselRoster()?.find(row => row.id === Number(k));
+    if (vessel && name !== undefined) { vessel.name = name.slice(0, 32); save(); render(); }
+    return;
+  }
+  let requestedVessel = null;
+  if (a === 'boardvessel') {
+    requestedVessel = vesselRoster()?.find(row => row.id === Number(k) && row.loc === s.loc && !row.active);
+    if (!requestedVessel) return;
+    a = 'board';
+    k = requestedVessel.type;
+  }
   if(a==='fleetpage'&&['Owned','Catalogue','Pilots'].includes(k)){fleetPage=k;render();return;}
   if(a==='empirepage'&&['Overview','Facilities','Logistics','Pilots','Local operations'].includes(k)){empirePage=k;render();return;}
   if(a==='empiremanage'){tab='Industry';industryPage='Facilities';render();return;}
-  if(a==='assetscope'&&['cargo','items','ships','all'].includes(k)){assetScope=k;render();return;}
-  if(a==='assetsort'&&['name','quantity','value'].includes(k)){assetSort=k;render();return;}
+  if (a === 'assetscope' && Object.hasOwn(assetKinds, k)) {
+    assetScope = k; assetSelection.clear(); render(); return;
+  }
+  if (a === 'assettransfer' || a === 'assetloadall') {
+    if (!s.docked || tab !== 'Station') return;
+    const all = a === 'assetloadall' || !assetAmount.trim();
+    const quantity = all ? Infinity : Number(assetAmount);
+    if (!all && (!Number.isSafeInteger(quantity) || quantity <= 0)) {
+      note('Enter a positive whole transfer quantity'); render(); return;
+    }
+    const query = assetSearch.toLowerCase();
+    const rows = assetRows().filter(row => transferableAsset(row) && matchesAsset(row, query) &&
+      (a === 'assetloadall' ? row.kind === 'items' : assetSelection.has(row.id)));
+    const moved = rows.sort((left, right) => Number(right.kind === 'cargo') - Number(left.kind === 'cargo'))
+      .reduce((sum, row) => sum + transfer(row.key, quantity, row.kind === 'cargo'), 0);
+    assetSelection.clear();
+    note(moved ? 'Transferred ' + n(moved) + ' units' : 'No compatible cargo space or stock');
+    save(); render(); return;
+  }
   if(a==='assetlayout'){assetLayout=assetLayout==='table'?'grid':'table';render();return;}
   if (a === 'fitsim') {showFitSimulation(true);return;}
   if (a === 'shipinfo') { showShipInfo(k); return; }
@@ -2528,7 +3089,7 @@ document.addEventListener('click', (e) => {
   }
   if (a === 'pqueue' && s.docked && recipes[k] && !s.jobs.some(j=>j.type==='build')) {
     const p = productionPlan(k, batchQty(k));
-    if (!p.blueprints.length && !Object.keys(p.missing).length) {
+    if (!p.blueprints.length && !Object.keys(p.missing).length && has(p.reserved)) {
       for (const [m, v] of Object.entries(p.reserved)) if (v) store().items[m] -= v;
       orders().push({
         id: String(Date.now()) + '-' + orders().length,
@@ -2605,7 +3166,7 @@ document.addEventListener('click', (e) => {
   }
   if (a === 'unfit' && s.docked && fitted()[k]) {
     let m = fitted()[k];
-    if (load() <= capacity() - (modules[m]?.cargo || 0)) {
+    if (cargoHolds(s.ship, capacity() - (modules[m]?.cargo || 0)).fits) {
       add(m, 1);
       delete fitted()[k];
       note('Removed ' + m);
@@ -2650,7 +3211,7 @@ document.addEventListener('click', (e) => {
   }
   if (a === 'travel') beginGalaxyJump(Number(k));
   if (a === 'mine' || a === 'auto') {
-    if (miningFreeSpace() <= 0) {
+    if (miningFreeSpace(k) <= 0) {
       s.auto = null;
       note('Cargo hold full');
     } else {
@@ -2660,7 +3221,7 @@ document.addEventListener('click', (e) => {
   }
   if (a === 'stop') s.auto = null;
   if(a==='compress'||a==='decompress')compressOre(k,a==='decompress');
-  if (a === 'refine' || a === 'refineall') {
+  if (s.docked && Object.hasOwn(ores, k) && (a === 'refine' || a === 'refineall')) {
     let q = a === 'refine' ? 1 : Math.floor(own(k) / 10);
     if (q > 0 && own(k) >= q * 10) {
       add(k, -q * 10);
@@ -2671,16 +3232,16 @@ document.addEventListener('click', (e) => {
   }
   if(a==='invent')startInvention(k);
   if(a==='copybuild')copyBuild(k);
-  if(a==='bpcopy'&&s.docked&&s.bp[k]&&recipes[k]&&!labBusy()){const q=blueprintCopyQuote(k);if(s.credits>=q.cost&&queue('copy',k,q.seconds,{me:s.bp[k].me,te:s.bp[k].te,runs:q.runs}))s.credits-=q.cost;}
+  if(a==='bpcopy'&&s.docked&&s.bp[k]&&recipes[k]&&!labBusy()){const q=blueprintCopyQuote(k);if(s.credits>=q.cost&&queue('copy',k,q.seconds,{me:s.bp[k].me,te:s.bp[k].te,runs:q.runs}))changeCredits(-q.cost, 'Blueprint copying', k);}
   if (a === 'bp' && !inventionOnly(k) && !s.bp[k] && s.credits >= recipes[k][2]) {
-    s.credits -= recipes[k][2];
+    changeCredits(-recipes[k][2], 'Blueprint purchase', k);
     s.bp[k] = { me: 0, te: 0 };
   }
   if(a==='facilityupgrade')upgradeFacility();
   if (a === 'build' && s.docked && s.bp[k] && has(batchReq(k)) && !directBuildBusy() && !productionActive()) {
     const q = batchQty(k);
     const materials=batchReq(k,q), quote=facilityQuote(k,materials,buildTime(k,q));
-    if(s.credits>=quote.fee&&queue('build',k,quote.seconds,{station:s.loc,quantity:q})){pay(materials);s.credits-=quote.fee;note('Manufacturing '+q+' × '+k+' · installation '+quote.fee+' CR');}else note('Insufficient installation funds');
+    if(s.credits>=quote.fee&&queue('build',k,quote.seconds,{station:s.loc,quantity:q})){pay(materials);changeCredits(-quote.fee, 'Manufacturing fee', k);note('Manufacturing '+q+' × '+k+' · installation '+quote.fee+' CR');}else note('Insufficient installation funds');
   }
   if (
     (a === 'me' || a === 'te') &&
@@ -2690,7 +3251,7 @@ document.addEventListener('click', (e) => {
     !labBusy()
   ) {
     const q=researchQuote(k,a);
-    if(queue('research', k, q.seconds, { field: a }))s.credits -= q.cost;
+    if(queue('research', k, q.seconds, { field: a }))changeCredits(-q.cost, 'Blueprint research', k);
   }
   if (a === 'buy') FrontierExchange.execute(exchangeApi, k, 'buy', 1);
   if (a === 'sell' || a === 'sellall')
@@ -2705,11 +3266,19 @@ document.addEventListener('click', (e) => {
     shipUnlocked(k) &&
     store().ships[k] &&
     !s.jobs.length &&
-    load() <=
-      ships[k][2] +
-        Object.values(s.fittings[k] || {}).reduce((a, m) => a + (modules[m]?.cargo || 0), 0) &&
-    s.ship !== k
+    s.docked &&
+    cargoHolds(k).fits &&
+    (s.ship !== k || requestedVessel)
   ) {
+    const roster = vesselRoster();
+    const outgoing = roster?.find(row => row.active);
+    const incoming = requestedVessel || roster?.find(row => !row.active && row.type === k && row.loc === s.loc);
+    if (outgoing && incoming) {
+      outgoing.active = false;
+      outgoing.loc = s.loc;
+      // The explicit selection may have come from the previous reconciliation.
+      roster.find(row => row.id === incoming.id).active = true;
+    }
     store().ships[k]--;
     store().ships[s.ship] = (store().ships[s.ship] || 0) + 1;
     s.ship = k;

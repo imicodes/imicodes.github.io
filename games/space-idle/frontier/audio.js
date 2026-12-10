@@ -8,12 +8,14 @@
     combat: 'explosionCrunch_000.ogg',
     travel: 'spaceEngine_002.ogg',
     ui: 'computerNoise_000.ogg',
+    notice: 'forceField_001.ogg',
   };
   const sounds = new Map();
   const pending = new Set();
   const channel = value => Math.max(0, Math.min(100, Number(value) || 0)) / 100;
   let unlocked = false,
     phase = null;
+  let lastNotice = -Infinity;
   function get(filename, loop) {
     if (!sounds.has(filename)) {
       const sound = new Audio('assets/audio/' + filename);
@@ -37,19 +39,25 @@
     if (typeof docked === 'boolean') phase = docked ? 'dock' : 'flight';
     if (!unlocked || !window.frontierVisual) return;
     const state = window.frontierVisual;
+    const master = channel(state.masterVolume ?? 100);
     const menu = document.getElementById('premiumMenu')?.open;
     for (const key of ['music', 'dock', 'flight']) {
       const active = key === 'music' || (!menu && key === phase);
       const level = key === 'music' ? state.musicVolume : state.ambientVolume;
-      if (active && channel(level) && !document.hidden)
-        play(files[key], channel(level) * (key === 'music' ? 0.64 : 0.38), true);
+      if (active && master && channel(level) && !document.hidden)
+        play(files[key], master * channel(level) * (key === 'music' ? 0.64 : 0.38), true);
       else sounds.get(files[key])?.pause();
     }
   }
   function effect(kind) {
     const state = window.frontierVisual;
     if (!state) return;
-    play(effects[kind], channel(kind === 'ui' ? state.interfaceVolume : state.effectsVolume) * 0.67);
+    if (kind === 'notice') {
+      const now = performance.now();
+      if (now - lastNotice < 900) return;
+      lastNotice = now;
+    }
+    play(effects[kind], channel(state.masterVolume ?? 100) * channel(kind === 'ui' ? state.interfaceVolume : state.effectsVolume) * 0.67);
   }
   function activate() {
     unlocked = true;

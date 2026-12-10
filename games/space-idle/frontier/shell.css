@@ -400,3 +400,23 @@ body[data-section='galaxy'] .command-context {
 .nav-group button span {
   flex-shrink: 0;
 }
+
+.combat-debrief {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  border-inline-start: 3px solid var(--shell-gold);
+}
+.combat-debrief[data-outcome='won'] {
+  border-inline-start-color: #69dda9;
+}
+.combat-debrief h2,
+.combat-debrief p {
+  margin: 0;
+}
+.combat-debrief button {
+  margin-top: 6px;
+  min-height: 44px;
+}

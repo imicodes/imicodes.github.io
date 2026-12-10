@@ -1,5 +1,10 @@
 # Frontier changelog
 
+## Combat feedback update
+
+- Added a battle debrief with outcome, bounty or repair cost, and direct recovery from the defeated ship’s wreck.
+- Kept the final shot and impact visible briefly after combat ends. Battle timing, rewards, and salvage still use the existing rules.
+
 ## Cloud rollback protection
 
 - Cloud restore guard (2026-12-09): explicit confirmation when local victories or XP exceed cloud values; cancellation retains local state with cloud sync disabled. A local recovery snapshot is required before cloud restore; storage failure aborts restore. Five pure decision cases passed before commit d3e25701. Authenticated browser integration, other progress dimensions, revision-aware reconciliation and recovery UI remain open. No schema or Firebase rules changed.

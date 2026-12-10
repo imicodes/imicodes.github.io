@@ -695,9 +695,17 @@ try {
     let s = window.frontierState(),
       menuOpen = document.getElementById('premiumMenu').open,
       ambient = window.FrontierShell.cameraAt(ms);
-    if (menuOpen) s = { ...s, docked: true, view: 'Station', job: null };
+    if (menuOpen) s = { ...s, docked: true, view: 'Station', job: null, aftermath: null };
     else if (ambient !== null && ambient !== 0)
-      s = { ...s, docked: ambient === 1, view: ambient === 3 ? 'Mining' : 'Station', job: null };
+      s = {
+        ...s,
+        docked: ambient === 1,
+        view: ambient === 3 ? 'Mining' : 'Station',
+        job: null,
+        aftermath: null,
+      };
+    const aftermath = s.job ? null : s.aftermath;
+    if (aftermath) s = { ...s, job: aftermath.finalShot, enemyModel: aftermath.model };
     let mode = s.docked ? 'DOCKED' : s.job ? s.job.type.toUpperCase() : 'IN ORBIT';
     if (s.visualShip !== current) {
       releaseHull(ship);
@@ -902,7 +910,9 @@ try {
         : remaining < 1.5
           ? 'EXITING WARP'
           : 'HYPERSPACE'
-      : mode;
+      : aftermath
+        ? aftermath.outcome.toUpperCase()
+        : mode;
     document.getElementById('flightInfo').textContent = jumping
       ? s.system + ' → ' + s.job.item + ' · ' + Math.round(progress * 100) + '%'
       : s.system + ' / ' + s.ship + (s.job ? ' / ' + s.job.item : '');

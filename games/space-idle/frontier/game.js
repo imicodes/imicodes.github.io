@@ -897,11 +897,23 @@ function battleLog(j, m) {
   j.events.unshift(m);
   j.events = j.events.slice(0, 5);
 }
+let battleResult = null;
 function endBattle(j, win, retreat = false) {
   if (!retreat) FrontierAudio.effect('combat');
   s.jobs = s.jobs.filter((x) => x !== j);
   const i = j.site || 0,
     e = encounterTypes[i];
+  battleResult = {
+    outcome: win ? 'Victory' : retreat ? 'Retreated' : 'Ship disabled',
+    target: e.enemy,
+    model: e.model,
+    loc: s.loc,
+    ship: s.ship,
+    ended: Date.now(),
+    finalShot: retreat ? null : j,
+    credits: 0,
+    wreckId: null,
+  };
   if (win) {
     missionEvent('combat');
     if (j.alien) {
@@ -911,6 +923,7 @@ function endBattle(j, win, retreat = false) {
     }
     s.kills++;
     let bounty = Math.round(j.enemy * 8 * e.reward);
+    battleResult.credits = bounty;
     s.credits += bounty;
     s.xp += 5 + i * 4;
     let q = Math.ceil(j.enemy / (i >= 3 ? 18 : 8));
@@ -921,7 +934,8 @@ function endBattle(j, win, retreat = false) {
     }
     if (q) {
       s.wrecks = s.wrecks || [];
-      s.wrecks.push({ id: Date.now() + '-' + s.kills, loc: s.loc, item: e.loot, q });
+      battleResult.wreckId = Date.now() + '-' + s.kills;
+      s.wrecks.push({ id: battleResult.wreckId, loc: s.loc, item: e.loot, q });
     }
     if (Math.random() < 0.07 + i * 0.035) {
       let missing = Object.keys(recipes).filter((k) => !s.bp[k]);
@@ -955,6 +969,7 @@ function endBattle(j, win, retreat = false) {
   } else {
     let loss = Math.min(s.credits, Math.ceil(j.enemy * (retreat ? 1 : 3)));
     s.credits -= loss;
+    battleResult.credits = -loss;
     note(
       (retreat ? 'Retreated' : 'Ship disabled — emergency recovery') + '. Repair cost ' + loss + ' CR',
     );
@@ -1087,6 +1102,46 @@ function battleAbility(j, a) {
     if (j.eh <= 0) endBattle(j, true);
   }
 }
+function currentBattleResult() {
+  return battleResult?.loc === s.loc && battleResult.ship === s.ship ? battleResult : null;
+}
+function combatAftermath() {
+  const result = currentBattleResult();
+  if (!s.docked && result?.finalShot && Date.now() - result.ended < 960) return result;
+  return null;
+}
+function battleResultUI(result) {
+  const wreck = wrecks().find((entry) => entry.id === result.wreckId);
+  const cargoFull = load() >= capacity();
+  const credits =
+    result.outcome === 'Victory'
+      ? '+' + n(result.credits) + ' CR bounty'
+      : n(-result.credits) + ' CR repairs';
+  return (
+    '<section class="panel combat-debrief" data-outcome="' +
+    (result.outcome === 'Victory' ? 'won' : 'lost') +
+    '">' +
+    '<div role="status"><h2>' +
+    result.outcome +
+    '</h2><p>' +
+    result.target +
+    ' · ' +
+    credits +
+    '</p></div>' +
+    (wreck
+      ? '<div><p>' +
+        wreck.q +
+        ' × ' +
+        wreck.item +
+        ' in wreck' +
+        (cargoFull ? ' · Cargo hold full' : '') +
+        '</p>' +
+        button('Recover salvage', 'salvage:' + wreck.id, s.docked || spaceBusy() || cargoFull) +
+        '</div>'
+      : '') +
+    '</section>'
+  );
+}
 function battleUI(j) {
   function bar(label, v, max, color) {
     return (
@@ -1148,6 +1203,7 @@ window.frontierCloud = {
   restore: (v) => {
     if (!v || !v.cargo || !v.jobs || !v.world || !v.skills || !ships[v.ship] || !systems[v.loc])
       throw Error('Invalid save');
+    battleResult = null;
     Object.assign(s, v);
     Object.assign(world, v.world);
     s.world = world;
@@ -1664,8 +1720,9 @@ function render() {
   E('commandContext').textContent = 'Command deck / ' + tab + ' / ' + sys()[0];
   const combat = battle(),
     host = E('flightCombat');
-  host.hidden = !combat;
-  const html = combat ? battleUI(combat) : '';
+  const result = tab === 'Combat' ? currentBattleResult() : null;
+  const html = combat ? battleUI(combat) : result ? battleResultUI(result) : '';
+  host.hidden = !html;
   if (host.dataset.key !== html) {
     host.innerHTML = html;
     host.dataset.key = html;
@@ -2435,7 +2492,9 @@ function drawFlight(ms) {
   fx.setTransform(d, 0, 0, d, 0, 0);
   let t = window.frontierVisual.reduceMotion ? 0 : ms / 1000,
     job = s.jobs.find((j) => ['travel', 'mining', 'combat', 'explore'].includes(j.type)),
-    mode = s.docked ? 'DOCKED' : job ? job.type.toUpperCase() : 'IN ORBIT';
+    aftermath = job ? null : combatAftermath(),
+    mode = s.docked ? 'DOCKED' : job ? job.type.toUpperCase() : aftermath ? 'COMBAT' : 'IN ORBIT';
+  job ||= aftermath?.finalShot;
   let bg = fx.createRadialGradient(w * 0.7, h * 0.4, 0, w * 0.7, h * 0.4, w * 0.8);
   bg.addColorStop(
     0,
@@ -2529,7 +2588,7 @@ function drawFlight(ms) {
     }
   }
   vessel(w * 0.29, h * 0.48 + Math.sin(t * 1.5) * 4, Math.min(1.25, w / 420));
-  E('flightMode').textContent = mode;
+  E('flightMode').textContent = aftermath ? aftermath.outcome.toUpperCase() : mode;
   E('flightInfo').textContent = sys()[0] + ' / ' + s.ship + (job ? ' / ' + job.item : '');
   if (E('premiumMenu').open) {
     menu.width = flight.width;
@@ -2549,5 +2608,6 @@ window.frontierState = () => ({
   view: tab,
   visualShip: tab === 'Hangar' && s.docked ? previewShip || s.ship : s.ship,
   enemyModel: encounterTypes[battle()?.site || 0].model,
+  aftermath: combatAftermath(),
   job: s.jobs.find((j) => ['travel', 'mining', 'combat', 'explore'].includes(j.type)),
 });

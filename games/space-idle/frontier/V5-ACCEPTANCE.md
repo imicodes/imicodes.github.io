@@ -1,6 +1,6 @@
 # Frontier v5.0 acceptance
 
-**Release status:** Development preview. Production remains on v4.9.0. The preview is based on the canonical [15-section specification](V5-SPECIFICATION.md) from the repository’s default branch.
+**Release status:** Development preview. The development preview is published on GitHub Pages. Full v5.0 acceptance remains open. The preview is based on the canonical [15-section specification](V5-SPECIFICATION.md) from the repository’s default branch.
 
 A section is verified only for the behavior and evidence named below. Partial sections remain open for the release.
 
@@ -62,3 +62,7 @@ Local save failure warning is deduplicated and clears after a successful retry. 
 ### Cloud persistence regression evidence (§14–15)
 
 Cloud restore guard (2026-12-09): explicit confirmation when local victories or XP exceed cloud values; cancellation retains local state with cloud sync disabled. A local recovery snapshot is required before cloud restore; storage failure aborts restore. Five pure decision cases passed before commit d3e25701. Authenticated browser integration, other progress dimensions, revision-aware reconciliation and recovery UI remain open. No schema or Firebase rules changed.
+
+## Combat feedback regression
+
+The exhaust hotfix corrected imported model orientation and aligned plumes with rear nozzles. Edge verified weapon fire with reduced motion enabled and disabled, including Canvas 2D fallback. The debrief preserves the final shot after combat state clears and exposes the same salvage action used by the wreck list. Desktop and emulated mobile Edge verified the reward, salvage transfer, final-shot aftermath and save reload.

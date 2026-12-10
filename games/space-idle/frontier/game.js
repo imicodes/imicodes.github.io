@@ -910,38 +910,8 @@ function scanCombat() {
   if (s.docked || spaceBusy()) return;
   queue('explore', 'Combat signatures', 12, { combatScan: true });
 }
-function combatSitesUI() {
-  return (
-    combatProfileUI() +
-    '<div class="panel"><h2>Combat sites — ' +
-    sys()[0] +
-    '</h2><p>Scan for hidden encounters. Higher risk systems have stronger enemies.</p>' +
-    button('Scan combat signatures', 'combatscan', spaceBusy()) +
-    '</div><div class="grid">' +
-    encounterTypes
-      .map((e, i) => {
-        let unlocked = i < 3 || discoveries().includes(i),
-          p = sitePower(i);
-        return card(
-          e.name,
-          unlocked
-            ? e.enemy +
-                ' · Damage '+damageTypes[i%4]+' · Power ' +
-                p +
-                ' · Bounty ' +
-                Math.round(p * 8 * e.reward) +
-                ' CR · Salvage ' +
-                e.loot
-            : 'Undiscovered — scan cosmic signatures',
-          unlocked
-            ? button('Engage', 'sitefight:' + i, spaceBusy()) +
-                (i < 3 ? button('Auto-farm', 'siteauto:' + i, spaceBusy()) : '')
-            : '',
-        );
-      })
-      .join('') +
-    '</div>'
-  );
+function combatSitesUI(){
+ return '<section class="os-heading"><small>NAVIGATION / TACTICAL CONTROL</small><h2>Combat terminal</h2><p>'+sys()[0]+' · Security '+sys()[1]+'</p></section><div class="os-metrics">'+[['Victories',n(s.kills)],['Weapon power',weaponPower()],['Local wrecks',wrecks().length],['Missile ammo',own('Missile Ammo')]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+combatProfileUI()+'<section class="panel"><h3>Encounter overview</h3>'+button('Scan combat signatures','combatscan',spaceBusy())+osTable(['Site / Target','Damage','Power','Bounty','Salvage','Actions'],encounterTypes.map((e,i)=>{const unlocked=i<3||discoveries().includes(i),p=sitePower(i);return unlocked?[e.name+'<small>'+e.enemy+'</small>',damageTypes[i%4],p,n(Math.round(p*8*e.reward))+' CR',e.loot,button('Engage','sitefight:'+i,spaceBusy())+(i<3?button('Auto-farm','siteauto:'+i,spaceBusy()):'')]:[e.name,'—','—','—','—','Scan required'];}))+'</section>';
 }
 function wrecks() {
   return (s.wrecks || (s.wrecks = [])).filter((w) => w.loc === s.loc);
@@ -1398,9 +1368,9 @@ function battleUI(j) {
     button('Keep range', 'tactic:keep', j.stance === 'keep') +
     button(j.auto ? 'Stop auto-farm' : 'Enable auto-farm', 'tactic:auto') +
     button('Retreat', 'tactic:retreat') +
-    '<p>' +
-    j.events.join('<br>') +
-    '</p></div>'
+    '<section class="tactical-events"><h3>Combat telemetry</h3>' +
+    (j.events||[]).map(event=>'<p>'+String(event).replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]))+'</p>').join('') +
+    '</section></div>'
   );
 }
 window.frontierCloud = {
@@ -2329,7 +2299,7 @@ function render() {
   const combat = battle(),
     host = E('flightCombat');
   const result = tab === 'Combat' ? currentBattleResult() : null;
-  const html = combat ? battleUI(combat) : result ? battleResultUI(result) : '';
+  const html = tab === 'Combat' ? '' : combat ? '<div class="panel tactical-alert"><strong>Engagement active · '+combat.range+' km</strong> <button data-tab="Combat">Open tactical terminal</button></div>' : '';
   host.hidden = !html;
   if (host.dataset.key !== html) {
     host.innerHTML = html;
@@ -2402,12 +2372,7 @@ function render() {
   if (tab === 'Industry') out = industryUI();
   if (tab === 'Market') out = '<section id="exchangeV5" class="exchange-v5"></section>';
   if (tab === 'Hangar') out = fleetTerminal();
-  if (tab === 'Combat')
-    out = battle()
-      ? '<div class="panel">Battle in progress — tactical controls are directly below the live flight view. ' +
-        button('Go to battle', 'combatview') +
-        '</div>'
-      : combatSitesUI() + wreckUI();
+  if (tab === 'Combat') out = combat ? '<section class="os-heading"><small>NAVIGATION / TACTICAL CONTROL</small><h2>Active engagement</h2><p>'+sys()[0]+' · '+(combat.auto?'Auto-farm enabled':'Single engagement')+'</p></section>'+battleUI(combat) : (result?battleResultUI(result):'')+combatSitesUI()+wreckUI();
   if (tab === 'Exploration')
     out =
       card(
@@ -2558,7 +2523,7 @@ document.addEventListener('click', (e) => {
     }
   }
   if (a === 'combatview') {
-    E('flightCombat').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    E('view').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     return;
   }
   if (a === 'pqueue' && s.docked && recipes[k] && !s.jobs.some(j=>j.type==='build')) {
@@ -2757,13 +2722,13 @@ document.addEventListener('click', (e) => {
     if (encounterTypes[i] && (i < 3 || discoveries().includes(i))) {
       startBattle(sitePower(i), a === 'siteauto' && i < 3, i);
       render();
-      if (battle()) E('flightCombat').scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (battle()) E('view').scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
   }
   if (a === 'fight' || a === 'autofight') {
     startBattle(+k, a === 'autofight');
     render();
-    if (battle()) E('flightCombat').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    if (battle()) E('view').scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
   if (a === 'tactic') {
     let j = battle();

@@ -1377,6 +1377,34 @@ function fittingBlock(k){
  if(used[1]+need[1]>limit[1])return 'Insufficient power grid';
  return '';
 }
+function fittingStats(ship, fit, skills){
+ const sum=key=>Object.values(fit).reduce((a,k)=>a+(modules[k]?.[key]||0),0);
+ const weapon=Object.values(fit).reduce((a,k)=>a+(modules[k]?.slot==='High'?(modules[k].combat||0):0),0);
+ const hp=70+ships[ship][1]*3+sum('defence')*4;
+ return {shield:hp,armour:hp*.8,hull:hp*.7,total:hp*2.5,cap:100,recharge:5+sum('energy')+(skills.Engineering||0),damage:(ships[ship][1]+weapon)*(1+(skills.Combat||0)*.08+(skills.Gunnery||0)*.04)*.35,cargo:ships[ship][2]+sum('cargo'),mining:ships[ship][0]+sum('mining')};
+}
+function fittingStatsUI(ship,fit){
+ const a=fittingStats(ship,fit,s.skills);
+ return '<dl class="ship-stat-grid">'+[['Shield HP',a.shield],['Armour HP',a.armour],['Hull HP',a.hull],['Total raw HP',a.total],['Capacitor',a.cap],['Recharge / round',a.recharge],['Base shot estimate',a.damage],['Cargo',a.cargo],['Mining power',a.mining]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+Math.round(v*10)/10+'</dd></div>').join('')+'</dl><p>Base shot excludes range, ammunition, special weapon effects and random variation. Raw HP excludes future resistance mechanics.</p>';
+}
+let simulatedFit=null, simulationShip=null;
+function showFitSimulation(reset=false){
+ if(reset||simulationShip!==s.ship||!simulatedFit){simulationShip=s.ship;simulatedFit={...fitted()};}
+ const d=E('fitSimulation'), panel=E('fitSimulationContent');
+ const {limit,used}=fittingBudget(simulationShip,simulatedFit,s.skills.Engineering);
+ panel.innerHTML='<h2>Fitting simulator · '+simulationShip+'</h2><p>No inventory or credits are consumed.</p><p>CPU '+used[0]+'/'+limit[0]+' · Power grid '+used[1]+'/'+limit[1]+' · '+(used.some((v,i)=>v>limit[i])?'Over budget':'Within budget')+'</p>'+fittingStatsUI(simulationShip,simulatedFit)+slotKeys(simulationShip).map(slot=>'<label class="sim-slot">'+slot+'<select data-sim-slot="'+slot+'"><option value="">Empty</option>'+Object.entries(modules).filter(([k,m])=>slot.startsWith(m.slot)).map(([k])=>'<option '+(simulatedFit[slot]===k?'selected':'')+'>'+k+'</option>').join('')+'</select></label>').join('')+'<p><button type="button" id="simSave">Save configuration</button> <button type="button" id="simLoad">Load saved configuration</button> <button type="button" id="simReset">Reset to equipped</button></p><p id="simStatus" role="status"></p>';
+ if(!d.open)d.showModal();
+}
+document.addEventListener('change',e=>{if(e.target.matches('[data-sim-slot]')&&simulatedFit){const slot=e.target.dataset.simSlot;if(e.target.value)simulatedFit[slot]=e.target.value;else delete simulatedFit[slot];showFitSimulation();}});
+document.addEventListener('click',e=>{
+ if(!['simSave','simLoad','simReset'].includes(e.target.id))return;
+ if(e.target.id==='simReset'){showFitSimulation(true);return;}
+ try{
+ const key='frontier-fit-plan:'+simulationShip;
+ if(e.target.id==='simSave'){localStorage.setItem(key,JSON.stringify(simulatedFit));E('simStatus').textContent='Configuration saved on this browser.';}
+ else {const raw=localStorage.getItem(key);if(!raw){E('simStatus').textContent='No saved configuration.';return;}const plan=JSON.parse(raw);simulatedFit=Object.fromEntries(slotKeys(simulationShip).filter(slot=>modules[plan[slot]]&&slot.startsWith(modules[plan[slot]].slot)).map(slot=>[slot,plan[slot]]));showFitSimulation();E('simStatus').textContent='Configuration loaded.';}
+ }catch{E('simStatus').textContent='Unable to access saved configuration.';}
+});
 function fittingBudgetUI(){
  const {limit,used}=fittingBudget(s.ship,fitted(),s.skills.Engineering);
  return '<div class="fit-budget">'+['CPU (tf)','Power grid (MW)'].map((label,i)=>'<div><strong>'+label+'</strong><span>'+used[i]+' / '+limit[i]+'</span><progress max="'+limit[i]+'" value="'+Math.min(used[i],limit[i])+'"></progress></div>').join('')+'</div>'+ (used.some((v,i)=>v>limit[i])?'<p>Legacy fitting exceeds current limits. Existing modules remain active; remove modules before adding more.</p>':'')+'<p>Engineering increases both fitting budgets by 5% per level.</p>';
@@ -1954,7 +1982,7 @@ function render() {
       (ships[s.ship][1] + bonus('combat')) +
       ' · Cargo ' +
       capacity() +
-      '</p>' + fittingBudgetUI() + '<div class="fit-grid">' +
+      '</p>' + fittingBudgetUI() + fittingStatsUI(s.ship,f) + button('Simulate fitting','fitsim') + '<div class="fit-grid">' +
       slotKeys(s.ship)
         .map((slot) =>
           card(
@@ -2118,6 +2146,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   let [a, k] = b.dataset.a.split(':');
+  if (a === 'fitsim') {showFitSimulation(true);return;}
   if (a === 'shipinfo') { showShipInfo(k); return; }
   if (a === 'preview') {
     previewShip = k;

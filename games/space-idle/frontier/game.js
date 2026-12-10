@@ -171,8 +171,9 @@ s.fittings = s.fittings || {};
 s.stationVersion = 2;
 if (s.docked && s.shipMigration)
   s.hangar = (s.stations[s.loc] || (s.stations[s.loc] = { items: {}, ships: {} })).ships;
-let tab = 'Career';
+let tab = 'Command';
 const tabs = [
+  'Command',
   'Galaxy',
   'Station',
   'Fitting',
@@ -2290,6 +2291,10 @@ function render() {
   const navHTML = FrontierShell.navHTML(tabs, tab);
   if (E('nav').innerHTML !== navHTML) E('nav').innerHTML = navHTML;
   let out = '';
+  if(tab === 'Command') {
+    const assets=Object.values(s.stations||{}), fleet=1+assets.reduce((sum,a)=>sum+Object.values(a.ships||{}).reduce((x,y)=>x+y,0),0), facilities=Object.values(s.industrialEmpire||{}), active=facilities.filter(f=>f.active).length;
+    out='<section class="os-heading"><small>FRONTIER / COMMAND NETWORK</small><h2>Command centre</h2><p>Operational overview · '+sys()[0]+'</p></section><div class="os-metrics">'+[['Available credits',n(s.credits)+' CR'],['Fleet vessels',fleet],['Industrial facilities',facilities.length],['Active facilities',active],['Combat victories',n(s.kills)],['Active jobs',s.jobs.length]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div><div class="os-command-grid"><section class="panel"><h3>Operations access</h3><div class="os-shortcuts">'+[['Galaxy','Navigation network'],['Hangar','Fleet management'],['Station','Cargo and assets'],['Industry','Production network'],['Mining','Resource extraction'],['Market','Regional exchange'],['Skills','Training and research'],['Operations','Empire operations']].map(([t,l])=>'<button data-tab="'+t+'"><strong>'+l+'</strong><small>'+t+' →</small></button>').join('')+'</div></section><section class="panel"><h3>Activity intelligence</h3>'+s.log.slice(0,8).map(m=>'<p class="os-event">'+String(m).replace(/[&<>]/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[x]))+'</p>').join('')+'</section></div>';
+  }
   if (tab === 'Galaxy') out = FrontierGalaxy.markup;
   if (tab === 'Station') {
     out =
@@ -2488,8 +2493,11 @@ function render() {
       ),
     );
   if (E('view').dataset.renderKey !== out) {
-    E('view').innerHTML = out;
-    E('view').dataset.renderKey = out;
+    const root=E('view'), same=root.dataset.osTab===tab, scrolls=same?[...root.querySelectorAll('.ic-list,.ic-dep-scroll')].map(el=>[el.className,el.scrollTop,el.scrollLeft]):[];
+    root.innerHTML = out;
+    root.dataset.osTab=tab;
+    for(const [cls,y,x] of scrolls){const el=[...root.querySelectorAll('.ic-list,.ic-dep-scroll')].find(e=>e.className===cls);if(el){el.scrollTop=y;el.scrollLeft=x;}}
+    root.dataset.renderKey = out;
   }
   if (tab === 'Galaxy') galaxyChart.mount(E('view'));
   exchangeV5.refresh(E('exchangeV5'));

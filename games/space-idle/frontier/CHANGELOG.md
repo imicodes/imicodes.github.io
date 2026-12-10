@@ -1,3 +1,10 @@
+## v0.6.19 — Industrial production networks
+
+- New Industry Networks tab with facility input/process/output diagrams, local stock shortages and nominal active material balances.
+- Links to facility management and existing manufacturing dependency planner.
+- Rates are configured capacity, not measured throughput; no changes to production mechanics or saves.
+- JavaScript syntax checked; live browser verification pending.
+
 ## v0.6.18 — Fleet and empire command
 
 - Owned ship registry across systems, separate catalogue and NPC pilot assignments.

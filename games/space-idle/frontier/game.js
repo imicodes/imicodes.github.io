@@ -129,6 +129,10 @@ Object.assign(modules,{'Ice Harvester':{slot:'High',ice:1},'Gas Harvester':{slot
 Object.assign(recipes,{'Ice Harvester':[{Laser:2,Circuit:2},60,900],'Gas Harvester':[{Engine:1,Circuit:3},70,1000],'Mining Drone Bay':[{Engine:1,Circuit:2},50,800],'Strip Miner':[{Laser:3,Hull:2},80,1200],'Cryogenic Cell':[{Coolant:8,Circuit:1},45,600],'Reactive Catalyst':[{ 'Reactive Gas':6,Cobalt:4},45,650]});
 Object.assign(base,{'Cryogenic Cell':350,'Reactive Catalyst':450});
 for(const k of Object.keys(ores))base['Compressed '+k]=base[k]*10;
+const inventionTargets={'Mining Array':'Mining Array II','Pulse Cannon':'Pulse Cannon II','Shield Booster':'Shield Booster II'};
+Object.assign(modules,{'Mining Array II':{slot:'High',mining:12},'Pulse Cannon II':{slot:'High',combat:32},'Shield Booster II':{slot:'Medium',combat:18,defence:24}});
+Object.assign(recipes,{'Mining Array II':[{'Mining Array':1,'Cryogenic Cell':2,Circuit:3},100,1800],'Pulse Cannon II':[{'Pulse Cannon':1,'Reactive Catalyst':2,Laser:2},120,2200],'Shield Booster II':[{'Shield Booster':1,'Cryogenic Cell':2,Shield:2},120,2200]});
+Object.assign(base,{'Mining Array II':2400,'Pulse Cannon II':3200,'Shield Booster II':3400});
 const slotCounts = {
   Shuttle: [1, 1, 1],
   Prospector: [2, 2, 3],
@@ -754,6 +758,7 @@ function finish(j, now) {
     s.xp += Math.max(1, Math.ceil(q * 2));
     note('Manufactured ' + q + ' × ' + j.item);
   }
+  if(j.type==='invention'){if(j.success){(s.blueprintCopies||=[]).push({item:j.item,me:0,te:0,runs:j.runs});note('Invention successful: '+j.item);}else note('Invention failed: '+j.item);}
   if(j.type==='copy'){(s.blueprintCopies||=[]).push({item:j.item,me:j.me,te:j.te,runs:j.runs});note(j.item+' blueprint copy complete');}
   if (j.type === 'research') {
     s.bp[j.item][j.field]++;
@@ -767,7 +772,7 @@ function finish(j, now) {
       s.xp += 15;
       add('Cobalt', Math.min(Math.ceil(j.enemy / 8), Math.max(0, capacity() - load())));
       if (Math.random() < 0.25) {
-        let missing = Object.keys(recipes).filter((k) => !s.bp[k]);
+        let missing = Object.keys(recipes).filter((k) => !s.bp[k]&&!inventionOnly(k));
         if (missing.length) {
           let k = missing[Math.floor(Math.random() * missing.length)];
           s.bp[k] = { me: 0, te: 0 };
@@ -1060,7 +1065,7 @@ function endBattle(j, win, retreat = false) {
       s.wrecks.push({ id: battleResult.wreckId, loc: s.loc, item: e.loot, q });
     }
     if (Math.random() < 0.07 + i * 0.035) {
-      let missing = Object.keys(recipes).filter((k) => !s.bp[k]);
+      let missing = Object.keys(recipes).filter((k) => !s.bp[k]&&!inventionOnly(k));
       if (missing.length) {
         let k = missing[Math.floor(Math.random() * missing.length)];
         s.bp[k] = { me: 0, te: 0 };
@@ -1514,6 +1519,7 @@ function showShipInfo(k){
  E('shipInfoDialog').showModal();
 }
 const fittingResources = {
+ 'Mining Array II':[22,22], 'Pulse Cannon II':[22,30], 'Shield Booster II':[24,22],
  'Ice Harvester':[18,20], 'Gas Harvester':[20,18], 'Mining Drone Bay':[16,12], 'Strip Miner':[24,28],
  'Stasis Webifier':[12,8], 'Targeting Disruptor':[18,10], 'Energy Neutraliser':[16,18],
  'Mining Array':[12,10], 'Pulse Cannon':[10,14], 'Shield Booster':[12,10], 'Cargo Expander':[5,3], 'Armour Plating':[6,12],
@@ -1579,6 +1585,21 @@ function industryCategory(k) {
           ? 'Consumables'
           : 'Components';
 }
+function inventionChance(me,te){return Math.min(.85,.4+.045*(me+te));}
+function labBusy(){return ['research','copy','invention'].some(k=>busy(k));}
+function inventionReady(k){return s.docked&&inventionTargets[k]&&s.bp[k]?.me>=2&&s.bp[k]?.te>=2&&!labBusy()&&s.credits>=500&&has({'Ancient Data':1,'Recovered Technology':1});}
+function startInvention(k){
+ if(!inventionReady(k))return;
+ const target=inventionTargets[k],b=s.bp[k];
+ if(queue('invention',target,90,{success:Math.random()<inventionChance(b.me,b.te),runs:3})){
+  pay({'Ancient Data':1,'Recovered Technology':1});s.credits-=500;note('Invention started: '+target);
+ }
+}
+function inventionOnly(k){return Object.values(inventionTargets).includes(k);}
+function estimatedCopyProfit(k,b){
+ const materials=copyRequirements(k,b,1);
+ return (base[k]||0)-Object.entries(materials).reduce((n,[m,q])=>n+(base[m]||0)*q,0);
+}
 function researchQuote(k,field){
  const level=(s.bp[k]?.[field]||0)+1;
  return {cost:100*level*level,seconds:25*level*level};
@@ -1602,8 +1623,8 @@ function copyBuild(k){
  }
 }
 function blueprintLabUI(){
- const jobs=s.jobs.filter(j=>j.type==='research'||j.type==='copy');
- return '<section class="panel"><h2>Blueprint laboratory</h2><p>Originals have unlimited runs. Copies inherit efficiency at creation and contain five runs.</p>'+jobs.map(j=>'<p>'+j.item+' · '+j.type+' · '+Math.max(0,Math.ceil((j.end-Date.now())/1000))+'s</p>').join('')+'<p>'+ (s.blueprintCopies||[]).reduce((n,b)=>n+b.runs,0)+' copy runs available</p></section>';
+ const jobs=s.jobs.filter(j=>j.type==='research'||j.type==='copy'||j.type==='invention');
+ return '<section class="panel"><h2>Blueprint laboratory</h2><p>Originals have unlimited runs. Standard copies contain five runs; invented Tier II copies contain three. Invention requires ME 2, TE 2, 500 CR, Ancient Data and Recovered Technology.</p>'+jobs.map(j=>'<p>'+j.item+' · '+j.type+' · '+Math.max(0,Math.ceil((j.end-Date.now())/1000))+'s</p>').join('')+'<p>'+ (s.blueprintCopies||[]).reduce((n,b)=>n+b.runs,0)+' copy runs available</p></section>';
 }
 function industryUI() {
   let keys = Object.keys(recipes).filter(
@@ -1661,14 +1682,14 @@ function industryUI() {
               button(
                 'Research ME · '+researchQuote(k,'me').cost+' CR',
                 'me:' + k,
-                !s.docked || b.me >= 5 || busy('research') || busy('copy') || s.credits < researchQuote(k,'me').cost,
+                !s.docked || b.me >= 5 || labBusy() || s.credits < researchQuote(k,'me').cost,
               ) +
               button(
                 'Research TE · '+researchQuote(k,'te').cost+' CR',
                 'te:' + k,
-                !s.docked || b.te >= 5 || busy('research') || busy('copy') || s.credits < researchQuote(k,'te').cost,
+                !s.docked || b.te >= 5 || labBusy() || s.credits < researchQuote(k,'te').cost,
               )
-            : button('Buy blueprint', 'bp:' + k, !s.docked || s.credits < recipes[k][2])) + (b?button('Copy · 5 runs · '+blueprintCopyQuote(k).cost+' CR','bpcopy:'+k,!s.docked||busy('copy')||busy('research')||s.credits<blueprintCopyQuote(k).cost):'')+(blueprintCopies(k).length?button('Build from copy · '+blueprintCopies(k).reduce((n,b)=>n+b.runs,0)+' runs','copybuild:'+k,!s.docked||busy('build')||productionActive()||!has(copyRequirements(k,blueprintCopies(k)[0],1))):'') +
+            : inventionOnly(k)?'<span>Tier II · invention only</span>':button('Buy blueprint', 'bp:' + k, !s.docked || s.credits < recipes[k][2])) + (b?button('Copy · 5 runs · '+blueprintCopyQuote(k).cost+' CR','bpcopy:'+k,!s.docked||labBusy()||s.credits<blueprintCopyQuote(k).cost):'')+(inventionTargets[k]&&b?button('Invent Tier II · '+Math.round(inventionChance(b.me,b.te)*100)+'%','invent:'+k,!inventionReady(k)):'')+(blueprintCopies(k).length?'<p>Estimated base-price margin: '+estimatedCopyProfit(k,blueprintCopies(k)[0])+' CR (excludes fees and invention)</p>'+button('Build from copy · '+blueprintCopies(k).reduce((n,b)=>n+b.runs,0)+' runs','copybuild:'+k,!s.docked||busy('build')||productionActive()||!has(copyRequirements(k,blueprintCopies(k)[0],1))):'') +
             '<button class="tree-launch" data-a="tree:' +
             k +
             '">Open resource tree ↗</button>',
@@ -2530,9 +2551,10 @@ document.addEventListener('click', (e) => {
       note('Refined ' + k);
     }
   }
+  if(a==='invent')startInvention(k);
   if(a==='copybuild')copyBuild(k);
-  if(a==='bpcopy'&&s.docked&&s.bp[k]&&recipes[k]&&!busy('research')&&!busy('copy')){const q=blueprintCopyQuote(k);if(s.credits>=q.cost&&queue('copy',k,q.seconds,{me:s.bp[k].me,te:s.bp[k].te,runs:q.runs}))s.credits-=q.cost;}
-  if (a === 'bp' && !s.bp[k] && s.credits >= recipes[k][2]) {
+  if(a==='bpcopy'&&s.docked&&s.bp[k]&&recipes[k]&&!labBusy()){const q=blueprintCopyQuote(k);if(s.credits>=q.cost&&queue('copy',k,q.seconds,{me:s.bp[k].me,te:s.bp[k].te,runs:q.runs}))s.credits-=q.cost;}
+  if (a === 'bp' && !inventionOnly(k) && !s.bp[k] && s.credits >= recipes[k][2]) {
     s.credits -= recipes[k][2];
     s.bp[k] = { me: 0, te: 0 };
   }
@@ -2547,7 +2569,7 @@ document.addEventListener('click', (e) => {
     s.bp[k] &&
     s.bp[k][a] < 5 &&
     s.docked && s.credits >= researchQuote(k,a).cost &&
-    !busy('research') && !busy('copy')
+    !labBusy()
   ) {
     const q=researchQuote(k,a);
     if(queue('research', k, q.seconds, { field: a }))s.credits -= q.cost;

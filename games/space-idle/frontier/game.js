@@ -2234,6 +2234,47 @@ function inventoryTerminal(){
  const location=i=>esc(stationNames[i]||systems[i]?.[0]||('System '+i));
  return '<section class="os-heading"><small>FLEET / ASSET MANAGEMENT</small><h2>Inventory terminal</h2><p>'+location(s.loc)+' · '+(s.docked?'Docked — transfers available':'In space — transfers locked')+'</p></section><div class="os-metrics"><div><small>Cargo used</small><strong>'+n(cargo())+' / '+capacity()+'</strong></div><div><small>Asset locations</small><strong>'+locations.length+'</strong></div><div><small>Visible stacks</small><strong>'+filtered.length+'</strong></div></div><div class="asset-toolbar">'+[['cargo','Ship cargo'],['items','Item hangar'],['ships','Ship hangar'],['all','All locations']].map(([k,l])=>'<button data-a="assetscope:'+k+'" class="'+(assetScope===k?'active':'')+'">'+l+'</button>').join('')+'</div><div class="asset-toolbar"><input id="assetSearch" aria-label="Search inventory" placeholder="Search items or locations" value="'+esc(assetSearch)+'">'+[['name','Name'],['quantity','Quantity'],['value','Value']].map(([k,l])=>'<button data-a="assetsort:'+k+'" class="'+(assetSort===k?'active':'')+'">'+l+'</button>').join('')+button(assetLayout==='table'?'Grid view':'Table view','assetlayout')+(s.docked?button('Unload all cargo','unload'):'')+'</div>'+(!filtered.length?'<p class="panel">No matching assets.</p>':assetLayout==='grid'?'<div class="asset-grid">'+filtered.map(r=>'<article>'+itemIcon(r[0])+'<strong>'+esc(r[0])+'</strong><small>× '+n(r[1])+' · '+location(r[3])+'</small><div>'+actions(r)+'</div></article>').join('')+'</div>':'<div class="asset-table-wrap"><table class="asset-table"><thead><tr><th>Item</th><th>Quantity</th><th>Location</th><th>Base value</th><th>Actions</th></tr></thead><tbody>'+filtered.map(r=>'<tr><td>'+itemIcon(r[0])+esc(r[0])+'</td><td>'+n(r[1])+'</td><td>'+location(r[3])+'<small>'+r[2]+'</small></td><td>'+n((base[r[0]]||0)*r[1])+' CR</td><td>'+actions(r)+'</td></tr>').join('')+'</tbody></table></div>');
 }
+let fleetPage='Owned',empirePage='Overview';
+function osTabs(pages,active,action){return '<div class="asset-toolbar">'+pages.map(p=>'<button data-a="'+action+':'+p+'" class="'+(active===p?'active':'')+'">'+p+'</button>').join('')+'</div>';}
+function osTable(headers,rows){return '<div class="asset-table-wrap"><table class="asset-table"><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';}
+function fleetTerminal(){
+ const owned=Object.entries(s.stations||{}).flatMap(([loc,a])=>Object.entries(a.ships||{}).filter(([k,q])=>q>0&&ships[k]).map(([k,q])=>[Number(loc),k,q]));
+ const head='<section class="os-heading"><small>FLEET / PROPERTY CONTROL</small><h2>Fleet command</h2><p>Active vessel · '+s.ship+' · '+sys()[0]+'</p></section>'+osTabs(['Owned','Catalogue','Pilots'],fleetPage,'fleetpage');
+ if(fleetPage==='Catalogue')return head+groupedCatalogue(Object.keys(ships), (k) => {
+          const v=ships[k]; return card(
+            k,
+            'Mining ' +
+              v[0] +
+              ' · Combat ' +
+              v[1] +
+              ' · Cargo ' +
+              v[2] +
+              ' · Owned ' +
+              (s.hangar[k] || 0),
+            button('Ship information', 'shipinfo:' + k) + button('Inspect 3D', 'preview:' + k) + shipViewerButton(k) +
+              button('Assemble', 'assemble:' + k, !s.docked||!own(k)) +
+              button(
+                shipRequirement(k) ? 'Requires ' + shipRequirement(k) : 'Board',
+                'board:' + k,
+                !s.docked || !shipUnlocked(k) || !s.hangar[k] || s.ship === k || s.jobs.length > 0,
+              ),
+          );}, 'grid');
+ if(fleetPage==='Pilots')return head+pilotTerminal();
+ const rows=[[itemIcon(s.ship)+s.ship,'1',sys()[0],'<span class="os-state">Active vessel</span>', '<button data-tab="Fitting">Fit ship</button>'+button('Information','shipinfo:'+s.ship)],...owned.map(([loc,k,q])=>[itemIcon(k)+k,n(q),systems[loc]?.[0]||loc,loc===s.loc?'Local hangar':'Remote hangar',button('Information','shipinfo:'+k)+(loc===s.loc?button(shipRequirement(k)||'Board','board:'+k,!s.docked||!shipUnlocked(k)||s.ship===k||s.jobs.length>0):'')])];
+ return head+'<div class="os-metrics"><div><small>Owned vessels</small><strong>'+ (1+owned.reduce((n,r)=>n+r[2],0))+'</strong></div><div><small>Storage systems</small><strong>'+new Set(owned.map(r=>r[0])).size+'</strong></div><div><small>NPC pilots</small><strong>'+world.pilots.length+'</strong></div></div>'+osTable(['Vessel','Quantity','System','Status','Actions'],rows);
+}
+function pilotTerminal(){
+ return '<section class="panel"><h3>NPC fleet assignments</h3><p>'+world.pilots.length+' / '+(1+s.skills.Leadership)+' pilots</p>'+button('Hire pilot · 2,500 CR','world:hire',!s.docked||s.credits<2500||world.pilots.length>=1+s.skills.Leadership)+'</section>'+osTable(['Pilot','Assignment','System','Actions'],world.pilots.map((p,i)=>['Pilot '+(i+1),p.job||'Idle',systems[p.loc]?.[0]||'—',button('Mine','pilotmine:'+i,!s.docked)+button('Patrol','pilotpatrol:'+i,!s.docked)+button('Recall','pilotstop:'+i)]));
+}
+function empireTerminal(){
+ const fs=Object.values(empireFacilities()),routes=empireRoutes(),shipments=empireShipments();
+ const head='<section class="os-heading"><small>COMMAND / EMPIRE CONTROL</small><h2>Empire operations</h2><p>Regional property and operational intelligence</p></section>'+osTabs(['Overview','Facilities','Logistics','Pilots','Local operations'],empirePage,'empirepage');
+ if(empirePage==='Local operations')return head+worldUI();
+ if(empirePage==='Pilots')return head+pilotTerminal();
+ if(empirePage==='Facilities')return head+osTable(['Facility','System','Level','Operator','Status'],fs.map(f=>[empireDefinitions[f.type]?.name||f.type,systems[f.loc]?.[0]||f.loc,f.level,f.worker?'Hired':'Vacant',f.constructionEnd?'Construction · '+icDuration(Math.max(0,(f.constructionEnd-Date.now())/1000)):f.active?'Running':'Idle']))+button('Manage local facilities','empiremanage');
+ if(empirePage==='Logistics')return head+'<h3>Supply routes</h3>'+osTable(['Origin','Destination','Cargo'],routes.map(r=>[systems[r.from]?.[0]||r.from,systems[r.to]?.[0]||r.to,r.item+' × 10']))+'<h3>In transit</h3>'+osTable(['Origin','Destination','Cargo','ETA'],shipments.map(r=>[systems[r.from]?.[0]||r.from,systems[r.to]?.[0]||r.to,r.item+' × '+r.qty,icDuration(Math.max(0,(r.end-Date.now())/1000))]))+button('Manage freight and routes','empiremanage');
+ return head+'<div class="os-metrics">'+[['Facilities',fs.length],['Running',fs.filter(f=>f.active).length],['Pilots',world.pilots.length],['Supply routes',routes.length],['Freight in transit',shipments.length],['Operating expenses',n(s.empireLedger?.expenses||0)+' CR']].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div><h3>Regional holdings</h3>'+osTable(['System','Outpost','Extractor','Claim'],[...new Set([...Object.keys(world.outposts||{}),...Object.keys(world.planets||{}),...Object.keys(world.claims||{})])].map(i=>[systems[i]?.[0]||i,world.outposts[i]?.level||'—',world.planets[i]?.level||'—',world.claims[i]?'Controlled':'—']))+'<button data-tab="Hangar">Fleet command</button>'+button('Manage industry','empiremanage');
+}
 function render() {
   FrontierShell.update({
     tab,
@@ -2362,35 +2403,7 @@ function render() {
       '</div>';
   if (tab === 'Industry') out = industryUI();
   if (tab === 'Market') out = '<section id="exchangeV5" class="exchange-v5"></section>';
-  if (tab === 'Hangar')
-    out =
-      '<div class="panel"><h2>Fleet inspection · ' +
-      (previewShip || s.ship) +
-      '</h2><p>Inspect hulls in the flight view above. Drag to rotate, scroll to zoom.</p></div>' +
-      groupedCatalogue(Object.keys(ships), (k) => {
-          const v=ships[k]; return card(
-            k,
-            'Mining ' +
-              v[0] +
-              ' · Combat ' +
-              v[1] +
-              ' · Cargo ' +
-              v[2] +
-              ' · Owned ' +
-              (s.hangar[k] || 0),
-            button('Ship information', 'shipinfo:' + k) + button('Inspect 3D', 'preview:' + k) + shipViewerButton(k) +
-              button('Assemble', 'assemble:' + k, !own(k)) +
-              button(
-                shipRequirement(k) ? 'Requires ' + shipRequirement(k) : 'Board',
-                'board:' + k,
-                !shipUnlocked(k) || !s.hangar[k] || s.ship === k || s.jobs.length > 0,
-              ),
-          );}, 'grid') +
-      '<h3>Inventory</h3>' +
-      Object.entries(s.cargo)
-        .filter(([k, v]) => v > 0)
-        .map(([k, v]) => k + ': ' + v)
-        .join(' · ');
+  if (tab === 'Hangar') out = fleetTerminal();
   if (tab === 'Combat')
     out = battle()
       ? '<div class="panel">Battle in progress — tactical controls are directly below the live flight view. ' +
@@ -2412,11 +2425,11 @@ function render() {
       wreckUI();
   if (tab === 'Quarters') out = quartersUI();
   if (tab === 'Career') out = careerUI();
-  if (tab === 'Operations') out = worldUI();
+  if (tab === 'Operations') out = empireTerminal();
   if (tab === 'Skills') out = '<section id="techV5" class="tech-v5"></section>';
   if (s.docked && ['Mining', 'Combat', 'Exploration'].includes(tab))
     out = card('Docked', 'Undock before beginning space operations.', button('Undock', 'undock'));
-  if (!s.docked && ['Refinery', 'Market', 'Hangar'].includes(tab))
+  if (!s.docked && ['Refinery', 'Market'].includes(tab))
     out = card(
       'Station services',
       'Dock at the local station to use this service.',
@@ -2464,6 +2477,9 @@ document.addEventListener('click', (e) => {
     return;
   }
   let [a, k] = b.dataset.a.split(':');
+  if(a==='fleetpage'&&['Owned','Catalogue','Pilots'].includes(k)){fleetPage=k;render();return;}
+  if(a==='empirepage'&&['Overview','Facilities','Logistics','Pilots','Local operations'].includes(k)){empirePage=k;render();return;}
+  if(a==='empiremanage'){tab='Industry';industryPage='Facilities';render();return;}
   if(a==='assetscope'&&['cargo','items','ships','all'].includes(k)){assetScope=k;render();return;}
   if(a==='assetsort'&&['name','quantity','value'].includes(k)){assetSort=k;render();return;}
   if(a==='assetlayout'){assetLayout=assetLayout==='table'?'grid':'table';render();return;}

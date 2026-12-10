@@ -267,7 +267,7 @@ const extraSkills = [
   'Science',
   'Trade',
   'Leadership',
-  'Industrial Command', 'Mining Vessels', 'Combat Vessels', 'Exploration Vessels', 'Capital Command',
+  'Mass Production', 'Industrial Command', 'Mining Vessels', 'Combat Vessels', 'Exploration Vessels', 'Capital Command',
 ];
 for (const k of extraSkills) s.skills[k] ??= 0;
 const world = s.world || (s.world = {});
@@ -637,7 +637,7 @@ function transfer(k, q, toStation) {
   }
 }
 function queue(type, item, seconds, data = {}) {
-  if (s.jobs.some((j) => j.type === type)) return false;
+  if (type==='build'?directBuildBusy():s.jobs.some((j) => j.type === type)) return false;
   s.jobs.push({ type, item, end: Date.now() + seconds * 1000, ...data });
   return true;
 }
@@ -1608,10 +1608,10 @@ function upgradeFacility(){
 }
 function inventionChance(me,te){return Math.min(.85,.4+.045*(me+te));}
 function labBusy(){return ['research','copy','invention'].some(k=>busy(k));}
-function inventionReady(k){return s.docked&&inventionTargets[k]&&blueprintCopies(k)[0]?.me>=2&&blueprintCopies(k)[0]?.te>=2&&!labBusy()&&s.credits>=500&&has({'Ancient Data':1,'Recovered Technology':1});}
+function inventionReady(k){return s.docked&&inventionTargets[k]&&qualifiedInventionCopy(k)&&!labBusy()&&s.credits>=500&&has({'Ancient Data':1,'Recovered Technology':1});}
 function startInvention(k){
  if(!inventionReady(k))return;
- const target=inventionTargets[k],b=blueprintCopies(k)[0];
+ const target=inventionTargets[k],b=qualifiedInventionCopy(k);
  if(queue('invention',target,Math.ceil(90*localFacility().labFactor),{success:Math.random()<inventionChance(b.me,b.te),runs:3})){
   b.runs--;s.blueprintCopies=s.blueprintCopies.filter(x=>x.runs>0);pay({'Ancient Data':1,'Recovered Technology':1});s.credits-=500;note('Invention started: '+target);
  }
@@ -1634,7 +1634,7 @@ function copyRequirements(k,b,q){
 }
 function copyBuild(k){
  const b=blueprintCopies(k)[0];
- if(!s.docked||!b||busy('build')||productionActive())return;
+ if(!s.docked||!b||directBuildBusy()||productionActive())return;
  const materials=copyRequirements(k,b,1);
  if(!has(materials))return;
  const seconds=Math.max(1,Math.ceil(recipes[k][1]*(1-b.te*.05)));
@@ -1651,6 +1651,9 @@ function blueprintLabUI(){
 }
 let industryPage='Manufacture',industrySelected='';
 const industryPages=['Overview','Blueprints','Manufacture','Research','Copying','Invention','Jobs','Facilities','Profits'];
+function industrySlotLimit(){return 1+Math.min(3,Math.floor((s.skills['Mass Production']||0)/2));}
+function directBuildBusy(){return s.jobs.filter(j=>j.type==='build').length>=industrySlotLimit();}
+function qualifiedInventionCopy(k){return blueprintCopies(k).find(b=>b.me>=2&&b.te>=2);}
 function npcCopyPrice(k,buy){return Math.max(1,Math.ceil(recipes[k][2]*(buy?.22:.035)));}
 function buyNpcCopy(k){
  if(!s.docked||!recipes[k]||inventionOnly(k)||s.credits<npcCopyPrice(k,true))return;
@@ -1665,8 +1668,8 @@ function industryCommandUI(){
  const materials=b?batchReq(k):cp?copyRequirements(k,cp,1):recipes[k][0],q=b?batchQty(k):1;
  const quote=facilityQuote(k,materials,b?buildTime(k,q):recipes[k][1]);
  const active=s.jobs.filter(j=>['build','research','copy','invention'].includes(j.type));
- const nav='<section class="panel"><h2>Industry command centre</h2><p>'+localFacility().name+' · '+Object.keys(s.bp).length+' originals · '+(s.blueprintCopies||[]).reduce((n,x)=>n+x.runs,0)+' copy runs · '+active.length+' active jobs</p><div class="industry-toolbar">'+industryPages.map(p=>'<button data-a="industrypage:'+p+'" class="'+(industryPage===p?'active':'')+'">'+p+'</button>').join('')+'</div></section>';
- if(industryPage==='Facilities')return nav+facilityUI();
+ const nav='<section class="panel"><h2>Industry command centre</h2><p>'+localFacility().name+' · '+Object.keys(s.bp).length+' originals · '+(s.blueprintCopies||[]).reduce((n,x)=>n+x.runs,0)+' copy runs · '+active.length+' active jobs · '+industrySlotLimit()+' direct build slots</p><div class="industry-toolbar">'+industryPages.map(p=>'<button data-a="industrypage:'+p+'" class="'+(industryPage===p?'active':'')+'">'+p+'</button>').join('')+'</div></section>';
+ if(industryPage==='Facilities')return nav+facilityUI()+'<section class="panel"><h3>Industrial training</h3><p>Mass Production level '+(s.skills['Mass Production']||0)+' · one additional direct build slot per two levels (maximum three slots).</p>'+button('Train Mass Production','train:Mass Production',(s.skills['Mass Production']||0)>=5)+'</section>';
  if(industryPage==='Jobs')return nav+productionPanel()+blueprintLabUI()+'<section class="panel"><h2>Active jobs</h2>'+active.map(j=>'<p>'+j.item+' · '+j.type+' · '+Math.max(0,Math.ceil((j.end-Date.now())/1000))+'s remaining</p>').join('')+'<h3>Recent completed jobs</h3>'+(s.industryHistory||[]).slice(0,20).map(j=>'<p>'+j.item+' × '+j.quantity+' · '+new Date(j.at).toLocaleString()+'</p>').join('')+'</section>';
  if(industryPage==='Overview')return nav+productionPanel()+blueprintLabUI()+facilityUI();
  const picker='<section class="panel"><h3>Product selection</h3><div class="industry-toolbar">'+['All','Owned','Ships','Equipment','Components','Capital parts','Consumables'].map(x=>button(x,'industryfilter:'+x)).join('')+'</div><input id="industrySearch" placeholder="Search products" maxlength="80"><div style="max-height:220px;overflow:auto;display:flex;flex-wrap:wrap;gap:6px">'+keys.filter(x=>(industryFilter==='All'||industryFilter==='Owned'&&(s.bp[x]||blueprintCopies(x).length)||industryCategory(x)===industryFilter)&&x.toLowerCase().includes(industrySearch.toLowerCase())).map(x=>'<button class="'+(x===k?'active':'')+'" data-a="industryselect:'+x+'">'+x+'</button>').join('')+'</div></section>';
@@ -1674,10 +1677,10 @@ function industryCommandUI(){
  if(industryPage==='Blueprints')body+=(!b&&!inventionOnly(k)?button('Buy original · '+recipes[k][2]+' CR','bp:'+k,!s.docked||s.credits<recipes[k][2]):'')+(!inventionOnly(k)?button('Buy NPC copy · '+npcCopyPrice(k,true)+' CR','npcbpcbuy:'+k,!s.docked||s.credits<npcCopyPrice(k,true))+button('Sell one run to NPC · '+npcCopyPrice(k,false)+' CR','npcbpcsell:'+k,!s.docked||!cp):'')+copies.map(x=>'<p>Copy · ME '+x.me+' · TE '+x.te+' · '+x.runs+' runs</p>').join('');
  if(industryPage==='Research')body+=b?['me','te'].map(f=>button('Research '+f.toUpperCase()+' · '+researchQuote(k,f).cost+' CR · '+researchQuote(k,f).seconds+'s',f+':'+k,!s.docked||b[f]>=5||labBusy()||s.credits<researchQuote(k,f).cost)).join(''):'<p>Purchase an original first.</p>';
  if(industryPage==='Copying')body+=b?button('Create five-run copy · '+blueprintCopyQuote(k).cost+' CR','bpcopy:'+k,!s.docked||labBusy()||s.credits<blueprintCopyQuote(k).cost)+'<p>Sell runs to the NPC broker or consume them in invention.</p>':'<p>Original required.</p>';
- if(industryPage==='Invention')body+=inventionTargets[k]?'<p>Consumes one researched copy run, Ancient Data, Recovered Technology and 500 CR.</p>'+button('Invent '+inventionTargets[k]+' · '+Math.round(inventionChance(cp?.me||0,cp?.te||0)*100)+'%','invent:'+k,!inventionReady(k)):'<p>No invention path for this product.</p>';
+ if(industryPage==='Invention')body+=inventionTargets[k]?'<p>Consumes one researched copy run, Ancient Data, Recovered Technology and 500 CR.</p>'+button('Invent '+inventionTargets[k]+' · '+Math.round(inventionChance(qualifiedInventionCopy(k)?.me||0,qualifiedInventionCopy(k)?.te||0)*100)+'%','invent:'+k,!inventionReady(k)):'<p>No invention path for this product.</p>';
  if(industryPage==='Manufacture'||industryPage==='Profits'){
  body+='<p>Batch × '+q+' · '+quote.seconds+'s · installation '+quote.fee+' CR</p>'+Object.entries(materials).map(([m,v])=>'<p class="'+(own(m)>=v?'industry-ready':'industry-missing')+'">'+m+' · '+own(m)+' / '+v+'</p>').join('')+'<p>Base material value '+quote.cost+' CR · estimated regional sale '+Math.floor(price(k)*.8)*q+' CR · estimated margin '+(Math.floor(price(k)*.8)*q-quote.cost-quote.fee)+' CR (excludes blueprint and market fees)</p>';
- if(industryPage==='Manufacture')body+=(b?button('Manufacture × '+q,'build:'+k,!s.docked||!has(materials)||busy('build')||productionActive()||s.credits<quote.fee):'')+(cp?button('Manufacture from copy','copybuild:'+k,!s.docked||busy('build')||productionActive()||!has(copyRequirements(k,cp,1))):'')+button('Open production tree','tree:'+k)+ (ships[k]?button('Ship information','shipinfo:'+k):'');
+ if(industryPage==='Manufacture')body+=(b?button('Manufacture × '+q,'build:'+k,!s.docked||!has(materials)||directBuildBusy()||productionActive()||s.credits<quote.fee):'')+(cp?button('Manufacture from copy','copybuild:'+k,!s.docked||directBuildBusy()||productionActive()||!has(copyRequirements(k,cp,1))):'')+button('Open production tree','tree:'+k)+ (ships[k]?button('Ship information','shipinfo:'+k):'');
  }
  return nav+picker+body+'</section>';
 }
@@ -1745,7 +1748,7 @@ function legacyIndustryUI() {
                 'te:' + k,
                 !s.docked || b.te >= 5 || labBusy() || s.credits < researchQuote(k,'te').cost,
               )
-            : inventionOnly(k)?'<span>Tier II · invention only</span>':button('Buy blueprint', 'bp:' + k, !s.docked || s.credits < recipes[k][2])) + (b?button('Copy · 5 runs · '+blueprintCopyQuote(k).cost+' CR','bpcopy:'+k,!s.docked||labBusy()||s.credits<blueprintCopyQuote(k).cost):'')+(inventionTargets[k]&&b?button('Invent Tier II · '+Math.round(inventionChance(b.me,b.te)*100)+'%','invent:'+k,!inventionReady(k)):'')+(blueprintCopies(k).length?'<p>Estimated base-price margin: '+estimatedCopyProfit(k,blueprintCopies(k)[0])+' CR (includes installation fee; excludes invention and market fees)</p>'+button('Build from copy · '+blueprintCopies(k).reduce((n,b)=>n+b.runs,0)+' runs','copybuild:'+k,!s.docked||busy('build')||productionActive()||!has(copyRequirements(k,blueprintCopies(k)[0],1))):'') +
+            : inventionOnly(k)?'<span>Tier II · invention only</span>':button('Buy blueprint', 'bp:' + k, !s.docked || s.credits < recipes[k][2])) + (b?button('Copy · 5 runs · '+blueprintCopyQuote(k).cost+' CR','bpcopy:'+k,!s.docked||labBusy()||s.credits<blueprintCopyQuote(k).cost):'')+(inventionTargets[k]&&b?button('Invent Tier II · '+Math.round(inventionChance(b.me,b.te)*100)+'%','invent:'+k,!inventionReady(k)):'')+(blueprintCopies(k).length?'<p>Estimated base-price margin: '+estimatedCopyProfit(k,blueprintCopies(k)[0])+' CR (includes installation fee; excludes invention and market fees)</p>'+button('Build from copy · '+blueprintCopies(k).reduce((n,b)=>n+b.runs,0)+' runs','copybuild:'+k,!s.docked||directBuildBusy()||productionActive()||!has(copyRequirements(k,blueprintCopies(k)[0],1))):'') +
             '<button class="tree-launch" data-a="tree:' +
             k +
             '">Open resource tree ↗</button>',
@@ -2619,7 +2622,7 @@ document.addEventListener('click', (e) => {
     s.bp[k] = { me: 0, te: 0 };
   }
   if(a==='facilityupgrade')upgradeFacility();
-  if (a === 'build' && s.docked && s.bp[k] && has(batchReq(k)) && !busy('build') && !productionActive()) {
+  if (a === 'build' && s.docked && s.bp[k] && has(batchReq(k)) && !directBuildBusy() && !productionActive()) {
     const q = batchQty(k);
     const materials=batchReq(k,q), quote=facilityQuote(k,materials,buildTime(k,q));
     if(s.credits>=quote.fee&&queue('build',k,quote.seconds,{station:s.loc,quantity:q})){pay(materials);s.credits-=quote.fee;note('Manufacturing '+q+' × '+k+' · installation '+quote.fee+' CR');}else note('Insufficient installation funds');

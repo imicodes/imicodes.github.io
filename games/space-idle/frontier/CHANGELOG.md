@@ -1,3 +1,9 @@
+## v0.6.24 — Universal search and contextual actions
+
+- Header search and Ctrl/Cmd+K shortcut; category filtering and local inventory/blueprint/skill details.
+- Contextual shortcuts to ship inspection, system inspection, market, manufacturing and existing workspaces.
+- Results capped at 60 per query; no automatic purchases or travel. Syntax checked; live browser verification pending.
+
 ## v0.6.23 — Mining and refining terminals
 
 - Resource deposit table, theoretical yield, hold allocation and active extraction cycle status.

@@ -1,5 +1,11 @@
 # Frontier changelog
 
+## v0.4 — Tactical combat foundations (2026-12-10)
+
+- Added range falloff and stance-based tracking for special weapon damage.
+- Added shield and armour resistance and effective HP fitting statistics.
+- Five calculation checks passed. Browser testing, damage types, electronic warfare and auto-combat profiles remain pending.
+
 ## v0.3.1 — Fitting simulator (2026-12-10)
 
 - Added raw shield, armour and hull HP, capacitor recharge and base shot estimates.

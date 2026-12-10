@@ -1,5 +1,11 @@
 # Frontier changelog
 
+## v0.3.1 — Fitting simulator (2026-12-10)
+
+- Added raw shield, armour and hull HP, capacitor recharge and base shot estimates.
+- Added non-destructive fitting simulation and one browser-local configuration per hull.
+- Calculation fixture passed; browser verification and resistance mechanics remain pending.
+
 ## v0.3 — Advanced fitting foundations (2026-12-10)
 
 - Added CPU and power grid budgets, module resource requirements and fitting validation.

@@ -1639,13 +1639,16 @@ function empireCycles(f,d,items,credits,now){
  return Math.max(0,cycles);
 }
 function empireShipments(){return s.empireShipments||(s.empireShipments=[]);}
-function empireDispatch(dest,item){
- const f=empireLocal('warehouse'),to=Number(dest),target=empireFacilities()[empireKey(to,'warehouse')],qty=10;
- if(!s.docked||!f?.level||f.constructionEnd||!target?.level||target.constructionEnd||to===s.loc||!Object.hasOwn(base,item)||ships[item]||own(item)<qty||s.credits<50||empireShipments().length>=f.level*3)return;
- pay({[item]:qty});s.credits-=50;empireLedger('Freight',50,item);
- empireShipments().push({to,item,qty,end:Date.now()+120000+Math.abs(to-s.loc)*10000});
+function empireDispatch(dest,item,source=s.loc,automatic=false){
+ const f=empireFacilities()[empireKey(source,'warehouse')],to=Number(dest),target=empireFacilities()[empireKey(to,'warehouse')],qty=10,st=s.stations[source];
+ if((!automatic&&!s.docked)||!f?.level||f.constructionEnd||!target?.level||target.constructionEnd||to===source||!Object.hasOwn(base,item)||ships[item]||(st?.items?.[item]||0)<qty||s.credits<50||empireShipments().filter(j=>j.from===source).length>=f.level*3)return false;
+ st.items[item]-=qty;s.credits-=50;empireLedger('Freight',50,item);
+ empireShipments().push({from:source,to,item,qty,end:Date.now()+120000+Math.abs(to-source)*10000});return true;
 }
+function empireRoutes(){return s.empireRoutes||(s.empireRoutes=[]);}
+function empireRouteToggle(dest,item){if(!s.docked||!empireLocal('warehouse')?.level||!empireFacilities()[empireKey(Number(dest),'warehouse')]?.level||!Object.hasOwn(base,item)||ships[item])return;const routes=empireRoutes(),i=routes.findIndex(x=>x.from===s.loc&&x.to===Number(dest)&&x.item===item);if(i>=0)routes.splice(i,1);else if(routes.length<20)routes.push({from:s.loc,to:Number(dest),item,next:Date.now()});}
 function empireTick(now){
+ for(const route of empireRoutes())if(now>=route.next){empireDispatch(route.to,route.item,route.from,true);route.next=now+120000;}
  for(const j of [...empireShipments()])if(j.end<=now){const st=s.stations[j.to]||(s.stations[j.to]={items:{},ships:{}});st.items[j.item]=(st.items[j.item]||0)+j.qty;s.empireShipments=s.empireShipments.filter(x=>x!==j);}
  for(const f of Object.values(empireFacilities())){
   if(f.constructionEnd&&f.constructionEnd<=now){f.level++;delete f.constructionEnd;note(empireDefinitions[f.type].name+' construction complete');}
@@ -1658,7 +1661,7 @@ function empireTick(now){
 }
 function empireLogisticsUI(){
  const f=empireLocal('warehouse'),l=s.empireLedger||{expenses:0,produced:{},entries:[]};
- return '<section class="ic-work"><h3>Warehouse freight</h3><p>Send ten units per shipment to another owned warehouse. Freight costs 50 CR and arrives after a timed journey.</p>'+(f?.level&&!f.constructionEnd?Object.values(empireFacilities()).filter(x=>x.type==='warehouse'&&x.loc!==s.loc&&x.level&&!x.constructionEnd).map(x=>'<div class="ic-tile"><strong>'+systems[x.loc][0]+'</strong><div class="ic-filters">'+Object.keys(store().items).filter(k=>own(k)>=10&&!ships[k]&&Object.hasOwn(base,k)).map(k=>button('Send 10 '+k,'empirefreight'+x.loc+':'+k,!s.docked||s.credits<50)).join('')+'</div></div>').join(''):'<p>Construct a local warehouse first.</p>')+empireShipments().map(j=>'<p>'+j.qty+' '+j.item+' → '+systems[j.to][0]+' · '+icDuration((j.end-Date.now())/1000)+'</p>').join('')+'<h3>Industrial operating ledger</h3><p>Recorded cash expenses: '+n(l.expenses)+' CR · produced stock value is not realised revenue.</p>'+Object.entries(l.produced).map(([k,v])=>'<p>'+k+' × '+n(v)+'</p>').join('')+l.entries.slice(0,15).map(e=>'<p>'+e.kind+' · '+e.detail+' · −'+n(e.cost)+' CR</p>').join('')+'</section>';
+ return '<section class="ic-work"><h3>Automatic supply routes</h3>'+empireRoutes().map(x=>'<p>'+systems[x.from][0]+' → '+systems[x.to][0]+' · '+x.item+' × 10 '+(x.from===s.loc?button('Remove','empireroute'+x.to+':'+x.item,!s.docked):'')+'</p>').join('')+'<h3>Warehouse freight</h3><p>Send ten units per shipment to another owned warehouse. Freight costs 50 CR and arrives after a timed journey.</p>'+(f?.level&&!f.constructionEnd?Object.values(empireFacilities()).filter(x=>x.type==='warehouse'&&x.loc!==s.loc&&x.level&&!x.constructionEnd).map(x=>'<div class="ic-tile"><strong>'+systems[x.loc][0]+'</strong><div class="ic-filters">'+Object.keys(store().items).filter(k=>own(k)>=10&&!ships[k]&&Object.hasOwn(base,k)).map(k=>button('Send 10 '+k,'empirefreight'+x.loc+':'+k,!s.docked||s.credits<50)+button('Toggle auto '+k,'empireroute'+x.loc+':'+k,!s.docked)).join('')+'</div></div>').join(''):'<p>Construct a local warehouse first.</p>')+empireShipments().map(j=>'<p>'+j.qty+' '+j.item+' → '+systems[j.to][0]+' · '+icDuration((j.end-Date.now())/1000)+'</p>').join('')+'<h3>Industrial operating ledger</h3><p>Recorded cash expenses: '+n(l.expenses)+' CR · produced stock value is not realised revenue.</p>'+Object.entries(l.produced).map(([k,v])=>'<p>'+k+' × '+n(v)+'</p>').join('')+l.entries.slice(0,15).map(e=>'<p>'+e.kind+' · '+e.detail+' · −'+n(e.cost)+' CR</p>').join('')+'</section>';
 }
 function empireUI(){
  return '<section class="ic-work"><div class="ic-label">PLAYER-OWNED INDUSTRIAL INFRASTRUCTURE</div><p>Build at your current station. Operators consume local stock and credits every minute, including up to eight hours of catch-up per offline interval.</p><div class="ic-empire-grid">'+Object.entries(empireDefinitions).map(([type,d])=>{
@@ -2526,6 +2529,7 @@ document.addEventListener('click', (e) => {
     render();
     return;
   }
+  if(/^empireroute\d+$/.test(a))empireRouteToggle(a.slice(11),k);
   if(a.startsWith('empireorder'))empireSetOrder(a.slice(11),k);
   if(/^empirefreight\d+$/.test(a))empireDispatch(a.slice(13),k);
   if(a==='empirebuild')empireBuild(k);

@@ -107,7 +107,7 @@ const FrontierTechnology = (() => {
         '<header class="tech-head"><div><p>Research laboratory</p><h2>Technology tree</h2></div><span data-tech-summary></span></header>' +
         '<div class="tech-layout"><div class="tech-graph" data-tech-graph></div><aside class="tech-sidebar"><section data-tech-details></section><section data-tech-plan></section>' +
         '<section class="tech-training"><h3>Offline training queue</h3><ol data-tech-queue></ol></section></aside></div>';
-      host.addEventListener('change', event => { if(event.target.matches('[data-plan-ship]')) {targetShip=event.target.value;refresh(host);} });
+      host.addEventListener('change', event => { if(event.target.matches('[data-plan-ship]')) {targetShip=event.target.value;event.target.blur();refresh(host);host.querySelector('[data-plan-ship]')?.focus();} });
       host.addEventListener('click', (event) => {
         if (window.frontierPaused) return;
         const node = event.target.closest('[data-tech-node]');
@@ -238,7 +238,7 @@ const FrontierTechnology = (() => {
       if(specialised) targets[specialised[0]]=specialised[1];
       const plan = trainingPlan(levels,targets,queue);
       const planPanel = host.querySelector('[data-tech-plan]');
-      const planMarkup = '<h3>Ship training planner</h3><label>Target ship <select data-plan-ship>'+Object.keys(api.newShips).map(name=>'<option '+(name===targetShip?'selected':'')+'>'+e(name)+'</option>').join('')+'</select></label><p>'+ (api.shipRequirement(targetShip)? 'Remaining training: '+duration(plan.seconds)+' · '+format.format(plan.cost)+' CR (additional)':'Ready to board — skill requirements met')+'</p><p>Existing queue: '+duration(plan.wait)+'</p><ol>'+plan.steps.map(step=>'<li>'+e(step.skill)+' '+step.level+' · '+duration(step.seconds)+'</li>').join('')+'</ol>'+ (plan.steps.length?'<p>Queue the listed skills in order using the technology tree.</p>':'');
+      const planMarkup = '<h3>Ship training planner</h3><label>Target ship <select data-plan-ship>'+Object.keys(api.newShips).map(name=>'<option '+(name===targetShip?'selected':'')+'>'+e(name)+'</option>').join('')+'</select></label><p>'+ (api.shipRequirement(targetShip)? 'Remaining training: '+duration(plan.seconds)+' · '+format.format(plan.cost)+' CR (additional)':'Skill requirements met')+'</p><p>Existing queue: '+duration(plan.wait)+'</p><ol>'+plan.steps.map(step=>'<li>'+e(step.skill)+' '+step.level+' · '+duration(step.seconds)+'</li>').join('')+'</ol>'+ (plan.steps.length?'<p>Queue the listed skills in order using the technology tree.</p>':'');
       if(planPanel.dataset.markup!==planMarkup && !planPanel.contains(document.activeElement)){planPanel.innerHTML=planMarkup;planPanel.dataset.markup=planMarkup;}
       const nextTime = api.time(skill);
       const nextCost = api.cost(skill);

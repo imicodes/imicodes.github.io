@@ -2427,6 +2427,7 @@ const techV5 = FrontierTechnology.install({
   cost: trainingCost,
   newShips,
   shipRequirement,
+  specialisedShips,
 });
 E('fullscreen').onclick = () => {
   if (document.fullscreenElement) document.exitFullscreen();

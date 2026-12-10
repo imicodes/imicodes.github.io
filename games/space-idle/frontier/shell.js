@@ -11,6 +11,9 @@
   const groupFor = (tab) => groups.findIndex(([, , tabs]) => tabs.includes(tab));
   let shown = -1;
   let ambientStart = 0;
+  let hiddenAt = null;
+  let cycling = false;
+  const cameraInterval = 18000;
   const cameras = ['Current system', 'Orbital station', 'Planet approach', 'Mining belt'];
   const $menu = () => $('premiumMenu');
   function update({ tab, system, credits, cargo, capacity, jobs, docked }) {
@@ -76,14 +79,23 @@
     $('ambientLocation').innerHTML = cameras
       .map((name, i) => '<option value="' + i + '">' + name + '</option>')
       .join('');
-    $('ambientOpen').addEventListener('click', () => {
-      ambientStart = performance.now();
-    });
-    $('ambientLocation').addEventListener('change', () => {
-      ambientStart = performance.now();
-    });
-    $('ambientAuto').addEventListener('change', () => {
-      ambientStart = performance.now();
+    for (const [id, event] of [
+      ['ambientOpen', 'click'],
+      ['ambientLocation', 'change'],
+      ['ambientAuto', 'change'],
+    ]) {
+      $(id).addEventListener(event, () => {
+        ambientStart = performance.now();
+        cycling = false;
+      });
+    }
+    document.addEventListener('visibilitychange', () => {
+      const now = performance.now();
+      if (document.hidden) hiddenAt = now;
+      else if (hiddenAt !== null) {
+        ambientStart += now - hiddenAt;
+        hiddenAt = null;
+      }
     });
     matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () =>
       window.frontierApplyVisual?.(),
@@ -135,8 +147,21 @@
   function cameraAt(ms) {
     if (!document.body.classList.contains('ambient')) return null;
     const selected = Number($('ambientLocation').value);
-    const cycle = $('ambientAuto').checked && !window.frontierVisual.reduceMotion;
-    return cycle ? (selected + Math.floor((ms - ambientStart) / 18000)) % cameras.length : selected;
+    const reduced = window.frontierVisual.reduceMotion;
+    const auto = $('ambientAuto').checked;
+    const cycle = auto && !reduced;
+    const label = $('ambientViewLabel');
+    const labelText = cycle ? 'Start view' : 'View';
+    if (label.textContent !== labelText) label.textContent = labelText;
+    if (cycle && !cycling) ambientStart = ms;
+    cycling = cycle;
+    const elapsed = Math.max(0, (hiddenAt ?? ms) - ambientStart);
+    const index = cycle ? (selected + Math.floor(elapsed / cameraInterval)) % cameras.length : selected;
+    const viewing =
+      'Viewing ' + cameras[index] + (auto && reduced ? ' · Auto paused by reduced motion' : '');
+    const current = $('ambientCurrent');
+    if (current.textContent !== viewing) current.textContent = viewing;
+    return index;
   }
   window.FrontierShell = { mount, update, navHTML, cameraAt };
 })();

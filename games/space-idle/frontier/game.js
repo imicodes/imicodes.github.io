@@ -2495,6 +2495,11 @@ function drawFlight(ms) {
     aftermath = job ? null : combatAftermath(),
     mode = s.docked ? 'DOCKED' : job ? job.type.toUpperCase() : aftermath ? 'COMBAT' : 'IN ORBIT';
   job ||= aftermath?.finalShot;
+  const ambientCamera = FrontierShell.cameraAt(ms);
+  if (ambientCamera > 0) {
+    job = null;
+    mode = ambientCamera === 1 ? 'STATION VIEW' : ambientCamera === 2 ? 'PLANET VIEW' : 'ASTEROID BELT';
+  }
   let bg = fx.createRadialGradient(w * 0.7, h * 0.4, 0, w * 0.7, h * 0.4, w * 0.8);
   bg.addColorStop(
     0,
@@ -2508,9 +2513,9 @@ function drawFlight(ms) {
     fx.fillStyle = 'rgba(200,225,255,' + (0.25 + a * 0.65) + ')';
     fx.fillRect(xx, y * h, mode === 'TRAVEL' ? r * 18 : r, r);
   }
-  let px = w * 0.81,
+  let px = w * (ambientCamera === 2 ? 0.6 : 0.81),
     py = h * 0.47,
-    pr = h * 0.36;
+    pr = h * (ambientCamera === 2 ? 0.54 : 0.36);
   let planet = fx.createRadialGradient(px - pr * 0.35, py - pr * 0.4, 0, px, py, pr);
   planet.addColorStop(0, '#b4d9e8');
   planet.addColorStop(0.35, '#547e9c');
@@ -2520,7 +2525,7 @@ function drawFlight(ms) {
   fx.beginPath();
   fx.arc(px, py, pr, 0, Math.PI * 2);
   fx.fill();
-  if (s.docked) {
+  if (ambientCamera === 1 || (ambientCamera <= 0 && s.docked)) {
     fx.save();
     fx.translate(w * 0.67, h * 0.43);
     fx.scale(h / 300, h / 300);
@@ -2541,7 +2546,7 @@ function drawFlight(ms) {
     }
     fx.restore();
   }
-  if (mode === 'MINING') {
+  if (mode === 'MINING' || ambientCamera === 3) {
     for (let [x, y, r, a] of rocks) {
       let xx = w * 0.5 + x * w * 0.47,
         yy = y * h;
@@ -2558,12 +2563,14 @@ function drawFlight(ms) {
       );
       fx.restore();
     }
-    fx.strokeStyle = 'rgba(90,240,255,' + (0.5 + 0.4 * Math.sin(t * 9)) + ')';
-    fx.lineWidth = 3;
-    fx.beginPath();
-    fx.moveTo(w * 0.35, h * 0.46);
-    fx.lineTo(w * 0.62, h * 0.36);
-    fx.stroke();
+    if (mode === 'MINING') {
+      fx.strokeStyle = 'rgba(90,240,255,' + (0.5 + 0.4 * Math.sin(t * 9)) + ')';
+      fx.lineWidth = 3;
+      fx.beginPath();
+      fx.moveTo(w * 0.35, h * 0.46);
+      fx.lineTo(w * 0.62, h * 0.36);
+      fx.stroke();
+    }
   }
   if (mode === 'COMBAT') {
     vessel(w * 0.7, h * 0.4, 0.85, true);
@@ -2588,7 +2595,8 @@ function drawFlight(ms) {
     }
   }
   vessel(w * 0.29, h * 0.48 + Math.sin(t * 1.5) * 4, Math.min(1.25, w / 420));
-  E('flightMode').textContent = aftermath ? aftermath.outcome.toUpperCase() : mode;
+  E('flightMode').textContent =
+    aftermath && !(ambientCamera > 0) ? aftermath.outcome.toUpperCase() : mode;
   E('flightInfo').textContent = sys()[0] + ' / ' + s.ship + (job ? ' / ' + job.item : '');
   if (E('premiumMenu').open) {
     menu.width = flight.width;

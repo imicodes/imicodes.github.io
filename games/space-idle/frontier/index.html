@@ -104,9 +104,10 @@
     <button class="ambient-exit" id="ambientExit">Exit ambient</button>
     <div id="ambientControls">
       <label
-        >View
-        <select id="ambientLocation"></select></label
+        ><span id="ambientViewLabel">View</span>
+        <select id="ambientLocation" aria-describedby="ambientCurrent"></select></label
       ><label><input id="ambientAuto" type="checkbox" /> Auto camera</label>
+      <small id="ambientCurrent" role="status"></small>
     </div>
     <div id="frontierSections" hidden></div>
     <nav id="frontierMobile" aria-label="Primary navigation"></nav>

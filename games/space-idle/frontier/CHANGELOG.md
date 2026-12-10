@@ -1,5 +1,11 @@
 # Frontier changelog
 
+## Ambient camera tour
+
+- Added distinct framing for the station, planet and asteroid belt, with a wider planet shot on portrait screens.
+- Show the active view during the automatic tour. Time spent in hidden tabs does not advance the tour. Reduced motion keeps the selected view stationary.
+- Added matching subject views to the Canvas 2D fallback.
+
 ## Combat feedback update
 
 - Added a battle debrief with outcome, bounty or repair cost, and direct recovery from the defeated ship’s wreck.

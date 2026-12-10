@@ -420,3 +420,7 @@ body[data-section='galaxy'] .command-context {
   margin-top: 6px;
   min-height: 44px;
 }
+#ambientCurrent {
+  flex-basis: 100%;
+  color: var(--shell-muted);
+}

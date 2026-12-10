@@ -451,12 +451,15 @@ try {
     frame.add(glass);
   }
   const roomSets = new Map();
+  const flightLook = new T.Vector3(2, 0, -2);
+  const ambientLook = flightLook.clone();
   const ambientPoses = [
-    [0.45, 0.27, 21],
-    [-0.43, 0.4, 31],
-    [1.1, 0.18, 34],
-    [0.9, 0.05, 29],
+    { yaw: 0.45, pitch: 0.27, distance: 21, look: flightLook },
+    { yaw: -0.43, pitch: 0.32, distance: 28, look: new T.Vector3(8, 1, -7) },
+    { yaw: 0.83, pitch: 0.2, distance: 35, portraitDistance: 48, look: new T.Vector3(23, -4, -30) },
+    { yaw: 0.73, pitch: 0.17, distance: 25, look: new T.Vector3(10, 0, -12) },
   ];
+  let flightCamera = null;
   const menuCanvas = document.getElementById('menuFlight'),
     menuArt = menuCanvas.parentElement;
   let detailedStation = false;
@@ -736,14 +739,29 @@ try {
       plume.scale.y = 1 + warpPower * 3;
       plume.material.opacity = 0.6 + warpPower * 0.35;
     }
-    if (rotate && !drag && !jumping && !settings.reduceMotion && !menuOpen)
-      yaw += dt * (ambient !== null ? 0.09 : 0.045);
-    if (ambient !== null && ambient > 0 && !drag) {
-      const pose = ambientPoses[ambient],
-        factor = settings.reduceMotion ? 1 : dt * 0.6;
-      pitch += (pose[1] - pitch) * factor;
-      dist += (pose[2] - dist) * factor;
-      if (!rotate || settings.reduceMotion) yaw += (pose[0] - yaw) * factor;
+    if (ambient === null) {
+      if (flightCamera) {
+        ({ yaw, pitch, dist } = flightCamera);
+        flightCamera = null;
+      }
+      if (rotate && !drag && !jumping && !settings.reduceMotion && !menuOpen) yaw += dt * 0.045;
+    } else {
+      if (!flightCamera) {
+        flightCamera = { yaw, pitch, dist };
+        ambientLook.copy(flightLook);
+      }
+      const pose = ambientPoses[ambient];
+      const factor = settings.reduceMotion ? 1 : 1 - Math.exp(-dt * 1.4);
+      const drift = rotate && !settings.reduceMotion ? Math.sin(t * 0.12) * 0.13 : 0;
+      if (!drag) {
+        const turn = pose.yaw + drift - yaw;
+        yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * factor;
+        pitch += (pose.pitch - pitch) * factor;
+        const targetDistance =
+          camera.aspect < 1 ? (pose.portraitDistance ?? pose.distance) : pose.distance;
+        dist += (targetDistance - dist) * factor;
+      }
+      ambientLook.lerp(pose.look, factor);
     }
     camera.position.set(
       Math.sin(yaw) * Math.cos(pitch) * dist,
@@ -751,7 +769,7 @@ try {
       Math.cos(yaw) * Math.cos(pitch) * dist,
     );
     camera.position.multiplyScalar(1 + warpPower * 0.15);
-    camera.lookAt(2, 0, -2);
+    camera.lookAt(ambient === null ? flightLook : ambientLook);
     if (menuOpen) {
       const drift = settings.reduceMotion ? 0 : Math.sin(t * 0.042) * 2;
       camera.position.set(8 + drift, 6.8, 24);
@@ -769,6 +787,7 @@ try {
     clouds.rotation.y += settings.reduceMotion ? 0 : dt * 0.012;
     nebula.visible = quality !== 'Low' && !jumping;
     const inside =
+      (ambient === null || ambient === 0) &&
       s.docked &&
       ['Hangar', 'Industry', 'Refinery', 'Market', 'Skills', 'Quarters', 'Fitting'].includes(s.view);
     interior.visible = inside;
@@ -779,11 +798,17 @@ try {
       interior.add(room);
     }
     for (const [id, room] of roomSets) room.visible = inside && id === s.view;
-    if (inside && s.view === 'Quarters' && !drag) {
+    if (inside && s.view === 'Quarters' && !drag && ambient === null) {
       camera.position.set(1.8, 1.45, 10);
       camera.lookAt(9, 0, -9);
     }
-    if (inside && s.view !== 'Quarters' && s.view !== 'Hangar' && s.view !== 'Fitting') {
+    if (
+      inside &&
+      ambient === null &&
+      s.view !== 'Quarters' &&
+      s.view !== 'Hangar' &&
+      s.view !== 'Fitting'
+    ) {
       const ratio = Math.max(0.52, Math.min(1, dist / 24));
       camera.position.set(
         1.1 + Math.sin(yaw) * 4.2,

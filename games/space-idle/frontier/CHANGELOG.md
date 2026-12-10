@@ -1,5 +1,11 @@
 # Frontier changelog
 
+## v0.4.2 — Electronic warfare (2026-12-10)
+
+- Added three manufacturable medium-slot electronic warfare modules with range, capacitor and cooldown limits.
+- Added enemy capacitor and outgoing typed damage for standard shots and special weapons.
+- Four electronic warfare checks passed; browser testing and balance verification pending.
+
 ## v0.4.1 — Combat automation and damage profiles (2026-12-10)
 
 - Four incoming damage types with layer-specific resistances.

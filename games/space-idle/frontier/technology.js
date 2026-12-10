@@ -47,7 +47,7 @@ const FrontierTechnology = (() => {
     Science: 'Shortens relic surveys by 5% of base scan time per level.',
     Command: 'Unlocks boarding for advanced ship classes at the levels shown below.',
     Leadership: 'Raises NPC fleet capacity by one pilot per level.',
-    Engineering: 'Regenerates one additional capacitor point per combat round per level.',
+    Engineering: 'Regenerates one additional capacitor point per combat round and increases CPU and power grid budgets by 5% per level.',
     Trade:
       'Reveals one additional profitable destination per level in the exchange, up to the number of regions.',
     Combat: 'Adds 8 percentage points to the combat power multiplier per level.',

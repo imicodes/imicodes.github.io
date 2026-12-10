@@ -1585,27 +1585,47 @@ function industryCategory(k) {
           ? 'Consumables'
           : 'Components';
 }
+function facilityProfile(loc,level=0){
+ const types=['General industry','Shipyard','Equipment works','Research laboratory'];
+ const type=loc%4;
+ return {name:types[type],type,level,feeRate:[.02,.025,.018,.015][type],labFactor:(type===3?.75:1)*(1-level*.05)};
+}
+function localFacility(){return facilityProfile(s.loc,Math.max(0,Math.min(3,Number(s.facilityUpgrades?.[s.loc])||0)));}
+function facilityQuote(k,materials,seconds){
+ const f=localFacility(),cost=Object.entries(materials).reduce((n,[m,q])=>n+(base[m]||0)*q,0);
+ const specialised=(f.type===1&&ships[k])||(f.type===2&&modules[k]);
+ return {fee:Math.ceil(cost*f.feeRate*(1-f.level*.1)),seconds:Math.max(1,Math.ceil(seconds*(specialised?.8:1)*(1-f.level*.05))),cost};
+}
+function facilityUI(){
+ const f=localFacility(),price=2500*(f.level+1);
+ return '<section class="panel"><h2>Local industrial facility · '+f.name+'</h2><p>Access upgrade '+f.level+'/3 · Installation fee '+(f.feeRate*(1-f.level*.1)*100).toFixed(2)+'% of base material value · Laboratory time '+Math.round(f.labFactor*100)+'%</p>'+button('Upgrade facility access · '+price+' CR','facilityupgrade',!s.docked||f.level>=3||s.credits<price)+'<p>Shipyards accelerate ships; equipment works accelerate modules. Fees apply to direct builds, not existing production plans.</p></section>';
+}
+function upgradeFacility(){
+ const f=localFacility(),price=2500*(f.level+1);
+ if(!s.docked||f.level>=3||s.credits<price)return;
+ s.credits-=price;(s.facilityUpgrades||={})[s.loc]=f.level+1;note('Industrial facility access upgraded');
+}
 function inventionChance(me,te){return Math.min(.85,.4+.045*(me+te));}
 function labBusy(){return ['research','copy','invention'].some(k=>busy(k));}
 function inventionReady(k){return s.docked&&inventionTargets[k]&&s.bp[k]?.me>=2&&s.bp[k]?.te>=2&&!labBusy()&&s.credits>=500&&has({'Ancient Data':1,'Recovered Technology':1});}
 function startInvention(k){
  if(!inventionReady(k))return;
  const target=inventionTargets[k],b=s.bp[k];
- if(queue('invention',target,90,{success:Math.random()<inventionChance(b.me,b.te),runs:3})){
+ if(queue('invention',target,Math.ceil(90*localFacility().labFactor),{success:Math.random()<inventionChance(b.me,b.te),runs:3})){
   pay({'Ancient Data':1,'Recovered Technology':1});s.credits-=500;note('Invention started: '+target);
  }
 }
 function inventionOnly(k){return Object.values(inventionTargets).includes(k);}
 function estimatedCopyProfit(k,b){
  const materials=copyRequirements(k,b,1);
- return (base[k]||0)-Object.entries(materials).reduce((n,[m,q])=>n+(base[m]||0)*q,0);
+ const quote=facilityQuote(k,materials,recipes[k][1]);return (base[k]||0)-quote.cost-quote.fee;
 }
 function researchQuote(k,field){
  const level=(s.bp[k]?.[field]||0)+1;
- return {cost:100*level*level,seconds:25*level*level};
+ return {cost:100*level*level,seconds:Math.ceil(25*level*level*localFacility().labFactor)};
 }
 function blueprintCopyQuote(k){
- return {cost:Math.max(50,Math.ceil(recipes[k][2]*.1)),seconds:Math.max(15,Math.ceil(recipes[k][1]*.25)),runs:5};
+ return {cost:Math.max(50,Math.ceil(recipes[k][2]*.1)),seconds:Math.max(15,Math.ceil(recipes[k][1]*.25*localFacility().labFactor)),runs:5};
 }
 function blueprintCopies(k){return (s.blueprintCopies||[]).filter(b=>b.item===k&&b.runs>0);}
 function copyRequirements(k,b,q){
@@ -1617,7 +1637,9 @@ function copyBuild(k){
  const materials=copyRequirements(k,b,1);
  if(!has(materials))return;
  const seconds=Math.max(1,Math.ceil(recipes[k][1]*(1-b.te*.05)));
- if(queue('build',k,seconds,{station:s.loc,quantity:1,blueprintCopy:true})){
+ const quote=facilityQuote(k,materials,seconds);
+ if(s.credits<quote.fee)return;
+ if(queue('build',k,quote.seconds,{station:s.loc,quantity:1,blueprintCopy:true})){s.credits-=quote.fee;
   pay(materials);b.runs--;s.blueprintCopies=s.blueprintCopies.filter(x=>x.runs>0);
   note('Manufacturing '+k+' from blueprint copy');
  }
@@ -1635,7 +1657,7 @@ function industryUI() {
       k.toLowerCase().includes(industrySearch.toLowerCase()),
   );
   return (
-    productionPanel() + blueprintLabUI() +
+    productionPanel() + facilityUI() + blueprintLabUI() +
     '<div class="panel"><h2>Manufacturing catalogue</h2><p>' +
     Object.keys(s.bp).length +
     ' blueprints owned · ' +
@@ -1689,7 +1711,7 @@ function industryUI() {
                 'te:' + k,
                 !s.docked || b.te >= 5 || labBusy() || s.credits < researchQuote(k,'te').cost,
               )
-            : inventionOnly(k)?'<span>Tier II · invention only</span>':button('Buy blueprint', 'bp:' + k, !s.docked || s.credits < recipes[k][2])) + (b?button('Copy · 5 runs · '+blueprintCopyQuote(k).cost+' CR','bpcopy:'+k,!s.docked||labBusy()||s.credits<blueprintCopyQuote(k).cost):'')+(inventionTargets[k]&&b?button('Invent Tier II · '+Math.round(inventionChance(b.me,b.te)*100)+'%','invent:'+k,!inventionReady(k)):'')+(blueprintCopies(k).length?'<p>Estimated base-price margin: '+estimatedCopyProfit(k,blueprintCopies(k)[0])+' CR (excludes fees and invention)</p>'+button('Build from copy · '+blueprintCopies(k).reduce((n,b)=>n+b.runs,0)+' runs','copybuild:'+k,!s.docked||busy('build')||productionActive()||!has(copyRequirements(k,blueprintCopies(k)[0],1))):'') +
+            : inventionOnly(k)?'<span>Tier II · invention only</span>':button('Buy blueprint', 'bp:' + k, !s.docked || s.credits < recipes[k][2])) + (b?button('Copy · 5 runs · '+blueprintCopyQuote(k).cost+' CR','bpcopy:'+k,!s.docked||labBusy()||s.credits<blueprintCopyQuote(k).cost):'')+(inventionTargets[k]&&b?button('Invent Tier II · '+Math.round(inventionChance(b.me,b.te)*100)+'%','invent:'+k,!inventionReady(k)):'')+(blueprintCopies(k).length?'<p>Estimated base-price margin: '+estimatedCopyProfit(k,blueprintCopies(k)[0])+' CR (includes installation fee; excludes invention and market fees)</p>'+button('Build from copy · '+blueprintCopies(k).reduce((n,b)=>n+b.runs,0)+' runs','copybuild:'+k,!s.docked||busy('build')||productionActive()||!has(copyRequirements(k,blueprintCopies(k)[0],1))):'') +
             '<button class="tree-launch" data-a="tree:' +
             k +
             '">Open resource tree ↗</button>',
@@ -2558,11 +2580,11 @@ document.addEventListener('click', (e) => {
     s.credits -= recipes[k][2];
     s.bp[k] = { me: 0, te: 0 };
   }
-  if (a === 'build' && s.bp[k] && has(batchReq(k)) && !busy('build') && !productionActive()) {
+  if(a==='facilityupgrade')upgradeFacility();
+  if (a === 'build' && s.docked && s.bp[k] && has(batchReq(k)) && !busy('build') && !productionActive()) {
     const q = batchQty(k);
-    pay(batchReq(k, q));
-    queue('build', k, buildTime(k, q), { station: s.loc, quantity: q });
-    note('Manufacturing ' + q + ' × ' + k);
+    const materials=batchReq(k,q), quote=facilityQuote(k,materials,buildTime(k,q));
+    if(s.credits>=quote.fee&&queue('build',k,quote.seconds,{station:s.loc,quantity:q})){pay(materials);s.credits-=quote.fee;note('Manufacturing '+q+' × '+k+' · installation '+quote.fee+' CR');}else note('Insufficient installation funds');
   }
   if (
     (a === 'me' || a === 'te') &&

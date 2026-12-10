@@ -1986,7 +1986,7 @@ function quartersUI() {
 let previewShip = null;
 
 function miningHeader() {
-  let rate = Math.floor((ships[s.ship][0] + bonus('mining')) * (1 + s.skills.Mining * 0.15));
+  let rate = harvestYield(sys()[4][0]);
   return (
     '<div class="panel"><h2>Industrial mining operations</h2><p>Dedicated ore hold: '+Math.min(oreHoldUsed(),oreHoldCapacity())+' / '+oreHoldCapacity()+' · Extraction space remaining: '+miningFreeSpace()+' · Hull/fleet yield multiplier: '+miningFleetMultiplier(s.ship,s.skills,world.pilots,s.loc).toFixed(2)+'×</p><h2>' +
     rate +
@@ -2484,7 +2484,7 @@ document.addEventListener('click', (e) => {
   }
   if (a === 'travel') beginGalaxyJump(Number(k));
   if (a === 'mine' || a === 'auto') {
-    if (cargo() >= capacity()) {
+    if (miningFreeSpace() <= 0) {
       s.auto = null;
       note('Cargo hold full');
     } else {

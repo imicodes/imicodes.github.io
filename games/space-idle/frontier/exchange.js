@@ -175,6 +175,7 @@ const FrontierExchange = (() => {
     let search = '';
     let filter = 'All';
     let drawKey = '';
+    let page='Trade', sort='Name';
 
     function category(key) {
       if (
@@ -198,17 +199,18 @@ const FrontierExchange = (() => {
       mounted = host;
       drawKey = '';
       host.innerHTML =
-        '<header class="exchange-head"><div><p>Regional exchange</p><h2>Market</h2></div><span data-exchange-local></span></header>' +
+        '<header class="exchange-head"><div><p>COMMERCE / REGIONAL EXCHANGE</p><h2>Market terminal</h2></div><span data-exchange-local></span></header>' +
         '<div class="exchange-layout"><section class="exchange-catalogue"><label>Find an item<input type="search" maxlength="80" placeholder="Search the exchange" data-exchange-search></label>' +
-        '<label>Category<select data-exchange-filter><option>All</option><option>Resources</option><option>Components</option><option>Equipment</option><option>Ships</option><option>Owned</option></select></label><div class="exchange-items" data-exchange-list></div></section>' +
+        '<label>Category<select data-exchange-filter><option>All</option><option>Resources</option><option>Components</option><option>Equipment</option><option>Ships</option><option>Owned</option></select></label><label>Sort<select data-exchange-sort><option>Name</option><option>Price</option><option>Stock</option></select></label><div class="exchange-items" data-exchange-list></div></section>' +
         '<section class="exchange-detail"><div data-exchange-quote></div><label>Quantity<input type="number" inputmode="numeric" min="1" step="1" max="9999" value="1" data-exchange-quantity></label>' +
-        '<div class="exchange-actions"><button type="button" data-exchange-buy></button><button type="button" data-exchange-sell></button><button type="button" data-exchange-sell-all>Sell all</button></div>' +
-        '<p data-exchange-validation aria-live="polite"></p><div data-exchange-research></div></section></div>';
+        '<div class="exchange-presets"><button data-exchange-qty="1">1</button><button data-exchange-qty="10">10</button><button data-exchange-qty="100">100</button><button data-exchange-qty="1000">1,000</button><button data-exchange-qty="owned">Owned</button></div><div class="exchange-actions"><button type="button" data-exchange-buy></button><button type="button" data-exchange-sell></button><button type="button" data-exchange-sell-all>Sell all</button></div>' +
+        '<p data-exchange-validation aria-live="polite"></p><nav class="exchange-pages"><button data-exchange-page="Trade">Trade overview</button><button data-exchange-page="Regions">Regional prices</button><button data-exchange-page="History">Trade history</button></nav><div data-exchange-research></div></section></div>';
       const input = host.querySelector('[data-exchange-search]');
       const select = host.querySelector('[data-exchange-filter]');
       const quantity = host.querySelector('[data-exchange-quantity]');
       input.value = search;
       select.value = filter;
+      const sorting=host.querySelector('[data-exchange-sort]');sorting.value=sort;sorting.addEventListener('change',()=>{sort=sorting.value;refresh(host);});
       input.addEventListener('input', () => {
         search = input.value;
         refresh(host);
@@ -222,6 +224,8 @@ const FrontierExchange = (() => {
         if (window.frontierPaused) return;
         const button = event.target.closest('button');
         if (!button) return;
+        if(button.dataset.exchangePage){page=button.dataset.exchangePage;refresh(host);return;}
+        if(button.dataset.exchangeQty){quantity.value=String(button.dataset.exchangeQty==='owned'?Math.max(1,Math.min(MAX_BUY,api.own(selected))):Number(button.dataset.exchangeQty));refresh(host);return;}
         if (button.dataset.exchangeItem) {
           const item = button.dataset.exchangeItem;
           if (!isItem(api.base, item)) return;
@@ -348,7 +352,7 @@ const FrontierExchange = (() => {
       const key = JSON.stringify([
         selected,
         search,
-        filter,
+        filter, page, sort,
         state.loc,
         state.credits,
         state.prices,
@@ -368,6 +372,7 @@ const FrontierExchange = (() => {
           item.toLowerCase().includes(search.trim().toLowerCase()) &&
           (filter === 'All' || (filter === 'Owned' ? api.own(item) > 0 : category(item) === filter)),
       );
+      matching.sort((a,b)=>sort==='Price'?api.price(a)-api.price(b):sort==='Stock'?api.own(b)-api.own(a):a.localeCompare(b));
       const list = host.querySelector('[data-exchange-list]');
       const listHtml =
         matching
@@ -389,7 +394,7 @@ const FrontierExchange = (() => {
           )
           .join('') || '<p>No matching items.</p>';
       if (list.innerHTML !== listHtml && list.dataset.list !== listHtml) {
-        list.innerHTML = listHtml;
+        const scroll=list.scrollTop;list.innerHTML = listHtml;list.scrollTop=scroll;
         list.dataset.list = listHtml;
         if (oldFocus)
           [...list.querySelectorAll('button')]
@@ -411,7 +416,7 @@ const FrontierExchange = (() => {
         cr(ask) +
         '</dd></div><div><dt>Bid</dt><dd>' +
         cr(bid) +
-        '</dd></div></dl>' + (api.shipViewerButton?.(selected) || '');
+        '</dd></div><div><dt>Spread</dt><dd>'+cr(ask-bid)+'</dd></div><div><dt>Local stock</dt><dd>'+nf.format(owned)+'</dd></div></dl>' + (api.shipViewerButton?.(selected) || '');
       if (quote.dataset.renderKey !== quoteHtml) {
         quote.innerHTML = quoteHtml;
         quote.dataset.renderKey = quoteHtml;
@@ -436,13 +441,15 @@ const FrontierExchange = (() => {
               cr(estimate.lastPrice) +
               ' per unit as the order fills.'
             : '';
-      host.querySelector('[data-exchange-research]').innerHTML = research(
+      host.querySelectorAll('[data-exchange-page]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.exchangePage===page)));
+      const researchHost=host.querySelector('[data-exchange-research]');researchHost.innerHTML = research(
         state.loc,
         bid,
         records,
         number,
         estimate,
       );
+      const sections=researchHost.querySelectorAll('.exchange-research');if(sections[0])sections[0].hidden=page==='History';if(sections[1])sections[1].hidden=page==='Regions';
     }
     return {
       refresh,

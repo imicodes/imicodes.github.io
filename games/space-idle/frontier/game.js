@@ -2527,6 +2527,7 @@ document.addEventListener('click', (e) => {
   if (a === 'preview') {
     previewShip = k;
     render();
+    const inspect = [...document.querySelectorAll('button[data-ship-viewer]')].find(b=>b.dataset.shipViewer===k);if(inspect)inspect.click();
     return;
   }
   if (a === 'marketselect') {
@@ -2786,13 +2787,13 @@ document.addEventListener('click', (e) => {
     if (encounterTypes[i] && (i < 3 || discoveries().includes(i))) {
       startBattle(sitePower(i), a === 'siteauto' && i < 3, i);
       render();
-      if (battle()) E('flight').parentElement.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (battle()) E('flightCombat').scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
   }
   if (a === 'fight' || a === 'autofight') {
     startBattle(+k, a === 'autofight');
     render();
-    if (battle()) E('flight').parentElement.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    if (battle()) E('flightCombat').scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
   if (a === 'tactic') {
     let j = battle();
@@ -3016,6 +3017,7 @@ function vessel(x, y, scale, enemy = false) {
 let fallbackLastFrame = -Infinity;
 function drawFlight(ms) {
   if (window.frontier3D) return;
+  if (!document.body.classList.contains('ambient')) {requestAnimationFrame(drawFlight);return;}
   if (document.hidden || ms - fallbackLastFrame < 1000 / Math.min(45, premium.fps || 60) - 1) {
     requestAnimationFrame(drawFlight);
     return;

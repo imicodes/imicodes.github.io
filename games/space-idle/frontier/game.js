@@ -128,6 +128,7 @@ Object.assign(base,{'Glacial Ice':12,'Nebula Gas':18,Coolant:25,'Reactive Gas':4
 Object.assign(modules,{'Ice Harvester':{slot:'High',ice:1},'Gas Harvester':{slot:'High',gas:1},'Mining Drone Bay':{slot:'High',mining:8},'Strip Miner':{slot:'High',mining:15}});
 Object.assign(recipes,{'Ice Harvester':[{Laser:2,Circuit:2},60,900],'Gas Harvester':[{Engine:1,Circuit:3},70,1000],'Mining Drone Bay':[{Engine:1,Circuit:2},50,800],'Strip Miner':[{Laser:3,Hull:2},80,1200],'Cryogenic Cell':[{Coolant:8,Circuit:1},45,600],'Reactive Catalyst':[{ 'Reactive Gas':6,Cobalt:4},45,650]});
 Object.assign(base,{'Cryogenic Cell':350,'Reactive Catalyst':450});
+for(const k of Object.keys(ores))base['Compressed '+k]=base[k]*10;
 const slotCounts = {
   Shuttle: [1, 1, 1],
   Prospector: [2, 2, 3],
@@ -651,10 +652,28 @@ function harvestRequirement(k){
  const h=harvestResources[k];
  return h&&!bonus(h.key)?'Requires '+h.module:'';
 }
+const miningHoldBonus={Prospector:180,'Mining Frigate':120,'Mining Barge':600,Exhumer:900,Orca:1800};
+function oreHoldCapacity(ship=s.ship){return miningHoldBonus[ship]||0;}
+function oreHoldUsed(){return Object.entries(s.cargo).reduce((n,[k,v])=>n+(ores[k]?v:0),0);}
+function miningFreeSpace(){return Math.max(0,Math.max(0,capacity()-(cargo()-oreHoldUsed()))+oreHoldCapacity()-oreHoldUsed());}
+function miningFleetMultiplier(ship,skills,pilots,loc){
+ const hull=({Prospector:1.05,'Mining Frigate':1.1,'Mining Barge':1.15,Exhumer:1.2,Orca:1.15})[ship]||1;
+ const support=ship==='Orca'?Math.min(.25,pilots.filter(p=>p.job==='mine'&&p.loc===loc).length*.05):0;
+ return hull*(1+support);
+}
+function compressOre(k,reverse=false){
+ if(!s.docked||!ores[k])return;
+ const packed='Compressed '+k;
+ const count=reverse?own(packed):Math.floor(own(k)/10);
+ if(!count)return;
+ add(reverse?packed:k,-count*(reverse?1:10));
+ add(reverse?k:packed,count*(reverse?10:1));
+ note((reverse?'Decompressed ':'Compressed ')+k);
+}
 function harvestYield(k){
  const h=harvestResources[k];
  const power=h?bonus(h.key)*12:ships[s.ship][0]+bonus('mining');
- return Math.floor(power*(1+s.skills.Mining*.15)*oreGrade(s.loc,k).multiplier);
+ return Math.floor(power*(1+s.skills.Mining*.15)*oreGrade(s.loc,k).multiplier*miningFleetMultiplier(s.ship,s.skills,world.pilots,s.loc));
 }
 function depositCapacity(loc,ore){
  const rarity=Math.max(0,Object.keys(ores).indexOf(ore));
@@ -681,7 +700,7 @@ function depositLabel(ore){
 function canMine(k) {
   return (
     !s.docked &&
-    cargo() < capacity() &&
+    miningFreeSpace()>0 &&
     localHarvestResources().includes(k) &&
     !harvestRequirement(k) &&
     depositInfo(k).remaining > 0 &&
@@ -700,7 +719,7 @@ function finish(j, now) {
   if (j.type === 'mining') {
     const continuous = s.auto === j.item && canMine(j.item);
     const available=depositInfo(j.item,now).remaining;
-    const result = miningCatchUp(now, j.end, j.amount, Math.min(capacity() - cargo(),available), continuous);
+    const result = miningCatchUp(now, j.end, j.amount, Math.min(miningFreeSpace(),available), continuous);
     if(result.amount>0)consumeDeposit(j.item,result.amount,now);
     if (result.cycles) {
       add(j.item, result.amount);
@@ -716,7 +735,7 @@ function finish(j, now) {
     }
     if (result.next !== null && depositInfo(j.item,now).remaining>0) mining(j.item, result.next);
     else {
-      if (s.auto && cargo() >= capacity()) note('Cargo hold full — auto-mining stopped');
+      if (s.auto && miningFreeSpace()<=0) note('Mining holds full — auto-mining stopped');
       else if(s.auto && depositInfo(j.item,now).remaining===0)note('Deposit depleted — survey another belt or wait for regeneration');
       s.auto = null;
     }
@@ -1969,7 +1988,7 @@ let previewShip = null;
 function miningHeader() {
   let rate = Math.floor((ships[s.ship][0] + bonus('mining')) * (1 + s.skills.Mining * 0.15));
   return (
-    '<div class="panel"><h2>' +
+    '<div class="panel"><h2>Industrial mining operations</h2><p>Dedicated ore hold: '+Math.min(oreHoldUsed(),oreHoldCapacity())+' / '+oreHoldCapacity()+' · Extraction space remaining: '+miningFreeSpace()+' · Hull/fleet yield multiplier: '+miningFleetMultiplier(s.ship,s.skills,world.pilots,s.loc).toFixed(2)+'×</p><h2>' +
     rate +
     ' ore / cycle</h2><progress max="' +
     capacity() +
@@ -2179,7 +2198,7 @@ function render() {
             k,
             own(k) + ' available · 10 ore → ' + v + ' ' + m,
             button('Refine 10', 'refine:' + k, own(k) < 10) +
-              button('Refine all', 'refineall:' + k, own(k) < 10),
+              button('Refine all', 'refineall:' + k, own(k) < 10)+button('Compress 10:1','compress:'+k,!s.docked||own(k)<10)+button('Decompress ('+own('Compressed '+k)+')','decompress:'+k,!s.docked||!own('Compressed '+k)),
           ),
         )
         .join('') +
@@ -2474,6 +2493,7 @@ document.addEventListener('click', (e) => {
     }
   }
   if (a === 'stop') s.auto = null;
+  if(a==='compress'||a==='decompress')compressOre(k,a==='decompress');
   if (a === 'refine' || a === 'refineall') {
     let q = a === 'refine' ? 1 : Math.floor(own(k) / 10);
     if (q > 0 && own(k) >= q * 10) {

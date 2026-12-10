@@ -133,6 +133,8 @@ const inventionTargets={'Mining Array':'Mining Array II','Pulse Cannon':'Pulse C
 Object.assign(modules,{'Mining Array II':{slot:'High',mining:12},'Pulse Cannon II':{slot:'High',combat:32},'Shield Booster II':{slot:'Medium',combat:18,defence:24}});
 Object.assign(recipes,{'Mining Array II':[{'Mining Array':1,'Cryogenic Cell':2,Circuit:3},100,1800],'Pulse Cannon II':[{'Pulse Cannon':1,'Reactive Catalyst':2,Laser:2},120,2200],'Shield Booster II':[{'Shield Booster':1,'Cryogenic Cell':2,Shield:2},120,2200]});
 Object.assign(base,{'Mining Array II':2400,'Pulse Cannon II':3200,'Shield Booster II':3400});
+Object.assign(recipes,{'Quantum Processor':[{Circuit:4,'Ancient Data':1},120,1800],'Advanced Alloy':[{Iron:30,Iridium:4,'Reactive Catalyst':1},90,1200],'Fusion Reactor':[{Engine:3,'Cryogenic Cell':2,'Quantum Processor':1},180,2500]});
+Object.assign(base,{'Quantum Processor':1600,'Advanced Alloy':900,'Fusion Reactor':4200});
 const slotCounts = {
   Shuttle: [1, 1, 1],
   Prospector: [2, 2, 3],
@@ -1663,13 +1665,17 @@ function sellNpcCopy(k){
  const b=blueprintCopies(k)[0];if(!s.docked||!b||inventionOnly(k))return;
  b.runs--;s.credits+=npcCopyPrice(k,false);s.blueprintCopies=s.blueprintCopies.filter(x=>x.runs>0);note('Sold one blueprint run to NPC broker');
 }
+function industryShoppingUI(k){
+ const p=productionPlan(k,batchQty(k));
+ return '<h3>Production planning</h3><p>'+p.steps.length+' steps · '+p.blueprints.length+' missing originals</p>'+Object.entries(p.missing).map(([m,v])=>'<p>'+m+' × '+v+' · '+Object.entries(s.stations).filter(([loc,st])=>String(loc)!==String(s.loc)&&(st.items[m]||0)>0).map(([loc,st])=>systems[loc][0]+': '+st.items[m]).join(' · ')+'</p>').join('')+button('Queue complete production chain','pqueue:'+k,!s.docked||p.blueprints.length>0||Object.keys(p.missing).length>0);
+}
 function industryCommandUI(){
  const keys=Object.keys(recipes),k=keys.includes(industrySelected)?industrySelected:keys[0],b=s.bp[k],copies=blueprintCopies(k),cp=copies[0],runs=copies.reduce((n,x)=>n+x.runs,0);
  const materials=b?batchReq(k):cp?copyRequirements(k,cp,1):recipes[k][0],q=b?batchQty(k):1;
  const quote=facilityQuote(k,materials,b?buildTime(k,q):recipes[k][1]);
  const active=s.jobs.filter(j=>['build','research','copy','invention'].includes(j.type));
  const nav='<section class="panel"><h2>Industry command centre</h2><p>'+localFacility().name+' · '+Object.keys(s.bp).length+' originals · '+(s.blueprintCopies||[]).reduce((n,x)=>n+x.runs,0)+' copy runs · '+active.length+' active jobs · '+industrySlotLimit()+' direct build slots</p><div class="industry-toolbar">'+industryPages.map(p=>'<button data-a="industrypage:'+p+'" class="'+(industryPage===p?'active':'')+'">'+p+'</button>').join('')+'</div></section>';
- if(industryPage==='Facilities')return nav+facilityUI()+'<section class="panel"><h3>Industrial training</h3><p>Mass Production level '+(s.skills['Mass Production']||0)+' · one additional direct build slot per two levels (maximum three slots).</p>'+button('Train Mass Production','train:Mass Production',(s.skills['Mass Production']||0)>=5)+'</section>';
+ if(industryPage==='Facilities')return nav+facilityUI()+'<section class="panel"><h3>Industrial training</h3><p>Mass Production level '+(s.skills['Mass Production']||0)+' · one additional direct build slot per two levels (maximum four slots).</p>'+button('Train Mass Production','train:Mass Production',(s.skills['Mass Production']||0)>=6)+'</section>';
  if(industryPage==='Jobs')return nav+productionPanel()+blueprintLabUI()+'<section class="panel"><h2>Active jobs</h2>'+active.map(j=>'<p>'+j.item+' · '+j.type+' · '+Math.max(0,Math.ceil((j.end-Date.now())/1000))+'s remaining</p>').join('')+'<h3>Recent completed jobs</h3>'+(s.industryHistory||[]).slice(0,20).map(j=>'<p>'+j.item+' × '+j.quantity+' · '+new Date(j.at).toLocaleString()+'</p>').join('')+'</section>';
  if(industryPage==='Overview')return nav+productionPanel()+blueprintLabUI()+facilityUI();
  const picker='<section class="panel"><h3>Product selection</h3><div class="industry-toolbar">'+['All','Owned','Ships','Equipment','Components','Capital parts','Consumables'].map(x=>button(x,'industryfilter:'+x)).join('')+'</div><input id="industrySearch" placeholder="Search products" maxlength="80"><div style="max-height:220px;overflow:auto;display:flex;flex-wrap:wrap;gap:6px">'+keys.filter(x=>(industryFilter==='All'||industryFilter==='Owned'&&(s.bp[x]||blueprintCopies(x).length)||industryCategory(x)===industryFilter)&&x.toLowerCase().includes(industrySearch.toLowerCase())).map(x=>'<button class="'+(x===k?'active':'')+'" data-a="industryselect:'+x+'">'+x+'</button>').join('')+'</div></section>';
@@ -1680,7 +1686,7 @@ function industryCommandUI(){
  if(industryPage==='Invention')body+=inventionTargets[k]?'<p>Consumes one researched copy run, Ancient Data, Recovered Technology and 500 CR.</p>'+button('Invent '+inventionTargets[k]+' · '+Math.round(inventionChance(qualifiedInventionCopy(k)?.me||0,qualifiedInventionCopy(k)?.te||0)*100)+'%','invent:'+k,!inventionReady(k)):'<p>No invention path for this product.</p>';
  if(industryPage==='Manufacture'||industryPage==='Profits'){
  body+='<p>Batch × '+q+' · '+quote.seconds+'s · installation '+quote.fee+' CR</p>'+Object.entries(materials).map(([m,v])=>'<p class="'+(own(m)>=v?'industry-ready':'industry-missing')+'">'+m+' · '+own(m)+' / '+v+'</p>').join('')+'<p>Base material value '+quote.cost+' CR · estimated regional sale '+Math.floor(price(k)*.8)*q+' CR · estimated margin '+(Math.floor(price(k)*.8)*q-quote.cost-quote.fee)+' CR (excludes blueprint and market fees)</p>';
- if(industryPage==='Manufacture')body+=(b?button('Manufacture × '+q,'build:'+k,!s.docked||!has(materials)||directBuildBusy()||productionActive()||s.credits<quote.fee):'')+(cp?button('Manufacture from copy','copybuild:'+k,!s.docked||directBuildBusy()||productionActive()||!has(copyRequirements(k,cp,1))):'')+button('Open production tree','tree:'+k)+ (ships[k]?button('Ship information','shipinfo:'+k):'');
+ if(industryPage==='Manufacture')body+=button('− batch','treeminus:'+k,!b)+button('+ batch','treeplus:'+k,!b)+(b?button('Manufacture × '+q,'build:'+k,!s.docked||!has(materials)||directBuildBusy()||productionActive()||s.credits<quote.fee):'')+(cp?button('Manufacture from copy','copybuild:'+k,!s.docked||directBuildBusy()||productionActive()||!has(copyRequirements(k,cp,1))):'')+button('Open production tree','tree:'+k)+(b?industryShoppingUI(k):'')+ (ships[k]?button('Ship information','shipinfo:'+k):'');
  }
  return nav+picker+body+'</section>';
 }

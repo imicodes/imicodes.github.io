@@ -2187,6 +2187,16 @@ function quartersUI() {
 }
 let previewShip = null;
 
+let refineryStockOnly=false;
+function extractionTerminal(){
+ const job=s.jobs.find(j=>j.type==='mining'),hold=oreHoldCapacity(),ore=oreHoldUsed(),general=Math.max(0,cargo()-Math.min(ore,hold));
+ const rows=localHarvestResources().map(k=>{const d=depositInfo(k),yieldPerCycle=harvestYield(k),blocked=harvestRequirement(k),disabled=!canMine(k)||busy('mining');return [itemIcon(k)+k+'<small>'+(harvestResources[k]?'Harvesting site':oreGrade(s.loc,k).name)+'</small>',n(d.remaining)+' / '+n(d.max)+icProgress(d.remaining,d.max),n(yieldPerCycle)+' / cycle<small>'+n(Math.round(yieldPerCycle*60000/miningCycleMs))+'/min theoretical</small>',n(s.cargo[k]||0),button(blocked||'Mine','mine:'+k,disabled)+button('Auto mine','auto:'+k,disabled)];});
+ return '<section class="os-heading"><small>INDUSTRY / RESOURCE EXTRACTION</small><h2>Mining terminal</h2><p>'+sys()[0]+' · '+s.ship+' · Deposits regenerate over time</p></section><div class="os-metrics">'+icMetric('EXTRACTION SPACE',n(miningFreeSpace()))+icMetric('FLEET MULTIPLIER',miningFleetMultiplier(s.ship,s.skills,world.pilots,s.loc).toFixed(2)+'×')+icMetric('AUTOMATION',s.auto||'Inactive')+'</div><div class="resource-holds"><section class="panel"><h3>General cargo allocation</h3><p>'+n(general)+' / '+n(capacity())+'</p>'+icProgress(general,capacity())+'</section><section class="panel"><h3>Dedicated ore hold</h3><p>'+n(Math.min(ore,hold))+' / '+n(hold)+'</p>'+(hold?icProgress(Math.min(ore,hold),hold):'<p>No dedicated hold on this hull.</p>')+'</section></div><section class="panel"><h3>Extraction control</h3><p>'+(job?job.item+' · '+Math.max(0,Math.ceil((job.end-Date.now())/1000))+'s remaining · '+n(job.amount)+' planned units':'No extraction cycle active')+'</p>'+button('Stop automation','stop',!s.auto)+'</section><section class="panel"><h3>Local resource deposits</h3>'+osTable(['Resource','Deposit remaining','Yield','Cargo','Actions'],rows)+'</section>';
+}
+function refineryTerminal(){
+ const entries=Object.entries(ores),visible=entries.filter(([k])=>!refineryStockOnly||own(k)>0||own('Compressed '+k)>0);
+ return '<section class="os-heading"><small>INDUSTRY / MATERIAL PROCESSING</small><h2>Refining terminal</h2><p>'+stationNames[s.loc]+' · Station inventory</p></section><div class="os-metrics">'+icMetric('RAW STOCK',n(entries.reduce((a,[k])=>a+own(k),0)))+icMetric('COMPRESSED STOCK',n(entries.reduce((a,[k])=>a+own('Compressed '+k),0)))+icMetric('AVAILABLE BATCHES',n(entries.reduce((a,[k])=>a+Math.floor(own(k)/10),0)))+'</div><section class="panel"><h3>Material processing</h3>'+button(refineryStockOnly?'Show all resources':'Show stocked resources','refstock')+osTable(['Input / Stock','Conversion','Output preview','Refining','Compression'],visible.map(([k,[m,v]])=>{const qty=own(k),packed=own('Compressed '+k),batches=Math.floor(qty/10);return [itemIcon(k)+k+'<small>'+n(qty)+' raw · '+n(packed)+' compressed</small>','<div class="resource-conversion">10 → '+v+' '+itemIcon(m)+m+'</div>',n(batches*v)+' '+m+'<small>'+n(qty%10)+' raw remainder</small>',button('Refine 10','refine:'+k,!s.docked||!batches)+button('Refine all','refineall:'+k,!s.docked||!batches),button('Compress '+n(batches*10),'compress:'+k,!s.docked||!batches)+button('Decompress '+n(packed),'decompress:'+k,!s.docked||!packed)];}))+'</section><p>Preview uses the existing 10-unit refining batches. Compression is 10:1; decompress before refining.</p>';
+}
 function miningHeader() {
   let rate = harvestYield(sys()[4][0]);
   return (
@@ -2335,40 +2345,8 @@ function render() {
   if (tab === 'Galaxy') out = FrontierGalaxy.markup;
   if (tab === 'Station') out = inventoryTerminal();
   if (tab === 'Fitting') out = fittingTerminal();
-  if (tab === 'Mining')
-    out =
-      miningHeader() +
-      '<div class="grid">' +
-      localHarvestResources()
-        .map((k) =>
-          card(
-            k,
-            depositLabel(k) + ' · ' + harvestYield(k) + ' units per 8s' + (harvestRequirement(k)?' · '+harvestRequirement(k):''),
-            button(harvestRequirement(k)||'Mine', 'mine:' + k, !canMine(k)||busy('mining')) +
-              button(
-                'Auto mine',
-                'auto:' + k,
-                busy('mining') || busy('travel') || cargo() >= capacity(),
-              ),
-          ),
-        )
-        .join('') +
-      '</div>' +
-      button('Stop automation', 'stop');
-  if (tab === 'Refinery')
-    out =
-      '<div class="grid">' +
-      Object.entries(ores)
-        .map(([k, [m, v]]) =>
-          card(
-            k,
-            own(k) + ' available · 10 ore → ' + v + ' ' + m,
-            button('Refine 10', 'refine:' + k, own(k) < 10) +
-              button('Refine all', 'refineall:' + k, own(k) < 10)+button('Compress 10:1','compress:'+k,!s.docked||own(k)<10)+button('Decompress ('+own('Compressed '+k)+')','decompress:'+k,!s.docked||!own('Compressed '+k)),
-          ),
-        )
-        .join('') +
-      '</div>';
+  if (tab === 'Mining') out = extractionTerminal();
+  if (tab === 'Refinery') out = refineryTerminal();
   if (tab === 'Industry') out = industryUI();
   if (tab === 'Market') out = '<section id="exchangeV5" class="exchange-v5"></section>';
   if (tab === 'Hangar') out = fleetTerminal();
@@ -2440,6 +2418,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   let [a, k] = b.dataset.a.split(':');
+  if(a==='refstock'){refineryStockOnly=!refineryStockOnly;render();return;}
   if(a==='slotpick'){openSlotPicker(k);return;}
   if(a==='slotclose'){E('slotPicker').close();return;}
   if(a==='slotequip'||a==='slotremove'){

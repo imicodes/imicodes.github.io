@@ -755,6 +755,7 @@ function finish(j, now) {
     let st = s.stations[j.station] || (s.stations[j.station] = { items: {}, ships: {} });
     const q = j.quantity || 1;
     st.items[j.item] = (st.items[j.item] || 0) + q;
+    (s.industryHistory||=[]).unshift({item:j.item,quantity:q,at:j.end,station:j.station});s.industryHistory=s.industryHistory.slice(0,100);
     s.xp += Math.max(1, Math.ceil(q * 2));
     note('Manufactured ' + q + ' × ' + j.item);
   }
@@ -1607,12 +1608,12 @@ function upgradeFacility(){
 }
 function inventionChance(me,te){return Math.min(.85,.4+.045*(me+te));}
 function labBusy(){return ['research','copy','invention'].some(k=>busy(k));}
-function inventionReady(k){return s.docked&&inventionTargets[k]&&s.bp[k]?.me>=2&&s.bp[k]?.te>=2&&!labBusy()&&s.credits>=500&&has({'Ancient Data':1,'Recovered Technology':1});}
+function inventionReady(k){return s.docked&&inventionTargets[k]&&blueprintCopies(k)[0]?.me>=2&&blueprintCopies(k)[0]?.te>=2&&!labBusy()&&s.credits>=500&&has({'Ancient Data':1,'Recovered Technology':1});}
 function startInvention(k){
  if(!inventionReady(k))return;
- const target=inventionTargets[k],b=s.bp[k];
+ const target=inventionTargets[k],b=blueprintCopies(k)[0];
  if(queue('invention',target,Math.ceil(90*localFacility().labFactor),{success:Math.random()<inventionChance(b.me,b.te),runs:3})){
-  pay({'Ancient Data':1,'Recovered Technology':1});s.credits-=500;note('Invention started: '+target);
+  b.runs--;s.blueprintCopies=s.blueprintCopies.filter(x=>x.runs>0);pay({'Ancient Data':1,'Recovered Technology':1});s.credits-=500;note('Invention started: '+target);
  }
 }
 function inventionOnly(k){return Object.values(inventionTargets).includes(k);}
@@ -1648,7 +1649,40 @@ function blueprintLabUI(){
  const jobs=s.jobs.filter(j=>j.type==='research'||j.type==='copy'||j.type==='invention');
  return '<section class="panel"><h2>Blueprint laboratory</h2><p>Originals have unlimited runs. Standard copies contain five runs; invented Tier II copies contain three. Invention requires ME 2, TE 2, 500 CR, Ancient Data and Recovered Technology.</p>'+jobs.map(j=>'<p>'+j.item+' · '+j.type+' · '+Math.max(0,Math.ceil((j.end-Date.now())/1000))+'s</p>').join('')+'<p>'+ (s.blueprintCopies||[]).reduce((n,b)=>n+b.runs,0)+' copy runs available</p></section>';
 }
-function industryUI() {
+let industryPage='Manufacture',industrySelected='';
+const industryPages=['Overview','Blueprints','Manufacture','Research','Copying','Invention','Jobs','Facilities','Profits'];
+function npcCopyPrice(k,buy){return Math.max(1,Math.ceil(recipes[k][2]*(buy?.22:.035)));}
+function buyNpcCopy(k){
+ if(!s.docked||!recipes[k]||inventionOnly(k)||s.credits<npcCopyPrice(k,true))return;
+ s.credits-=npcCopyPrice(k,true);(s.blueprintCopies||=[]).push({item:k,me:0,te:0,runs:1});note('Purchased one-run NPC blueprint copy');
+}
+function sellNpcCopy(k){
+ const b=blueprintCopies(k)[0];if(!s.docked||!b||inventionOnly(k))return;
+ b.runs--;s.credits+=npcCopyPrice(k,false);s.blueprintCopies=s.blueprintCopies.filter(x=>x.runs>0);note('Sold one blueprint run to NPC broker');
+}
+function industryCommandUI(){
+ const keys=Object.keys(recipes),k=keys.includes(industrySelected)?industrySelected:keys[0],b=s.bp[k],copies=blueprintCopies(k),cp=copies[0],runs=copies.reduce((n,x)=>n+x.runs,0);
+ const materials=b?batchReq(k):cp?copyRequirements(k,cp,1):recipes[k][0],q=b?batchQty(k):1;
+ const quote=facilityQuote(k,materials,b?buildTime(k,q):recipes[k][1]);
+ const active=s.jobs.filter(j=>['build','research','copy','invention'].includes(j.type));
+ const nav='<section class="panel"><h2>Industry command centre</h2><p>'+localFacility().name+' · '+Object.keys(s.bp).length+' originals · '+(s.blueprintCopies||[]).reduce((n,x)=>n+x.runs,0)+' copy runs · '+active.length+' active jobs</p><div class="industry-toolbar">'+industryPages.map(p=>'<button data-a="industrypage:'+p+'" class="'+(industryPage===p?'active':'')+'">'+p+'</button>').join('')+'</div></section>';
+ if(industryPage==='Facilities')return nav+facilityUI();
+ if(industryPage==='Jobs')return nav+productionPanel()+blueprintLabUI()+'<section class="panel"><h2>Active jobs</h2>'+active.map(j=>'<p>'+j.item+' · '+j.type+' · '+Math.max(0,Math.ceil((j.end-Date.now())/1000))+'s remaining</p>').join('')+'<h3>Recent completed jobs</h3>'+(s.industryHistory||[]).slice(0,20).map(j=>'<p>'+j.item+' × '+j.quantity+' · '+new Date(j.at).toLocaleString()+'</p>').join('')+'</section>';
+ if(industryPage==='Overview')return nav+productionPanel()+blueprintLabUI()+facilityUI();
+ const picker='<section class="panel"><h3>Product selection</h3><div class="industry-toolbar">'+['All','Owned','Ships','Equipment','Components','Capital parts','Consumables'].map(x=>button(x,'industryfilter:'+x)).join('')+'</div><input id="industrySearch" placeholder="Search products" maxlength="80"><div style="max-height:220px;overflow:auto;display:flex;flex-wrap:wrap;gap:6px">'+keys.filter(x=>(industryFilter==='All'||industryFilter==='Owned'&&(s.bp[x]||blueprintCopies(x).length)||industryCategory(x)===industryFilter)&&x.toLowerCase().includes(industrySearch.toLowerCase())).map(x=>'<button class="'+(x===k?'active':'')+'" data-a="industryselect:'+x+'">'+x+'</button>').join('')+'</div></section>';
+ let body='<section class="panel"><h2>'+k+'</h2><p>'+(b?'Original · ME '+b.me+' · TE '+b.te:'No original')+' · '+runs+' copy runs</p>';
+ if(industryPage==='Blueprints')body+=(!b&&!inventionOnly(k)?button('Buy original · '+recipes[k][2]+' CR','bp:'+k,!s.docked||s.credits<recipes[k][2]):'')+(!inventionOnly(k)?button('Buy NPC copy · '+npcCopyPrice(k,true)+' CR','npcbpcbuy:'+k,!s.docked||s.credits<npcCopyPrice(k,true))+button('Sell one run to NPC · '+npcCopyPrice(k,false)+' CR','npcbpcsell:'+k,!s.docked||!cp):'')+copies.map(x=>'<p>Copy · ME '+x.me+' · TE '+x.te+' · '+x.runs+' runs</p>').join('');
+ if(industryPage==='Research')body+=b?['me','te'].map(f=>button('Research '+f.toUpperCase()+' · '+researchQuote(k,f).cost+' CR · '+researchQuote(k,f).seconds+'s',f+':'+k,!s.docked||b[f]>=5||labBusy()||s.credits<researchQuote(k,f).cost)).join(''):'<p>Purchase an original first.</p>';
+ if(industryPage==='Copying')body+=b?button('Create five-run copy · '+blueprintCopyQuote(k).cost+' CR','bpcopy:'+k,!s.docked||labBusy()||s.credits<blueprintCopyQuote(k).cost)+'<p>Sell runs to the NPC broker or consume them in invention.</p>':'<p>Original required.</p>';
+ if(industryPage==='Invention')body+=inventionTargets[k]?'<p>Consumes one researched copy run, Ancient Data, Recovered Technology and 500 CR.</p>'+button('Invent '+inventionTargets[k]+' · '+Math.round(inventionChance(cp?.me||0,cp?.te||0)*100)+'%','invent:'+k,!inventionReady(k)):'<p>No invention path for this product.</p>';
+ if(industryPage==='Manufacture'||industryPage==='Profits'){
+ body+='<p>Batch × '+q+' · '+quote.seconds+'s · installation '+quote.fee+' CR</p>'+Object.entries(materials).map(([m,v])=>'<p class="'+(own(m)>=v?'industry-ready':'industry-missing')+'">'+m+' · '+own(m)+' / '+v+'</p>').join('')+'<p>Base material value '+quote.cost+' CR · estimated regional sale '+Math.floor(price(k)*.8)*q+' CR · estimated margin '+(Math.floor(price(k)*.8)*q-quote.cost-quote.fee)+' CR (excludes blueprint and market fees)</p>';
+ if(industryPage==='Manufacture')body+=(b?button('Manufacture × '+q,'build:'+k,!s.docked||!has(materials)||busy('build')||productionActive()||s.credits<quote.fee):'')+(cp?button('Manufacture from copy','copybuild:'+k,!s.docked||busy('build')||productionActive()||!has(copyRequirements(k,cp,1))):'')+button('Open production tree','tree:'+k)+ (ships[k]?button('Ship information','shipinfo:'+k):'');
+ }
+ return nav+picker+body+'</section>';
+}
+function industryUI() { return industryCommandUI(); }
+function legacyIndustryUI() {
   let keys = Object.keys(recipes).filter(
     (k) =>
       (industryFilter === 'All' ||
@@ -2386,6 +2420,10 @@ document.addEventListener('click', (e) => {
     render();
     return;
   }
+  if(a==='industrypage'&&industryPages.includes(k)){industryPage=k;render();return;}
+  if(a==='industryselect'&&recipes[k]){industrySelected=k;render();return;}
+  if(a==='npcbpcbuy')buyNpcCopy(k);
+  if(a==='npcbpcsell')sellNpcCopy(k);
   if (a === 'industryfilter') {
     industryFilter = k;
     render();

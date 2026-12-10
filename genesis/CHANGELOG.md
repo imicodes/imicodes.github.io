@@ -67,3 +67,9 @@
 - Added persistent limit buy/sell orders with immediate cash or goods escrow, cancellation, partial fills, price-time matching at the older order price, and buyer price improvement refunds. Matching runs each simulation tick, including offline catch-up. Currency accounting includes escrow; liquidation cancels orders before transferring assets.
 - Added regression assertions for escrow, partial fills, cancellation and currency conservation. Tests added but not executed in this run.
 - Interim policy: 500 open orders maximum, 120 units per order, integer prices 1–100, no self-matching, no expiry. Orders are simulation API only; player UI and autonomous order placement are next. Browser and deployment unverified. Existing local save architecture and free hosting unchanged.
+
+
+## Standing order interface — 2026-12-10
+- Enterprise panels now expose commodity, quantity and limit price controls for buy/sell orders, remaining quantities, escrow and cancellation. Accepted orders attempt immediate matching and save locally; cancellation also saves immediately.
+- Existing spot trades remain available. Orders continue matching during simulation ticks and bounded offline catch-up.
+- Limitations: no autonomous procurement, order expiry or market-wide depth view yet. Browser and regression execution not verified in this batch. Next: autonomous procurement and supply offers, test matching and save reload, verify deployment.

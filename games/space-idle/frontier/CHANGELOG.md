@@ -1,3 +1,10 @@
+## v0.6.20 — Graphical ship fitting
+
+- Visual equipment banks, occupied and empty sockets, filtered module browser and local stock toggle.
+- Existing fitting budgets, simulator, ship inspection and performance statistics retained.
+- Responsive two-column workspace; no fitting mechanics or save changes.
+- JavaScript syntax checked; live browser verification pending.
+
 ## v0.6.19 — Industrial production networks
 
 - New Industry Networks tab with facility input/process/output diagrams, local stock shortages and nominal active material balances.

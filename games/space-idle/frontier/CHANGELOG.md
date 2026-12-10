@@ -1,3 +1,10 @@
+## v0.6.18 — Fleet and empire command
+
+- Owned ship registry across systems, separate catalogue and NPC pilot assignments.
+- Empire overview, regional holdings, facilities, freight and supply routes, with links to existing management controls.
+- Preserve existing local operations and docking requirements; view fleet while in space.
+- JavaScript syntax checked; live browser and gameplay regression pending.
+
 ## v0.6.17 — Unified command ribbon
 
 - Merge commander status and resource strip into sticky header with docking and commander shortcuts.

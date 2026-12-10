@@ -1,5 +1,11 @@
 # Frontier changelog
 
+## v0.2 — Ship training planner (2026-12-10)
+
+- Select a target ship in the technology tree to see missing skills, prerequisite order, training duration and additional credit cost.
+- Existing queued levels are included in the forecast; training remains manually queued.
+- Preview: automatic plan execution and browser verification remain outstanding.
+
 ## v0.1 — Fleet specialisation (2026-12-10)
 
 - Added seven ships: Assault Frigate, Battlecruiser, Mining Frigate, Exhumer, Freighter, Exploration Vessel and Carrier.

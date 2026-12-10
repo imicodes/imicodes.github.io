@@ -1,4 +1,4 @@
-import {create,migrate,enterprise,peerTrade,capitalize,totalCurrency,step,placeOrder,cancelOrder,matchOrders} from './sim.mjs';
+import {create,migrate,enterprise,peerTrade,capitalize,totalCurrency,step,placeOrder,cancelOrder,matchOrders,autonomousMarket} from './sim.mjs';
 const assert=(v,m)=>{if(!v)throw Error(m)};
 const s=migrate(create(42)), initial=totalCurrency(s);
 const a={type:'Sawmill',x:17,y:17,progress:100},b={type:'Workshop',x:18,y:17,progress:100};
@@ -35,3 +35,21 @@ assert(buyer.business.inventory.planks===3&&m.orders.length===1&&m.orders[0].n==
 assert(cancelOrder(m,ask)&&seller.business.inventory.planks===7,'cancel returns goods');
 assert(totalCurrency(m)===total,'market currency conserved');
 console.log('Genesis market regression passed');
+
+const z=migrate(create(42)),cash=totalCurrency(z);
+const supplier={type:'Sawmill',x:17,y:17,progress:100},customer={type:'Workshop',x:18,y:17,progress:100};
+z.buildings.push(supplier,customer);
+assert(enterprise(z,supplier,0)&&enterprise(z,customer,1),'auto firms');
+supplier.business.inventory.planks=10;
+autonomousMarket(z);
+assert(customer.business.inventory.planks===1,'automatic procurement');
+assert(totalCurrency(z)===cash,'automatic currency conservation');
+const count=z.orders.length;
+autonomousMarket(z);
+assert(z.orders.length<=count+2,'bounded automatic orders');
+z.tick=480;
+const expired=z.orders.map(o=>o.id);
+autonomousMarket(z);
+assert(z.orders.every(o=>!expired.includes(o.id)),'automatic expiry');
+assert(totalCurrency(z)===cash,'expiry conservation');
+console.log('Genesis autonomous market regression passed');

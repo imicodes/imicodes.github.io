@@ -1,3 +1,9 @@
+## v0.6.21 — Market trading terminal
+
+- Catalogue sorting by name, price and stock, quantity presets and bid/ask spread.
+- Dedicated regional comparison and executed trade history views; preserve catalogue scroll.
+- Existing quote and execution logic unchanged. Syntax checked; live browser verification pending.
+
 ## v0.6.20.1 — Interactive equipment slots
 
 - Click sockets to open compatible local modules, stock, bonuses and fitting requirements.

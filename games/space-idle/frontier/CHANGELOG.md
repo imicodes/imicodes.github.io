@@ -1,5 +1,11 @@
 # Frontier changelog
 
+## v0.4.1 — Combat automation and damage profiles (2026-12-10)
+
+- Four incoming damage types with layer-specific resistances.
+- Configurable automatic combat range, shield boost, armour repair, hull retreat and ammunition safety.
+- Three resistance checks passed; browser verification, outgoing typed damage and electronic warfare remain pending.
+
 ## v0.4 — Tactical combat foundations (2026-12-10)
 
 - Added range falloff and stance-based tracking for special weapon damage.

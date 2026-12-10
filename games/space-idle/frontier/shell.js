@@ -17,13 +17,14 @@
   const cameraInterval = 18000;
   const cameras = ['Current system', 'Orbital station', 'Planet approach', 'Mining belt'];
   const $menu = () => $('premiumMenu');
-  function update({ tab, system, credits, cargo, capacity, jobs, docked }) {
+  function update({ tab, ship, system, security, credits, cargo, capacity, jobs, docked }) {
     document.body.dataset.section = tab.toLowerCase();
     const values = [
-      system,
+      ship,
+      system + ' / ' + security,
       credits + ' CR',
       cargo + ' / ' + capacity,
-      jobs ? jobs + ' active' : docked ? 'Docked' : 'In orbit',
+      (docked ? 'Docked' : 'In space') + (jobs ? ' · ' + jobs + ' active' : ''),
     ];
     $('frontierResources')
       .querySelectorAll('strong')

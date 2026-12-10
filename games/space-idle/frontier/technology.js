@@ -1,6 +1,7 @@
 /* Research lattice over the existing training queue and saved skill levels. */
 const FrontierTechnology = (() => {
   const tracks = [
+    { name: 'Ship specialisation', tone: 'cyan', paths: [['Command','Industrial Command','Mining Vessels'], ['Command','Combat Vessels','Capital Command'], ['Command','Exploration Vessels']] },
     {
       name: 'Industrial systems',
       tone: 'amber',
@@ -28,6 +29,7 @@ const FrontierTechnology = (() => {
     },
   ];
   const prerequisites = {
+    'Industrial Command': 'Command', 'Mining Vessels': 'Industrial Command', 'Combat Vessels': 'Command', 'Capital Command': 'Combat Vessels', 'Exploration Vessels': 'Command',
     Industry: 'Mining',
     Science: 'Mining',
     Leadership: 'Command',
@@ -38,6 +40,7 @@ const FrontierTechnology = (() => {
     Drones: 'Gunnery',
   };
   const benefits = {
+    'Industrial Command': 'Unlocks specialised freight vessels.', 'Mining Vessels': 'Unlocks mining frigates and exhumers.', 'Combat Vessels': 'Unlocks assault frigates and battlecruisers.', 'Capital Command': 'Unlocks carriers.', 'Exploration Vessels': 'Unlocks dedicated exploration vessels.',
     Mining: 'Adds 15 percentage points to the mining yield multiplier per level.',
     Industry:
       'Reduces base manufacturing time by 3 percentage points per level, subject to the existing minimum duration.',
@@ -234,7 +237,7 @@ const FrontierTechnology = (() => {
                   ' <span>Level ' +
                   spec[6] +
                   ' · ' +
-                  (level >= spec[6] ? 'Unlocked' : 'Locked') +
+                  (api.shipRequirement ? (api.shipRequirement(name) || 'Unlocked') : (level >= spec[6] ? 'Unlocked' : 'Locked')) +
                   '</span></li>',
               )
               .join('')

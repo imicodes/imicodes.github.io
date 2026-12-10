@@ -1667,7 +1667,7 @@ function sellNpcCopy(k){
 }
 function industryShoppingUI(k){
  const p=productionPlan(k,batchQty(k));
- return '<h3>Production planning</h3><p>'+p.steps.length+' steps · '+p.blueprints.length+' missing originals</p>'+Object.entries(p.missing).map(([m,v])=>'<p>'+m+' × '+v+' · '+Object.entries(s.stations).filter(([loc,st])=>String(loc)!==String(s.loc)&&(st.items[m]||0)>0).map(([loc,st])=>systems[loc][0]+': '+st.items[m]).join(' · ')+'</p>').join('')+button('Queue complete production chain','pqueue:'+k,!s.docked||p.blueprints.length>0||Object.keys(p.missing).length>0);
+ return '<h3>Production planning</h3><p>'+p.steps.length+' steps · '+p.blueprints.length+' missing originals</p>'+Object.entries(p.missing).map(([m,v])=>'<p>'+m+' × '+v+' · '+Object.entries(s.stations).filter(([loc,st])=>systems[loc]&&String(loc)!==String(s.loc)&&(st.items?.[m]||0)>0).map(([loc,st])=>systems[loc][0]+': '+st.items[m]).join(' · ')+'</p>').join('')+button('Queue complete production chain','pqueue:'+k,!s.docked||s.jobs.some(j=>j.type==='build')||p.blueprints.length>0||Object.keys(p.missing).length>0);
 }
 function industryCommandUI(){
  const keys=Object.keys(recipes),k=keys.includes(industrySelected)?industrySelected:keys[0],b=s.bp[k],copies=blueprintCopies(k),cp=copies[0],runs=copies.reduce((n,x)=>n+x.runs,0);
@@ -2477,7 +2477,7 @@ document.addEventListener('click', (e) => {
     E('flightCombat').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     return;
   }
-  if (a === 'pqueue' && s.docked && recipes[k]) {
+  if (a === 'pqueue' && s.docked && recipes[k] && !s.jobs.some(j=>j.type==='build')) {
     const p = productionPlan(k, batchQty(k));
     if (!p.blueprints.length && !Object.keys(p.missing).length) {
       for (const [m, v] of Object.entries(p.reserved)) if (v) store().items[m] -= v;

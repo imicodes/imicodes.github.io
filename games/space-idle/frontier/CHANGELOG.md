@@ -1,3 +1,11 @@
+## v0.6.15 — Frontier Command OS
+
+- Live command overview with fleet, facilities, credits, victories and jobs.
+- Five navigation departments and shortcuts to existing gameplay.
+- Industrial graphite/cyan theme, workspace-first layout and production grid styling.
+- Preserve industry browser and dependency tree scroll during same-tab updates.
+- JavaScript syntax checked; browser visual and gameplay regression pending.
+
 ## v0.6.14 — Management-first layout
 
 - Hide permanent flight scene in both interface modes and expand gameplay workspace.

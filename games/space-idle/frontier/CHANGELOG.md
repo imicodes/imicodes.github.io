@@ -1,3 +1,10 @@
+## v0.6.23 — Mining and refining terminals
+
+- Resource deposit table, theoretical yield, hold allocation and active extraction cycle status.
+- Auto-mine availability uses existing canMine checks rather than raw cargo total.
+- Refinery stock filter, raw/compressed inventory, conversion output and remainder previews.
+- Existing extraction and processing mechanics unchanged; syntax checked, live browser verification pending.
+
 ## v0.6.22 — Tactical combat terminal
 
 - Encounter table with target, damage type, power, bounty and salvage.

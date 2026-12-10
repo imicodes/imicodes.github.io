@@ -1,5 +1,12 @@
 # Frontier changelog
 
+## v0.6.2 — Industrial facilities (2026-12-10)
+
+- Added four regional facility types and three local access upgrades.
+- Direct builds use installation fees and specialised production speed; research, copying and invention receive laboratory speed bonuses.
+- Copy margin estimates include installation fees. Existing production plans unchanged.
+- JavaScript syntax and facility profile checks passed; browser verification pending.
+
 ## v0.6.1 — Tier II invention (2026-12-10)
 
 - Added Mining Array II, Pulse Cannon II and Shield Booster II with invention-only three-run copies.

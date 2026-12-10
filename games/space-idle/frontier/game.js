@@ -112,6 +112,16 @@ Object.assign(base, {
   'Armour Repairer': 1100,
   'Missile Ammo': 20,
 });
+const electronicWarfare={
+ web:{name:'Stasis Webifier',cost:15,range:12,duration:5},
+ jam:{name:'Targeting Disruptor',cost:20,range:22,duration:4},
+ neut:{name:'Energy Neutraliser',cost:25,range:15,duration:5}
+};
+for(const [key,v] of Object.entries(electronicWarfare)){
+ modules[v.name]={slot:'Medium',[key]:1};
+ recipes[v.name]=[{Circuit:3,Shield:1},55,850];
+ base[v.name]=1400;
+}
 const slotCounts = {
   Shuttle: [1, 1, 1],
   Prospector: [2, 2, 3],
@@ -1057,6 +1067,25 @@ document.addEventListener('change',e=>{
  s.combatProfile={...combatProfile(),[k]:k==='ammo'?e.target.checked:Number(e.target.value)};
  save();render();
 });
+function ewAvailable(j,key){
+ const v=electronicWarfare[key];
+ return !!v&&bonus(key)>0&&j.cap>=v.cost&&j.range<=v.range&&!(j.ewCooldown?.[key]>j.round);
+}
+function activateEW(j,key){
+ if(!ewAvailable(j,key))return;
+ const v=electronicWarfare[key];
+ j.cap-=v.cost;
+ (j.ewUntil||={})[key]=j.round+v.duration;
+ (j.ewCooldown||={})[key]=j.round+12;
+ if(key==='neut')j.enemyCap=Math.max(0,(j.enemyCap??100)-45);
+ battleLog(j,v.name+' activated');
+}
+function enemyTypedHit(j,damage,type){
+ const target={shield:j.es,armour:j.ea,hull:j.eh};
+ const dealt=resistedHit(target,damage,typedResistance({},type));
+ j.es=target.shield;j.ea=target.armour;j.eh=target.hull;
+ return dealt;
+}
 function battleStep(now) {
   let j = battle();
   if (!j) return;
@@ -1068,6 +1097,8 @@ function battleStep(now) {
   j.next = now + 1000;
   j.end = now + 3600000;
   j.round++;
+  const ew=key=>(j.ewUntil?.[key]||0)>=j.round;
+  j.enemyCap=Math.min(100,(j.enemyCap??100)+ (ew('neut')?0:8));
   j.cool = Math.max(0, j.cool - 1);
   j.cap = Math.min(100, j.cap + 5 + bonus('energy') + s.skills.Engineering);
   const profile=combatProfile();
@@ -1091,7 +1122,7 @@ function battleStep(now) {
     1,
     Math.round(j.enemy * 0.19 * hit * (j.range > 18 ? 0.6 : 1) * (0.8 + Math.random() * 0.4)),
   );
-  if (i === 1 && j.round % 4 === 0) {
+  if (i === 1 && j.round % 4 === 0 && !ew('web')) {
     j.range = Math.max(2, j.range - 3);
     battleLog(j, 'Raider closes distance');
   }
@@ -1099,11 +1130,11 @@ function battleStep(now) {
     j.ea = Math.min(j.enemy * 2, j.ea + j.enemy * 0.5);
     battleLog(j, 'Enemy repairs armour');
   }
-  if (i === 3 && j.round % 5 === 0) {
+  if (i === 3 && j.round % 5 === 0 && !ew('web')) {
     j.range = Math.min(30, j.range + 4);
     battleLog(j, 'Smuggler attempts escape');
   }
-  if (i === 4 && j.round % 5 === 0) {
+  if (i === 4 && j.round % 5 === 0 && j.enemyCap>=30) {
     j.cap = Math.max(0, j.cap - 18);
     battleLog(j, 'Guardian drains capacitor');
   }
@@ -1119,6 +1150,9 @@ function battleStep(now) {
     }
   }
   const application=tacticalApplication(j);
+  if(ew('web'))for(const k of Object.keys(application))application[k]=Math.min(1,application[k]*1.25);
+  if(ew('jam'))d*=.55;
+  if(j.enemyCap<30)d*=.7;
   if (j.fire && j.cap >= 4) {
     let shot = Math.max(
       1,
@@ -1130,19 +1164,20 @@ function battleStep(now) {
           (0.8 + Math.random() * 0.4),
       ),
     );
-    if (bonus('laser')) shot += Math.round(bonus('laser') * 10 * (j.es > 0 ? 1.6 : 0.8) * application.laser);
-    if (bonus('rail')) shot += Math.round(bonus('rail') * 14 * application.rail);
-    if (bonus('drone')) shot += Math.round(bonus('drone') * (9 + s.skills.Drones) * application.drone);
+    let dealt=enemyTypedHit(j,shot,'Kinetic');
+    if (bonus('laser')) dealt += enemyTypedHit(j, Math.round(bonus('laser') * 10 * (j.es > 0 ? 1.6 : 0.8) * application.laser),'EM');
+    if (bonus('rail')) dealt += enemyTypedHit(j,Math.round(bonus('rail') * 14 * application.rail),'Kinetic');
+    if (bonus('drone')) dealt += enemyTypedHit(j,Math.round(bonus('drone') * (9 + s.skills.Drones) * application.drone),'Thermal');
     if (bonus('missile')) {
       let ammo = Math.min(own('Missile Ammo'), bonus('missile'));
       if (ammo) {
         add('Missile Ammo', -ammo);
-        shot += Math.round(ammo * (24 + s.skills.Missiles * 2) * application.missile);
+        dealt += enemyTypedHit(j,Math.round(ammo * (24 + s.skills.Missiles * 2) * application.missile),'Explosive');
         j.missileShot = Date.now();
       } else if (j.round % 5 === 1) battleLog(j, 'Missile ammunition depleted');
     }
     j.cap -= 4;
-    battleHit(j, ['es', 'ea', 'eh'], shot);
+    shot=Math.round(dealt*10)/10;
     j.playerShot = Date.now();
     j.playerDamage = shot;
     battleLog(j, 'Weapons hit −' + shot);
@@ -1163,6 +1198,7 @@ function battleStep(now) {
   if(j.auto){if(profile.retreat&&j.hull<j.max*.7*profile.retreat/100){endBattle(j,false,true);return;}if(profile.boost&&j.shield<j.max*profile.boost/100)battleAbility(j,'boost');if(profile.repair&&j.armour<j.max*.8*profile.repair/100)battleAbility(j,'repair');}
 }
 function battleAbility(j, a) {
+  if(electronicWarfare[a]){activateEW(j,a);return;}
   if (a === 'repair' && bonus('repair') && j.cap >= 20 && !j.cool) {
     j.cap -= 20;
     j.armour = Math.min(j.max * 0.8, j.armour + j.max * 0.25 * bonus('repair'));
@@ -1269,6 +1305,7 @@ function battleUI(j) {
     ' · Ability cooldown ' +
     j.cool +
     's</p>' +
+    '<p>Enemy capacitor: '+Math.round(j.enemyCap??100)+'% · Electronic warfare: '+Object.keys(electronicWarfare).filter(k=>(j.ewUntil?.[k]||0)>j.round).map(k=>electronicWarfare[k].name).join(', ')+'</p>'+Object.entries(electronicWarfare).filter(([k])=>bonus(k)).map(([k,v])=>button(v.name+' ('+v.cost+' cap)', 'tactic:'+k,!ewAvailable(j,k))).join('')+
     button(j.fire ? 'Cease fire' : 'Fire weapons', 'tactic:fire') +
     button('Shield boost', 'tactic:boost', j.cap < 25 || j.cool > 0) +
     button('Overload strike', 'tactic:burst', j.cap < 30 || j.cool > 0) +
@@ -1404,6 +1441,7 @@ function showShipInfo(k){
  E('shipInfoDialog').showModal();
 }
 const fittingResources = {
+ 'Stasis Webifier':[12,8], 'Targeting Disruptor':[18,10], 'Energy Neutraliser':[16,18],
  'Mining Array':[12,10], 'Pulse Cannon':[10,14], 'Shield Booster':[12,10], 'Cargo Expander':[5,3], 'Armour Plating':[6,12],
  'Beam Laser':[14,16], Railgun:[12,22], 'Missile Launcher':[18,20], 'Drone Bay':[16,12], 'Capacitor Bank':[8,10], Afterburner:[10,12], 'Armour Repairer':[12,16]
 };

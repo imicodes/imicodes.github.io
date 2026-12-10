@@ -73,3 +73,8 @@
 - Enterprise panels now expose commodity, quantity and limit price controls for buy/sell orders, remaining quantities, escrow and cancellation. Accepted orders attempt immediate matching and save locally; cancellation also saves immediately.
 - Existing spot trades remain available. Orders continue matching during simulation ticks and bounded offline catch-up.
 - Limitations: no autonomous procurement, order expiry or market-wide depth view yet. Browser and regression execution not verified in this batch. Next: autonomous procurement and supply offers, test matching and save reload, verify deployment.
+
+## Autonomous enterprise market — 2026-12-10
+- Daily private industry procurement targets four production batches of inputs and offers output surplus above two batches at the public reference price. Automatic orders retain at least five credits in available working capital at placement, avoid duplicate same-side commodity orders, and expire after two game days with escrow refunds. Manual orders do not expire. Existing public procurement remains a fallback.
+- Committed simulation and regression source executed together in a JavaScript harness (module export/import syntax stripped): 1,000-tick enterprise conservation, market partial fills, automatic procurement, expiry and conservation passed.
+- Limitations: fixed policy rather than profit forecasting, no player opt-out or market depth display yet; expiry is checked on daily market runs. Browser and deployment not verified. Next: market depth, automation controls, save round-trip tests and remaining specification systems.

@@ -1,3 +1,9 @@
+## v0.6.17 — Unified command ribbon
+
+- Merge commander status and resource strip into sticky header with docking and commander shortcuts.
+- Keep Account, Settings and Menu together on the right; remove classic game link and hide interface, navigation and visual-mode shortcuts while preserving renderer and existing handlers.
+- Responsive ribbon and workspace-first layout. JavaScript syntax checked; live browser verification pending.
+
 ## v0.6.16 — Asset terminal
 
 - Searchable inventory with cargo, local item and ship hangars, and all asset locations.

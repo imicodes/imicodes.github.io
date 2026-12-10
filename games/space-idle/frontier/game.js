@@ -1327,6 +1327,35 @@ function card(title, body, buttons = '') {
 let industryFilter = 'All',
   industrySearch = '',
   selectedTree = null;
+const shipGroups = {
+ 'Starter and multipurpose':['Shuttle'],
+ 'Mining and extraction':['Mining Frigate','Prospector','Mining Barge','Exhumer','Orca'],
+ 'Hauling and logistics':['Industrial Hauler','Freighter'],
+ 'Combat vessels':['Frigate','Assault Frigate','Destroyer','Sentinel','Cruiser','Battlecruiser','Battleship','Leviathan'],
+ 'Exploration':['Exploration Vessel'],
+ 'Capital vessels':['Carrier','Dreadnought','Titan']
+};
+function shipCategory(k){return Object.keys(shipGroups).find(g=>shipGroups[g].includes(k))||'Other ships';}
+function groupedCatalogue(keys, renderCard, gridClass){
+ const groups=[...Object.keys(shipGroups),'Other ships','Equipment','Components','Capital parts','Consumables'];
+ return groups.map(g=>{const members=keys.filter(k=>(ships[k]?shipCategory(k):industryCategory(k))===g);return members.length?'<section class="ship-category"><h3>'+g+' · '+members.length+'</h3><div class="'+gridClass+'">'+members.map(renderCard).join('')+'</div></section>':'';}).join('');
+}
+function showShipInfo(k){
+ if(!ships[k])return;
+ const v=ships[k], slots=slotCounts[k], recipe=recipes[k], spec=specialisedShips[k];
+ const role=shipCategory(k);
+ const description={
+ 'Starter and multipurpose':'General-purpose starter hull for learning basic operations.',
+ 'Mining and extraction':'Designed for ore extraction and cargo collection. Mining arrays improve yield.',
+ 'Hauling and logistics':'Large cargo capacity for transporting materials between stations.',
+ 'Combat vessels':'Designed for combat encounters; weapon and defensive fittings determine effectiveness.',
+ 'Exploration':'Suitable for survey operations and carrying recovered loot. Dedicated scan bonuses are not yet implemented.',
+ 'Capital vessels':'Large advanced hull with substantial fitting capacity and expensive construction.'
+ }[role]||'General-purpose vessel.';
+ const requirements=[...(newShips[k]?[['Command',newShips[k][6]]]:[]),...(spec?[spec]:[])];
+ E('shipInfoContent').innerHTML='<h2 id="shipInfoTitle">'+itemIcon(k)+k+'</h2><p class="ship-role">'+role+'</p><p>'+description+'</p><h3>Base attributes</h3><dl class="ship-stat-grid">'+[['Mining power',v[0]],['Combat power',v[1]],['Cargo capacity',v[2]],['High slots',slots[0]],['Medium slots',slots[1]],['Low slots',slots[2]]].map(([a,b])=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>').join('')+'</dl><h3>Required skills</h3>'+ (requirements.length?'<ul>'+requirements.map(([skill,lv])=>'<li>'+skill+' '+lv+' — '+((s.skills[skill]||0)>=lv?'Trained':'Current level '+(s.skills[skill]||0))+'</li>').join('')+'</ul>':'<p>No additional skills required.</p>')+'<h3>Manufacturing</h3>'+ (recipe?'<p>Base build time: '+Math.ceil(recipe[1]/60)+' min · Blueprint: '+recipe[2]+' CR</p><p>'+cost(recipe[0])+'</p>':'<p>No manufacturing blueprint.</p>')+'<p>Blueprint: '+(s.bp[k]?'Owned':'Not owned')+' · Hangar: '+(s.hangar[k]||0)+'</p><p>Attributes exclude fitted modules and skill bonuses.</p>';
+ E('shipInfoDialog').showModal();
+}
 function industryCategory(k) {
   return ships[k]
     ? 'Ships'
@@ -1367,15 +1396,14 @@ function industryUI() {
       .join('') +
     '<input id="industrySearch" placeholder="Search blueprints" maxlength="80"></div><small>' +
     keys.length +
-    ' blueprints shown</small></div><div class="industry-grid">' +
-    keys
-      .map((k) => {
+    ' blueprints shown</small></div>' +
+    groupedCatalogue(keys, (k) => {
         let b = s.bp[k],
           ready = b && has(batchReq(k));
         return card(
           k,
           '<span class="industry-tag">' +
-            industryCategory(k) +
+            (ships[k]?shipCategory(k):industryCategory(k)) +
             '</span><br><span class="' +
             (ready ? 'industry-ready' : 'industry-missing') +
             '">' +
@@ -1386,7 +1414,7 @@ function industryUI() {
               : recipes[k][2] + ' CR') +
             '<br>' +
             cost(batchReq(k)),
-          (b
+          (ships[k]?button('Ship information','shipinfo:'+k):'') + (b
             ? button(
                 'Manufacture × ' + batchQty(k),
                 'build:' + k,
@@ -1407,9 +1435,7 @@ function industryUI() {
             k +
             '">Open resource tree ↗</button>',
         );
-      })
-      .join('') +
-    '</div>'
+      }, 'industry-grid')
   );
 }
 function treeContent(k) {
@@ -1973,10 +1999,8 @@ function render() {
       '<div class="panel"><h2>Fleet inspection · ' +
       (previewShip || s.ship) +
       '</h2><p>Inspect hulls in the flight view above. Drag to rotate, scroll to zoom.</p></div>' +
-      '<div class="grid">' +
-      Object.entries(ships)
-        .map(([k, v]) =>
-          card(
+      groupedCatalogue(Object.keys(ships), (k) => {
+          const v=ships[k]; return card(
             k,
             'Mining ' +
               v[0] +
@@ -1986,17 +2010,15 @@ function render() {
               v[2] +
               ' · Owned ' +
               (s.hangar[k] || 0),
-            button('Inspect', 'preview:' + k) +
+            button('Ship information', 'shipinfo:' + k) + button('Inspect 3D', 'preview:' + k) +
               button('Assemble', 'assemble:' + k, !own(k)) +
               button(
                 shipRequirement(k) ? 'Requires ' + shipRequirement(k) : 'Board',
                 'board:' + k,
                 !shipUnlocked(k) || !s.hangar[k] || s.ship === k || s.jobs.length > 0,
               ),
-          ),
-        )
-        .join('') +
-      '</div><h3>Inventory</h3>' +
+          );}, 'grid') +
+      '<h3>Inventory</h3>' +
       Object.entries(s.cargo)
         .filter(([k, v]) => v > 0)
         .map(([k, v]) => k + ': ' + v)
@@ -2071,6 +2093,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   let [a, k] = b.dataset.a.split(':');
+  if (a === 'shipinfo') { showShipInfo(k); return; }
   if (a === 'preview') {
     previewShip = k;
     render();

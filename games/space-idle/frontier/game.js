@@ -1356,6 +1356,31 @@ function showShipInfo(k){
  E('shipInfoContent').innerHTML='<h2 id="shipInfoTitle">'+itemIcon(k)+k+'</h2><p class="ship-role">'+role+'</p><p>'+description+'</p><h3>Base attributes</h3><dl class="ship-stat-grid">'+[['Mining power',v[0]],['Combat power',v[1]],['Cargo capacity',v[2]],['High slots',slots[0]],['Medium slots',slots[1]],['Low slots',slots[2]]].map(([a,b])=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>').join('')+'</dl><h3>Required skills</h3>'+ (requirements.length?'<ul>'+requirements.map(([skill,lv])=>'<li>'+skill+' '+lv+' — '+((s.skills[skill]||0)>=lv?'Trained':'Current level '+(s.skills[skill]||0))+'</li>').join('')+'</ul>':'<p>No additional skills required.</p>')+'<h3>Manufacturing</h3>'+ (recipe?'<p>Base build time: '+Math.ceil(recipe[1]/60)+' min · Blueprint: '+recipe[2]+' CR</p><p>'+cost(recipe[0])+'</p>':'<p>No manufacturing blueprint.</p>')+'<p>Blueprint: '+(s.bp[k]?'Owned':'Not owned')+' · Hangar: '+(s.hangar[k]||0)+'</p><p>Attributes exclude fitted modules and skill bonuses.</p>';
  E('shipInfoDialog').showModal();
 }
+const fittingResources = {
+ 'Mining Array':[12,10], 'Pulse Cannon':[10,14], 'Shield Booster':[12,10], 'Cargo Expander':[5,3], 'Armour Plating':[6,12],
+ 'Beam Laser':[14,16], Railgun:[12,22], 'Missile Launcher':[18,20], 'Drone Bay':[16,12], 'Capacitor Bank':[8,10], Afterburner:[10,12], 'Armour Repairer':[12,16]
+};
+function fittingBudget(ship, fit, engineering=0){
+ const slots=slotCounts[ship]||[1,1,1], count=slots.reduce((a,b)=>a+b,0);
+ const factor=1+Math.max(0,Math.min(10,engineering||0))*.05;
+ const limit=[Math.floor((20+count*10)*factor),Math.floor((20+count*12)*factor)];
+ const used=Object.values(fit||{}).reduce((a,k)=>{const b=fittingResources[k]||[0,0];return [a[0]+b[0],a[1]+b[1]]},[0,0]);
+ return {limit,used};
+}
+function fittingBlock(k){
+ if(!s.docked)return 'Dock to equip';
+ if(!own(k))return 'No local stock';
+ if(!freeSlot(modules[k]))return 'No free '+modules[k].slot+' slot';
+ const {limit,used}=fittingBudget(s.ship,fitted(),s.skills.Engineering);
+ const need=fittingResources[k]||[0,0];
+ if(used[0]+need[0]>limit[0])return 'Insufficient CPU';
+ if(used[1]+need[1]>limit[1])return 'Insufficient power grid';
+ return '';
+}
+function fittingBudgetUI(){
+ const {limit,used}=fittingBudget(s.ship,fitted(),s.skills.Engineering);
+ return '<div class="fit-budget">'+['CPU (tf)','Power grid (MW)'].map((label,i)=>'<div><strong>'+label+'</strong><span>'+used[i]+' / '+limit[i]+'</span><progress max="'+limit[i]+'" value="'+Math.min(used[i],limit[i])+'"></progress></div>').join('')+'</div>'+ (used.some((v,i)=>v>limit[i])?'<p>Legacy fitting exceeds current limits. Existing modules remain active; remove modules before adding more.</p>':'')+'<p>Engineering increases both fitting budgets by 5% per level.</p>';
+}
 function industryCategory(k) {
   return ships[k]
     ? 'Ships'
@@ -1929,7 +1954,7 @@ function render() {
       (ships[s.ship][1] + bonus('combat')) +
       ' · Cargo ' +
       capacity() +
-      '</p><div class="fit-grid">' +
+      '</p>' + fittingBudgetUI() + '<div class="fit-grid">' +
       slotKeys(s.ship)
         .map((slot) =>
           card(
@@ -1951,8 +1976,8 @@ function render() {
                 .map(([a, v]) => '+' + v + ' ' + a)
                 .join(' · ') +
               ' · Local stock ' +
-              own(k),
-            button('Equip', 'fit:' + k, !s.docked || !own(k) || !freeSlot(m)),
+              own(k) + ' · CPU ' + (fittingResources[k]||[0,0])[0] + ' tf · Grid ' + (fittingResources[k]||[0,0])[1] + ' MW',
+            button(fittingBlock(k)||'Equip', 'fit:' + k, !!fittingBlock(k)),
           ),
         )
         .join('') +
@@ -2220,7 +2245,7 @@ document.addEventListener('click', (e) => {
     tab = 'Station';
     note('Docked at ' + stationNames[s.loc]);
   }
-  if (a === 'fit' && s.docked && modules[k] && own(k) > 0 && freeSlot(modules[k])) {
+  if (a === 'fit' && modules[k] && !fittingBlock(k)) {
     add(k, -1);
     fitted()[freeSlot(modules[k])] = k;
     note('Equipped ' + k);

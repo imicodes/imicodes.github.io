@@ -1,5 +1,12 @@
 # Frontier changelog
 
+## v0.3 — Advanced fitting foundations (2026-12-10)
+
+- Added CPU and power grid budgets, module resource requirements and fitting validation.
+- Engineering increases fitting budgets by 5% per level.
+- Existing fitted modules remain active even if over budget; new fittings must meet limits.
+- Four budget calculation checks passed; browser verification, fitting simulation and advanced slots remain pending.
+
 ## v0.2.1 — Ship catalogue and information (2026-12-10)
 
 - Grouped hangar and industry ships by profession.

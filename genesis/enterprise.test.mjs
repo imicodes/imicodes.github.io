@@ -1,4 +1,4 @@
-import {create,migrate,enterprise,peerTrade,capitalize,totalCurrency,step} from './sim.mjs';
+import {create,migrate,enterprise,peerTrade,capitalize,totalCurrency,step,placeOrder,cancelOrder,matchOrders} from './sim.mjs';
 const assert=(v,m)=>{if(!v)throw Error(m)};
 const s=migrate(create(42)), initial=totalCurrency(s);
 const a={type:'Sawmill',x:17,y:17,progress:100},b={type:'Workshop',x:18,y:17,progress:100};
@@ -19,3 +19,19 @@ assert(!capitalize(s,b,-100),'overdraw rejected');
 assert(totalCurrency(s)===initial,'currency conserved');
 for(let i=0;i<1000;i++){step(s);assert(totalCurrency(s)===initial,'currency at tick '+i);assert(Object.values(s.resources).every(v=>v>=0),'public stock at tick '+i);}
 console.log('Genesis enterprise regression passed: 1000 ticks');
+
+const m=migrate(create(42)),total=totalCurrency(m);
+const seller={type:'Sawmill',x:17,y:17,progress:100},buyer={type:'Workshop',x:18,y:17,progress:100};
+m.buildings.push(seller,buyer);
+assert(enterprise(m,seller,0)&&enterprise(m,buyer,1),'market firms');
+seller.business.inventory.planks=10;
+const ask=placeOrder(m,seller,'sell','planks',4,2);
+const bid=placeOrder(m,buyer,'buy','planks',3,3);
+assert(ask&&bid&&totalCurrency(m)===total,'escrow conservation');
+assert(buyer.business.balance===1&&seller.business.inventory.planks===6,'escrow reserved');
+matchOrders(m);
+assert(buyer.business.balance===4&&seller.business.balance===16,'price improvement');
+assert(buyer.business.inventory.planks===3&&m.orders.length===1&&m.orders[0].n===1,'partial fill');
+assert(cancelOrder(m,ask)&&seller.business.inventory.planks===7,'cancel returns goods');
+assert(totalCurrency(m)===total,'market currency conserved');
+console.log('Genesis market regression passed');

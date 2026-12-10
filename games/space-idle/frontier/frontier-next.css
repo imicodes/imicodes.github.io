@@ -200,3 +200,49 @@ body:not(.ambient) main>.hero{padding:4px 8px;}
 .resource-holds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.resource-holds .panel{background:#151f28;border:1px solid #405460;padding:12px}.resource-conversion{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#a6dbe3}.resource-conversion svg,.resource-conversion img{max-width:28px;max-height:28px}.resource-holds .ic-progress{margin:8px 0}@media(max-width:600px){.resource-holds{grid-template-columns:1fr}}
 
 .universal-search{width:min(820px,92vw);max-height:85vh;overflow:auto;background:#151f28;color:#d5dfe7;border:1px solid #648392;padding:16px}.universal-search::backdrop{background:#050a10bb}.universal-head,.universal-controls{display:flex;align-items:center;gap:10px;justify-content:space-between}.universal-controls input{flex:1;min-width:0}.universal-result{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border-bottom:1px solid #405460}.universal-result>div:first-child{display:grid;gap:4px}.universal-result small{color:#a4b8c5}.universal-result button{margin:3px}.universal-result:hover{background:#20333e}@media(max-width:600px){.universal-result{align-items:flex-start;flex-direction:column}.universal-controls{flex-wrap:wrap}}
+
+/* v0.6.25 touch workspace */
+@media(max-width:1049px){
+ body:not(.ambient){padding-bottom:calc(76px + env(safe-area-inset-bottom,0px));}
+ body:not(.ambient) main{min-width:0;width:100%;box-sizing:border-box;padding:8px;gap:8px;}
+ body:not(.ambient) main>#nav{display:none!important;}
+ body:not(.ambient) #frontierMobile{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;inset:auto 0 0;z-index:70;padding:5px 5px calc(5px + env(safe-area-inset-bottom,0px));background:#111a22;border-top:1px solid #405460;gap:3px;}
+ #frontierMobile button{min-width:0;min-height:52px;padding:4px 1px;font-size:.7rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;}
+ #frontierMobile button span{font-size:1.15rem;}
+ body:not(.ambient) #frontierSections:not([hidden]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));position:fixed;inset:auto 8px calc(68px + env(safe-area-inset-bottom,0px));z-index:71;background:#192630;border:1px solid #648392;padding:8px;gap:6px;max-height:45dvh;overflow:auto;}
+ #frontierSections[hidden]{display:none!important;}
+ #frontierSections button{min-height:44px;white-space:normal;}
+ body:not(.ambient) #view{min-width:0;max-width:100%;box-sizing:border-box;scroll-margin-top:12px;}
+ body:not(.ambient) #view button,dialog button{min-height:44px;white-space:normal;touch-action:manipulation;}
+ body:not(.ambient) #view input,body:not(.ambient) #view select,dialog input,dialog select{font-size:16px;min-height:44px;max-width:100%;box-sizing:border-box;}
+ .asset-table-wrap,.exchange-table-wrap,.ic-dep-scroll{max-width:100%;overflow:auto;overscroll-behavior-x:contain;}
+ .asset-table-wrap{max-height:none;}
+ .asset-table td,.asset-table th{padding:8px;}
+ .asset-table td:last-child button{min-width:64px;}
+ .ic-layout,.fit-terminal,.exchange-layout,.os-command-grid{min-width:0;}
+ .ic-layout>* ,.fit-terminal>* ,.exchange-layout>*{min-width:0;}
+ .ic-nav,.asset-toolbar,.exchange-pages,.exchange-presets{flex-wrap:wrap;}
+ dialog{box-sizing:border-box;max-width:calc(100vw - 16px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;}
+ .slot-picker,.universal-search{width:calc(100vw - 16px);padding:12px;}
+ .slot-picker .asset-table-wrap{max-height:55dvh;}
+ .command-ribbon .account-popover{position:fixed;top:64px;right:8px;max-width:calc(100vw - 16px);box-sizing:border-box;}
+}
+@media(max-width:600px){
+ body:not(.ambient)>header.command-ribbon{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:8px;}
+ .command-ribbon .ribbon-brand{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+ .command-ribbon .ribbon-tools,.command-ribbon #summary{margin:0;flex-wrap:wrap;justify-content:flex-start;}
+ .command-ribbon .ribbon-tools button,.command-ribbon .account-menu>summary,.command-ribbon #summary button{min-height:40px;box-sizing:border-box;display:inline-flex;align-items:center;}
+ body:not(.ambient) .command-ribbon #frontierResources{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;min-width:0;}
+ .command-ribbon #frontierResources div{min-width:0;padding:4px;background:#192630;}
+ .command-ribbon #frontierResources strong{white-space:normal;overflow-wrap:anywhere;}
+ .os-heading h2{font-size:1.35rem;}
+ .os-metrics>div{padding:8px;}
+ .os-metrics strong{font-size:1.1rem;}
+ .ic-layout{display:flex;flex-direction:column;}
+ .ic-list{max-height:220px;}
+ .fit-sockets{grid-template-columns:repeat(auto-fit,minmax(80px,1fr));}
+ .universal-controls{display:grid;grid-template-columns:minmax(0,1fr);}
+ .universal-result>div:last-child{display:flex;flex-wrap:wrap;}
+ .account-popover{max-height:70dvh;overflow:auto;}
+}
+@media(prefers-reduced-motion:reduce){#view *,#frontierMobile *,#frontierSections *{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important;}}

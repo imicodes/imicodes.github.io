@@ -122,6 +122,12 @@ for(const [key,v] of Object.entries(electronicWarfare)){
  recipes[v.name]=[{Circuit:3,Shield:1},55,850];
  base[v.name]=1400;
 }
+const harvestResources={'Glacial Ice':{module:'Ice Harvester',key:'ice'},'Nebula Gas':{module:'Gas Harvester',key:'gas'}};
+Object.assign(ores,{'Glacial Ice':['Coolant',4],'Nebula Gas':['Reactive Gas',3]});
+Object.assign(base,{'Glacial Ice':12,'Nebula Gas':18,Coolant:25,'Reactive Gas':45,'Ice Harvester':1600,'Gas Harvester':1800,'Mining Drone Bay':1400,'Strip Miner':2200});
+Object.assign(modules,{'Ice Harvester':{slot:'High',ice:1},'Gas Harvester':{slot:'High',gas:1},'Mining Drone Bay':{slot:'High',mining:8},'Strip Miner':{slot:'High',mining:15}});
+Object.assign(recipes,{'Ice Harvester':[{Laser:2,Circuit:2},60,900],'Gas Harvester':[{Engine:1,Circuit:3},70,1000],'Mining Drone Bay':[{Engine:1,Circuit:2},50,800],'Strip Miner':[{Laser:3,Hull:2},80,1200],'Cryogenic Cell':[{Coolant:8,Circuit:1},45,600],'Reactive Catalyst':[{ 'Reactive Gas':6,Cobalt:4},45,650]});
+Object.assign(base,{'Cryogenic Cell':350,'Reactive Catalyst':450});
 const slotCounts = {
   Shuttle: [1, 1, 1],
   Prospector: [2, 2, 3],
@@ -630,6 +636,26 @@ function queue(type, item, seconds, data = {}) {
   s.jobs.push({ type, item, end: Date.now() + seconds * 1000, ...data });
   return true;
 }
+function localHarvestResources(){
+ const list=[...sys()[4]];
+ if(s.loc%3===0)list.push('Glacial Ice');
+ if(s.loc%4===2)list.push('Nebula Gas');
+ return [...new Set(list)];
+}
+function oreGrade(loc,ore){
+ if(harvestResources[ore])return {name:'Standard',multiplier:1};
+ const code=(loc*17+Object.keys(ores).indexOf(ore)*7)%10;
+ return code>=8?{name:'Pristine',multiplier:1.25}:code>=5?{name:'Rich',multiplier:1.1}:{name:'Standard',multiplier:1};
+}
+function harvestRequirement(k){
+ const h=harvestResources[k];
+ return h&&!bonus(h.key)?'Requires '+h.module:'';
+}
+function harvestYield(k){
+ const h=harvestResources[k];
+ const power=h?bonus(h.key)*12:ships[s.ship][0]+bonus('mining');
+ return Math.floor(power*(1+s.skills.Mining*.15)*oreGrade(s.loc,k).multiplier);
+}
 function depositCapacity(loc,ore){
  const rarity=Math.max(0,Object.keys(ores).indexOf(ore));
  return Math.max(600,Math.floor((2400+((loc*137+rarity*311)%1200))*(1-rarity*.12)));
@@ -650,13 +676,14 @@ function consumeDeposit(ore,amount,now){
 }
 function depositLabel(ore){
  const d=depositInfo(ore);
- return 'Asteroid deposit · '+d.remaining.toLocaleString()+' / '+d.max.toLocaleString()+' ore · '+Math.round(d.remaining/d.max*100)+'% remaining · regenerates over 60 min';
+ return (harvestResources[ore]?'Harvesting site':oreGrade(s.loc,ore).name+' asteroid deposit')+' · '+d.remaining.toLocaleString()+' / '+d.max.toLocaleString()+' ore · '+Math.round(d.remaining/d.max*100)+'% remaining · regenerates over 60 min';
 }
 function canMine(k) {
   return (
     !s.docked &&
     cargo() < capacity() &&
-    sys()[4].includes(k) &&
+    localHarvestResources().includes(k) &&
+    !harvestRequirement(k) &&
     depositInfo(k).remaining > 0 &&
     !s.jobs.some((j) => ['travel', 'combat', 'explore'].includes(j.type))
   );
@@ -665,7 +692,7 @@ function mining(k, end = Date.now() + miningCycleMs) {
   if (!canMine(k)) return;
   queue('mining', k, miningCycleMs / 1000, {
     end,
-    amount: Math.floor((ships[s.ship][0] + bonus('mining')) * (1 + s.skills.Mining * 0.15)),
+    amount: harvestYield(k),
   });
 }
 function finish(j, now) {
@@ -1467,6 +1494,7 @@ function showShipInfo(k){
  E('shipInfoDialog').showModal();
 }
 const fittingResources = {
+ 'Ice Harvester':[18,20], 'Gas Harvester':[20,18], 'Mining Drone Bay':[16,12], 'Strip Miner':[24,28],
  'Stasis Webifier':[12,8], 'Targeting Disruptor':[18,10], 'Energy Neutraliser':[16,18],
  'Mining Array':[12,10], 'Pulse Cannon':[10,14], 'Shield Booster':[12,10], 'Cargo Expander':[5,3], 'Armour Plating':[6,12],
  'Beam Laser':[14,16], Railgun:[12,22], 'Missile Launcher':[18,20], 'Drone Bay':[16,12], 'Capacitor Bank':[8,10], Afterburner:[10,12], 'Armour Repairer':[12,16]
@@ -2126,12 +2154,12 @@ function render() {
     out =
       miningHeader() +
       '<div class="grid">' +
-      sys()[4]
+      localHarvestResources()
         .map((k) =>
           card(
             k,
-            depositLabel(k) + ' · ' + ships[s.ship][0] + ' base ore per 8s',
-            button('Mine', 'mine:' + k, busy('mining') || busy('travel') || cargo() >= capacity() || depositInfo(k).remaining===0) +
+            depositLabel(k) + ' · ' + harvestYield(k) + ' units per 8s' + (harvestRequirement(k)?' · '+harvestRequirement(k):''),
+            button(harvestRequirement(k)||'Mine', 'mine:' + k, !canMine(k)||busy('mining')) +
               button(
                 'Auto mine',
                 'auto:' + k,

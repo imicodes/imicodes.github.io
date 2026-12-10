@@ -1,5 +1,10 @@
 # Frontier changelog
 
+## v6.0.0-preview.1
+
+- Fixed offline scheduling across direct and queued manufacturing. Bounded queue and auto-mining catch-up, enforced cargo capacity, and flushed local progress when leaving or hiding the page.
+- Added a versioned release-notes page and a V6 acceptance roadmap.
+
 ## Ambient camera tour
 
 - Added distinct framing for the station, planet and asteroid belt, with a wider planet shot on portrait screens.

@@ -287,9 +287,9 @@ const academy = [
   },
 ];
 world.academy ??= { index: 0, count: 0 };
-function academyEvent(k) {
+function academyEvent(k, count = 1) {
   let a = academy[world.academy.index];
-  if (a && a.event === k) world.academy.count = Math.min(a.target, world.academy.count + 1);
+  if (a && a.event === k) world.academy.count = Math.min(a.target, world.academy.count + count);
 }
 function academyClaim() {
   let a = academy[world.academy.index];
@@ -438,10 +438,10 @@ function mission() {
     })
   );
 }
-function missionEvent(kind) {
-  academyEvent(kind);
+function missionEvent(kind, count = 1) {
+  academyEvent(kind, count);
   let m = mission();
-  if (m && m.kind === kind) m.count = Math.min(m.target, m.count + 1);
+  if (m && m.kind === kind) m.count = Math.min(m.target, m.count + count);
 }
 function claimMission() {
   let m = mission();
@@ -594,27 +594,39 @@ function queue(type, item, seconds, data = {}) {
   s.jobs.push({ type, item, end: Date.now() + seconds * 1000, ...data });
   return true;
 }
-function mining(k) {
-  if (
-    s.docked ||
-    cargo() >= capacity() ||
-    !sys()[4].includes(k) ||
-    s.jobs.some((j) => ['travel', 'combat', 'explore'].includes(j.type))
-  )
-    return;
-  queue('mining', k, 8, {
+function canMine(k) {
+  return (
+    !s.docked &&
+    cargo() < capacity() &&
+    sys()[4].includes(k) &&
+    !s.jobs.some((j) => ['travel', 'combat', 'explore'].includes(j.type))
+  );
+}
+function mining(k, end = Date.now() + miningCycleMs) {
+  if (!canMine(k)) return;
+  queue('mining', k, miningCycleMs / 1000, {
+    end,
     amount: Math.floor((ships[s.ship][0] + bonus('mining')) * (1 + s.skills.Mining * 0.15)),
   });
 }
-function finish(j) {
+function finish(j, now) {
   FrontierAudio.effect(j.type);
   if (j.type === 'mining') {
-    missionEvent('mine');
-    let amount = Math.min(j.amount, Math.max(0, capacity() - cargo()));
-    add(j.item, amount);
-    note('Mined ' + amount + ' ' + j.item);
-    s.xp += 2;
-    if (s.auto === j.item && amount > 0 && cargo() < capacity()) mining(j.item);
+    const continuous = s.auto === j.item && canMine(j.item);
+    const result = miningCatchUp(now, j.end, j.amount, capacity() - cargo(), continuous);
+    if (result.cycles) {
+      add(j.item, result.amount);
+      missionEvent('mine', result.cycles);
+      s.xp += 2 * result.cycles;
+      note(
+        'Mined ' +
+          result.amount +
+          ' ' +
+          j.item +
+          (result.cycles > 1 ? ' across ' + result.cycles + ' cycles' : ''),
+      );
+    }
+    if (result.next !== null) mining(j.item, result.next);
     else {
       if (s.auto && cargo() >= capacity()) note('Cargo hold full — auto-mining stopped');
       s.auto = null;
@@ -1225,13 +1237,15 @@ function tick() {
   let now = Date.now();
   worldTick(now);
   battleStep(now);
+  let productionLaneAvailable = 0;
   for (let j of [...s.jobs])
     if (!j.tactical && j.end <= now) {
       s.jobs = s.jobs.filter((x) => x !== j);
-      finish(j);
+      finish(j, now);
+      if (j.type === 'build') productionLaneAvailable = Math.max(productionLaneAvailable, j.end);
     }
   galaxyChart.advance();
-  runProduction(now);
+  runProduction(now, productionLaneAvailable);
   s.last = now;
   save();
   if (!document.hidden) render();
@@ -2091,6 +2105,9 @@ document.addEventListener('click', (e) => {
   if (['ppause', 'presume', 'pcancel'].includes(a)) {
     const o = orders().find((x) => x.id === k);
     if (o && !['done', 'cancelled'].includes(o.status)) {
+      const now = Date.now();
+      const releasesLane =
+        a === 'pcancel' && orders().find((x) => !['done', 'cancelled'].includes(x.status)) === o;
       if (a === 'pcancel') {
         releaseOrder(o);
         o.status = 'cancelled';
@@ -2105,7 +2122,7 @@ document.addEventListener('click', (e) => {
         o.end = o.remaining === null ? 0 : Date.now() + o.remaining;
         delete o.error;
       }
-      runProduction(Date.now());
+      runProduction(now, releasesLane ? now : 0);
       save();
       render();
     }
@@ -2370,8 +2387,13 @@ E('fullscreen').onclick = () => {
 };
 tick();
 setInterval(tick, 1000);
+function flushLocalSave() {
+  if (!window.frontierPaused) save();
+}
+window.addEventListener('pagehide', flushLocalSave);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) tick();
+  if (document.hidden) flushLocalSave();
+  else tick();
 });
 const flight = E('flight'),
   fx = flight.getContext('2d');

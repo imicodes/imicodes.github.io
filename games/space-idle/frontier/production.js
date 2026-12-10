@@ -102,37 +102,41 @@ function releaseOrder(o) {
   for (const [m, v] of Object.entries(o.stock)) if (v > 0) st[m] = (st[m] || 0) + v;
   o.stock = {};
 }
-function runProduction(now) {
-  let cursor = now;
+// Continue from saved deadlines, with a work limit per simulation pass.
+const productionStepsPerPass = 256;
+function runProduction(now, laneAvailable = 0) {
+  if (busy('build')) return;
+  let completedSteps = 0;
   for (const o of orders()) {
     if (o.status === 'done' || o.status === 'cancelled') continue;
-    if (o.status === 'paused' || busy('build')) return;
+    if (o.status === 'paused') return;
     while (o.index < o.steps.length) {
-      const j = o.steps[o.index];
+      const step = o.steps[o.index];
       if (!o.end) {
-        o.end = Math.max(o.ready || now, cursor === now ? 0 : cursor) + j.seconds * 1000;
+        o.end = Math.max(o.ready ?? now, laneAvailable) + step.seconds * 1000;
         o.status = 'running';
       }
-      if (o.end > now) return;
-      if (Object.entries(j.inputs).some(([m, v]) => (o.stock[m] || 0) < v)) {
+      // Save the next deadline before yielding so the next pass retains offline time.
+      if (o.end > now || completedSteps === productionStepsPerPass) return;
+      if (
+        Object.entries(step.inputs).some(([material, quantity]) => (o.stock[material] || 0) < quantity)
+      ) {
         o.status = 'paused';
         o.error = 'Reserved material mismatch';
         return;
       }
-      for (const [m, v] of Object.entries(j.inputs)) o.stock[m] -= v;
-      o.stock[j.output] = (o.stock[j.output] || 0) + j.count;
-      if (j.type === 'build') s.xp += 8 * j.q;
-      note((j.type === 'build' ? 'Manufactured ' : 'Refined ') + j.count + ' × ' + j.output);
-      cursor = o.end;
-      o.ready = o.end;
+      for (const [material, quantity] of Object.entries(step.inputs)) o.stock[material] -= quantity;
+      o.stock[step.output] = (o.stock[step.output] || 0) + step.count;
+      if (step.type === 'build') s.xp += 8 * step.q;
+      note((step.type === 'build' ? 'Manufactured ' : 'Refined ') + step.count + ' × ' + step.output);
+      laneAvailable = o.ready = o.end;
       o.end = 0;
       o.index++;
+      completedSteps++;
     }
     releaseOrder(o);
     o.status = 'done';
     note('Production complete: ' + o.q + ' × ' + o.item);
-    const next = orders().find((x) => x.status === 'queued');
-    if (next) next.ready = Math.max(next.ready || 0, cursor);
   }
 }
 function productionActive() {

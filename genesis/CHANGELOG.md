@@ -62,3 +62,8 @@
 - Added direct atomic commodity transfers between private businesses, without treasury settlement, and owner investment/withdrawal controls. Enterprise UI supports one-unit peer purchases at the current public reference price and five-credit capital transfers.
 - Validation rejects self-trades, insufficient stock/funds, storage overflow and invalid quantities/prices. Currency transfers debit and credit equal amounts.
 - Limitations: manual spot trades only, no standing orders, escrow, autonomous matching, credit or insolvency rules. Withdrawals may exhaust operating funds. Runtime/browser/deployment tests not executed in this batch. Next: regression tests, persistent market orders and autonomous procurement.
+
+## Standing market orders — 2026-12-10
+- Added persistent limit buy/sell orders with immediate cash or goods escrow, cancellation, partial fills, price-time matching at the older order price, and buyer price improvement refunds. Matching runs each simulation tick, including offline catch-up. Currency accounting includes escrow; liquidation cancels orders before transferring assets.
+- Added regression assertions for escrow, partial fills, cancellation and currency conservation. Tests added but not executed in this run.
+- Interim policy: 500 open orders maximum, 120 units per order, integer prices 1–100, no self-matching, no expiry. Orders are simulation API only; player UI and autonomous order placement are next. Browser and deployment unverified. Existing local save architecture and free hosting unchanged.

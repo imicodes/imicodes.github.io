@@ -2,12 +2,13 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const groups = [
-    ['Navigate', '◉', ['Galaxy', 'Exploration']],
-    ['Station', '⌂', ['Station', 'Hangar', 'Fitting', 'Market']],
-    ['Industry', '◇', ['Mining', 'Refinery', 'Industry']],
-    ['Operations', '⚑', ['Operations', 'Combat', 'Career']],
-    ['Commander', '✧', ['Quarters', 'Skills']],
+    ['Command', '◈', ['Command', 'Operations', 'Career']],
+    ['Navigate', '◉', ['Galaxy', 'Exploration', 'Combat']],
+    ['Fleet', '⌁', ['Hangar', 'Fitting', 'Station']],
+    ['Industry', '◇', ['Mining', 'Refinery', 'Industry', 'Market']],
+    ['Personnel', '✧', ['Quarters', 'Skills']],
   ];
+  const labels={Command:'Command centre',Hangar:'Fleet hangar',Station:'Inventory',Industry:'Production',Operations:'Empire operations',Quarters:'Commander',Career:'Career paths'};
   const groupFor = (tab) => groups.findIndex(([, , tabs]) => tabs.includes(tab));
   let shown = -1;
   let ambientStart = 0;
@@ -110,7 +111,7 @@
       index < 0
         ? ''
         : groups[index][2]
-            .map((tab) => '<button type="button" data-tab="' + tab + '">' + tab + '</button>')
+            .map((tab) => '<button type="button" data-tab="' + tab + '">' + (labels[tab]||tab) + '</button>')
             .join('');
     $('frontierMobile')
       .querySelectorAll('button')
@@ -136,7 +137,7 @@
                 '"><span aria-hidden="true">' +
                 icon +
                 '</span>' +
-                tab +
+                (labels[tab]||tab) +
                 '</button>',
             )
             .join('') +

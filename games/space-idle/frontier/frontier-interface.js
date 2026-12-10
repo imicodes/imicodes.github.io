@@ -15,13 +15,17 @@
     try { localStorage.setItem(key, next ? 'next' : 'classic'); } catch {}
   });
 
+  let rendererLoad;
+  function loadVisuals(){return rendererLoad ||= import('./rendering.js?v=0.6.13').catch(e=>{console.warn('Optional visual mode unavailable',e);});}
+  document.getElementById('ambientOpen').addEventListener('click',loadVisuals);
   const viewer = document.getElementById('shipViewer');
   const title = document.getElementById('shipViewerTitle');
   const status = document.getElementById('shipViewerStatus');
-  document.addEventListener('click', (event) => {
+  document.addEventListener('click', async (event) => {
     const launch = event.target.closest('button[data-ship-viewer]');
     if (!launch) return;
     const name = launch.dataset.shipViewer;
+    await loadVisuals();
     viewer.dataset.ship = name;
     title.textContent = name;
     status.textContent = window.frontier3D

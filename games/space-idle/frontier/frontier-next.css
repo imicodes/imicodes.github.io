@@ -166,3 +166,21 @@ body:not(.ambient) .hero{padding:7px 10px;}
 .asset-grid article{display:flex;flex-direction:column;align-items:flex-start;gap:5px;background:#192630;border:1px solid #3a4b56;padding:10px;}
 .asset-grid small{color:#a0b3c0;}
 @media(max-width:650px){.account-popover{position:fixed;top:70px;right:8px;max-width:calc(100vw - 40px);}.ship-status{gap:7px;}.ship-status>div{min-width:75px;}.asset-table td,.asset-table th{padding:6px;}}
+
+/* Unified sticky command ribbon */
+body:not(.ambient)>header.command-ribbon{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:12px;padding:7px 14px;background:#111a22;border-bottom:1px solid #405460;flex-wrap:wrap;}
+.command-ribbon .ribbon-brand{flex:0 0 auto;}
+.command-ribbon .ribbon-brand h1{font-size:1rem;margin:0;letter-spacing:.14em;}
+.command-ribbon .ribbon-brand small{font-size:.62rem;}
+body:not(.ambient) .command-ribbon #frontierResources{position:static;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));flex:1;min-width:360px;padding:0;background:transparent;border:0;gap:0;}
+.command-ribbon #frontierResources div{padding:0 10px;}
+.command-ribbon #frontierResources strong{font-size:.85rem;}
+.command-ribbon #summary,.command-ribbon .ribbon-tools{display:flex;align-items:center;gap:5px;flex:0 0 auto;}
+.command-ribbon button,.command-ribbon .account-menu>summary{font-size:.75rem;padding:6px 9px;white-space:nowrap;}
+.command-ribbon .account-menu>summary{list-style:none;}
+.command-ribbon .account-menu>summary::-webkit-details-marker{display:none;}
+body:not(.ambient) main>.hero:has(#job:empty){display:none;}
+body:not(.ambient) main>.hero{padding:4px 8px;}
+@media(min-width:1050px){body:not(.ambient) main>#view{grid-row:1!important;}body:not(.ambient) main>.hero{grid-row:2!important;}body:not(.ambient) main>#nav{top:65px;}}
+@media(max-width:1049px){body:not(.ambient) .command-ribbon #frontierResources{order:4;flex:1 0 100%;min-width:0;}body:not(.ambient) .command-ribbon #frontierResources div{padding:0 4px;}body:not(.ambient) .command-ribbon #frontierResources strong{font-size:.73rem;} .command-ribbon .ribbon-tools{margin-left:auto;}body:not(.ambient) #view{scroll-margin-top:130px;}}
+@media(max-width:550px){body:not(.ambient)>header.command-ribbon{gap:5px;padding:5px;} .command-ribbon .ribbon-brand{flex:1;} .command-ribbon #summary{order:3;} .command-ribbon .ribbon-tools{order:2;} .command-ribbon button,.command-ribbon .account-menu>summary{padding:5px;font-size:.69rem;} .command-ribbon .account-popover{position:absolute;top:100%;right:0;} .command-ribbon #frontierResources small{font-size:.56rem;}}

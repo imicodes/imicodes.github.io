@@ -1,5 +1,12 @@
 # Frontier changelog
 
+## v0.6.1 — Tier II invention (2026-12-10)
+
+- Added Mining Array II, Pulse Cannon II and Shield Booster II with invention-only three-run copies.
+- Invention uses researched originals, rare materials and credits; outcome fixed when queued.
+- Added base-price margin estimates for copy builds.
+- JavaScript syntax checked and probability endpoints checked; browser testing and specialist research skills pending.
+
 ## v0.6 — Blueprint laboratory (2026-12-10)
 
 - Existing blueprints remain unlimited originals; timed copying produces five-run copies with inherited ME and TE.

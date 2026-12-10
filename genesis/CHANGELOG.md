@@ -57,3 +57,8 @@
 - Enterprise management and manual release preferences from earlier commits are now documented. Private firms hold their own stock, purchase inputs from the treasury, pay workers, and attempt to sell finished goods back to public stock. Manual buy/sell controls expose stock and purchases. Liquidation returns inventory to public stock.
 - JavaScript harness tested input purchase, production, sale and 1,000 ticks with nonnegative public resources and 900 conserved credits. Browser and deployment not verified.
 - Interim policy: 120 units per private commodity, treasury counterparty only, automatic sales at scarcity prices, liquidation may exceed public storage to avoid deleting goods. No peer-to-peer order book yet. Next: market orders, working capital and broader economic balance, regression tests and remaining roadmap.
+
+## Peer spot trading and working capital — 2026-12-10
+- Added direct atomic commodity transfers between private businesses, without treasury settlement, and owner investment/withdrawal controls. Enterprise UI supports one-unit peer purchases at the current public reference price and five-credit capital transfers.
+- Validation rejects self-trades, insufficient stock/funds, storage overflow and invalid quantities/prices. Currency transfers debit and credit equal amounts.
+- Limitations: manual spot trades only, no standing orders, escrow, autonomous matching, credit or insolvency rules. Withdrawals may exhaust operating funds. Runtime/browser/deployment tests not executed in this batch. Next: regression tests, persistent market orders and autonomous procurement.

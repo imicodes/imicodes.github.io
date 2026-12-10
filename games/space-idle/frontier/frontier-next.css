@@ -83,3 +83,13 @@ body[data-interface='next'] .hud strong { color: var(--next-accent); font-size: 
 }
 
 #shipViewerViewport[hidden] { display: none; }
+
+/* Management-first workspace; archived visual mode is explicitly opened. */
+body:not(.ambient) main > .flight {display:none!important;}
+body:not(.ambient) #menuFlight {display:none;}
+@media(min-width:1050px){
+ body:not(.ambient) main {grid-template-columns:138px minmax(0,1fr)!important;grid-template-rows:auto!important;}
+ body:not(.ambient) main > :not(#nav):not(.flight) {grid-column:2!important;grid-row:auto!important;min-width:0;}
+ body:not(.ambient) main > #nav {grid-column:1!important;grid-row:1 / span 9!important;align-self:start;}
+ body:not(.ambient) main > #view {width:100%;box-sizing:border-box;}
+}

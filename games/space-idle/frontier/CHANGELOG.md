@@ -1,5 +1,11 @@
 # Frontier changelog
 
+## v0.2.1 — Ship catalogue and information (2026-12-10)
+
+- Grouped hangar and industry ships by profession.
+- Added ship information dialogs with base attributes, fitting slots, skill requirements and manufacturing information.
+- Preserved existing ship inspection and manufacturing controls. Browser verification pending.
+
 ## v0.2 — Ship training planner (2026-12-10)
 
 - Select a target ship in the technology tree to see missing skills, prerequisite order, training duration and additional credit cost.

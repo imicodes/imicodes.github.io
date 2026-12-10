@@ -1,3 +1,10 @@
+## v0.6.16 — Asset terminal
+
+- Searchable inventory with cargo, local item and ship hangars, and all asset locations.
+- Table/grid layouts, name/quantity/base-value sorting and existing transfer actions.
+- Compact ship status and commander shortcut; cloud sync and account controls moved to header dropdown with existing IDs preserved.
+- JavaScript syntax checked; browser and authenticated sync regression pending.
+
 ## v0.6.15 — Frontier Command OS
 
 - Live command overview with fleet, facilities, credits, victories and jobs.

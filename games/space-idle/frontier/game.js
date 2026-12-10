@@ -2065,6 +2065,7 @@ function mountIndustryPlanner(host, item) {
   });
 }
 document.addEventListener('input', (e) => {
+  if(e.target.id==='assetSearch'){assetSearch=e.target.value;const pos=e.target.selectionStart;render();const el=E('assetSearch');if(el){el.focus();el.setSelectionRange(pos,pos);}return;}
   if (e.target.id === 'industrySearch') {
     industrySearch = e.target.value;
     render();
@@ -2222,6 +2223,17 @@ function miningHeader() {
     ' ore/min theoretical</p></div>'
   );
 }
+let assetScope='cargo',assetSearch='',assetSort='name',assetLayout='table';
+function inventoryTerminal(){
+ const locations=Object.entries(s.stations||{}).filter(([i,a])=>Object.values(a.items||{}).some(v=>v>0)||Object.values(a.ships||{}).some(v=>v>0));
+ const local=s.docked?store():{items:{},ships:{}};
+ const rows=assetScope==='cargo'?Object.entries(s.cargo).map(([k,q])=>[k,q,'Cargo',s.loc]):assetScope==='items'?Object.entries(local.items).map(([k,q])=>[k,q,'Item hangar',s.loc]):assetScope==='ships'?Object.entries(local.ships).map(([k,q])=>[k,q,'Ship hangar',s.loc]):locations.flatMap(([i,a])=>[...Object.entries(a.items||{}).map(([k,q])=>[k,q,'Item hangar',Number(i)]),...Object.entries(a.ships||{}).map(([k,q])=>[k,q,'Ship hangar',Number(i)])]);
+ const filtered=rows.filter(([k,q,t,i])=>q>0&&(k+' '+t+' '+(stationNames[i]||systems[i]?.[0]||i)).toLowerCase().includes(assetSearch.toLowerCase())).sort((a,b)=>assetSort==='quantity'?b[1]-a[1]:assetSort==='value'?(base[b[0]]||0)*b[1]-(base[a[0]]||0)*a[1]:a[0].localeCompare(b[0]));
+ const actions=([k,q,t,i])=>!s.docked||i!==s.loc?'':t==='Cargo'?button('Deposit all','deposit:'+k):t==='Item hangar'?button('Load 10','withdraw:'+k)+button('Load all','withdrawall:'+k):button('Inspect','shipinfo:'+k);
+ const esc=x=>String(x).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ const location=i=>esc(stationNames[i]||systems[i]?.[0]||('System '+i));
+ return '<section class="os-heading"><small>FLEET / ASSET MANAGEMENT</small><h2>Inventory terminal</h2><p>'+location(s.loc)+' · '+(s.docked?'Docked — transfers available':'In space — transfers locked')+'</p></section><div class="os-metrics"><div><small>Cargo used</small><strong>'+n(cargo())+' / '+capacity()+'</strong></div><div><small>Asset locations</small><strong>'+locations.length+'</strong></div><div><small>Visible stacks</small><strong>'+filtered.length+'</strong></div></div><div class="asset-toolbar">'+[['cargo','Ship cargo'],['items','Item hangar'],['ships','Ship hangar'],['all','All locations']].map(([k,l])=>'<button data-a="assetscope:'+k+'" class="'+(assetScope===k?'active':'')+'">'+l+'</button>').join('')+'</div><div class="asset-toolbar"><input id="assetSearch" aria-label="Search inventory" placeholder="Search items or locations" value="'+esc(assetSearch)+'">'+[['name','Name'],['quantity','Quantity'],['value','Value']].map(([k,l])=>'<button data-a="assetsort:'+k+'" class="'+(assetSort===k?'active':'')+'">'+l+'</button>').join('')+button(assetLayout==='table'?'Grid view':'Table view','assetlayout')+(s.docked?button('Unload all cargo','unload'):'')+'</div>'+(!filtered.length?'<p class="panel">No matching assets.</p>':assetLayout==='grid'?'<div class="asset-grid">'+filtered.map(r=>'<article>'+itemIcon(r[0])+'<strong>'+esc(r[0])+'</strong><small>× '+n(r[1])+' · '+location(r[3])+'</small><div>'+actions(r)+'</div></article>').join('')+'</div>':'<div class="asset-table-wrap"><table class="asset-table"><thead><tr><th>Item</th><th>Quantity</th><th>Location</th><th>Base value</th><th>Actions</th></tr></thead><tbody>'+filtered.map(r=>'<tr><td>'+itemIcon(r[0])+esc(r[0])+'</td><td>'+n(r[1])+'</td><td>'+location(r[3])+'<small>'+r[2]+'</small></td><td>'+n((base[r[0]]||0)*r[1])+' CR</td><td>'+actions(r)+'</td></tr>').join('')+'</tbody></table></div>');
+}
 function render() {
   FrontierShell.update({
     tab,
@@ -2243,32 +2255,7 @@ function render() {
     host.innerHTML = html;
     host.dataset.key = html;
   }
-  const summaryHTML =
-    '<small>COMMANDER • ' +
-    sys()[0] +
-    ' • SECURITY ' +
-    sys()[1] +
-    '</small><h2>' +
-    s.ship +
-    ' / ' +
-    n(s.credits) +
-    ' CR</h2>Cargo ' +
-    n(cargo()) +
-    ' / ' +
-    capacity() +
-    ' · Skill XP ' +
-    s.xp +
-    ' · Victories ' +
-    s.kills +
-    '<p>' +
-    (s.docked ? 'Docked at ' + stationNames[s.loc] : 'In space') +
-    ' · ' +
-    button(
-      s.docked ? 'Undock' : 'Dock at ' + stationNames[s.loc],
-      s.docked ? 'undock' : 'dock',
-      s.jobs.some((j) => ['travel', 'mining', 'combat', 'explore'].includes(j.type)),
-    ) +
-    '</p>';
+  const summaryHTML='<div class="ship-status"><div><small>ACTIVE VESSEL</small><strong>'+s.ship+'</strong></div><div><small>LOCATION / SECURITY</small><strong>'+sys()[0]+' / '+sys()[1]+'</strong></div><div><small>STATUS</small><strong>'+ (s.docked?'Docked':'In space')+'</strong></div>'+button(s.docked?'Undock':'Dock',s.docked?'undock':'dock',s.jobs.some(j=>['travel','mining','combat','explore'].includes(j.type)))+'<button data-tab="Quarters">Commander</button></div>';
   const summary = E('summary');
   if (summary.dataset.key !== summaryHTML) {
     summary.innerHTML = summaryHTML;
@@ -2296,62 +2283,7 @@ function render() {
     out='<section class="os-heading"><small>FRONTIER / COMMAND NETWORK</small><h2>Command centre</h2><p>Operational overview · '+sys()[0]+'</p></section><div class="os-metrics">'+[['Available credits',n(s.credits)+' CR'],['Fleet vessels',fleet],['Industrial facilities',facilities.length],['Active facilities',active],['Combat victories',n(s.kills)],['Active jobs',s.jobs.length]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div><div class="os-command-grid"><section class="panel"><h3>Operations access</h3><div class="os-shortcuts">'+[['Galaxy','Navigation network'],['Hangar','Fleet management'],['Station','Cargo and assets'],['Industry','Production network'],['Mining','Resource extraction'],['Market','Regional exchange'],['Skills','Training and research'],['Operations','Empire operations']].map(([t,l])=>'<button data-tab="'+t+'"><strong>'+l+'</strong><small>'+t+' →</small></button>').join('')+'</div></section><section class="panel"><h3>Activity intelligence</h3>'+s.log.slice(0,8).map(m=>'<p class="os-event">'+String(m).replace(/[&<>]/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[x]))+'</p>').join('')+'</section></div>';
   }
   if (tab === 'Galaxy') out = FrontierGalaxy.markup;
-  if (tab === 'Station') {
-    out =
-      '<div class="panel"><h2>' +
-      stationNames[s.loc] +
-      '</h2><p>Local item hangar • Unlimited storage • Assets remain in this system.</p>' +
-      (!s.docked ? 'Dock to access your assets.' : button('Unload all cargo', 'unload')) +
-      '</div>';
-    if (s.docked) {
-      out +=
-        '<div class="grid" style="margin-top:12px">' +
-        card(
-          'Ship cargo',
-          Object.entries(s.cargo)
-            .filter(([k, v]) => v > 0)
-            .map(([k, v]) => k + ' × ' + v + ' ' + button('Deposit all', 'deposit:' + k))
-            .join('<br>') || 'Empty',
-        ) +
-        card(
-          'Station item hangar',
-          Object.entries(store().items)
-            .filter(([k, v]) => v > 0)
-            .map(
-              ([k, v]) =>
-                k +
-                ' × ' +
-                v +
-                ' ' +
-                button('Load 10', 'withdraw:' + k) +
-                button('Load all', 'withdrawall:' + k),
-            )
-            .join('<br>') || 'Empty',
-        ) +
-        card(
-          'Station ship hangar',
-          Object.entries(store().ships)
-            .filter(([k, v]) => v > 0)
-            .map(([k, v]) => k + ' × ' + v)
-            .join('<br>') || 'No spare ships',
-        ) +
-        '</div>';
-    }
-    out +=
-      '<h3 style="margin-top:18px">Asset locations</h3><div class="grid">' +
-      systems
-        .map((a, i) =>
-          card(
-            stationNames[i],
-            Object.entries(s.stations[i]?.items || {})
-              .filter(([k, v]) => v > 0)
-              .map(([k, v]) => k + ' × ' + v)
-              .join('<br>') || 'No stored items',
-          ),
-        )
-        .join('') +
-      '</div>';
-  }
+  if (tab === 'Station') out = inventoryTerminal();
   if (tab === 'Fitting') {
     let f = fitted();
     out =
@@ -2530,6 +2462,9 @@ document.addEventListener('click', (e) => {
     return;
   }
   let [a, k] = b.dataset.a.split(':');
+  if(a==='assetscope'&&['cargo','items','ships','all'].includes(k)){assetScope=k;render();return;}
+  if(a==='assetsort'&&['name','quantity','value'].includes(k)){assetSort=k;render();return;}
+  if(a==='assetlayout'){assetLayout=assetLayout==='table'?'grid':'table';render();return;}
   if (a === 'fitsim') {showFitSimulation(true);return;}
   if (a === 'shipinfo') { showShipInfo(k); return; }
   if (a === 'preview') {

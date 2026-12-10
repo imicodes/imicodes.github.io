@@ -1,3 +1,10 @@
+## v0.6.22 — Tactical combat terminal
+
+- Encounter table with target, damage type, power, bounty and salvage.
+- Active battle and results in Combat workspace; quick return alert in other menus.
+- Retain existing tactical controls and automation; responsive status panels and telemetry.
+- JavaScript syntax checked; live browser regression pending.
+
 ## v0.6.21 — Market trading terminal
 
 - Catalogue sorting by name, price and stock, quantity presets and bid/ask spread.

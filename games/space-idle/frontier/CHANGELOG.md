@@ -1,5 +1,10 @@
 # Frontier changelog
 
+## v6.0.0-preview.2 candidate
+
+- Added account-scoped browser saves, explicit guest import, revision-based sync, and downloadable conflict backups.
+- Changed account switching to replace the active save instead of merging fields.
+
 ## v6.0.0-preview.1
 
 - Fixed offline scheduling across direct and queued manufacturing. Bounded queue and auto-mining catch-up, enforced cargo capacity, and flushed local progress when leaving or hiding the page.

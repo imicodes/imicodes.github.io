@@ -61,3 +61,11 @@ Genuinely shared inventory, wallet mutations, contracts and sovereignty need aut
 - [ ] Complete account-scoped save migration, authenticated simultaneous-device validation and recovery UI.
 - [ ] Audit offline limits and costs for mining, combat, logistics, construction, NPC trading and planetary operations.
 - [ ] Implement and verify the later milestone rows.
+
+## v6.0.0-preview.2 account saves checklist
+
+- [x] Guest and UID-specific local saves, legacy owner migration, explicit guest import, and account state replacement implemented.
+- [x] Revision gates, stale/missing remote protection, and downloadable local recovery on conflict implemented.
+- [x] Four reconciliation tests and desktop/Pixel 7 browser integration with a shared transaction fixture. Verified account switching, offline retry, recovery download, and no guest-to-account transfer without consent.
+- [x] Desktop Edge and Pixel 7 emulation used the real Firebase Web SDK against an isolated Firestore emulator with owner-only rules. Verified cross-account read denial, an actual browser network interruption, competing revisions, recovery retention and resync.
+- [ ] Verify signed-in production Firebase on a disposable test account across desktop and mobile contexts. Deployed Frontier collection rules are not verifiable from checked-in dashboard backup rules.

@@ -1,5 +1,16 @@
 # Frontier release notes
 
+## v6.0.0-preview.2 — account save candidate
+
+- Guest and signed-in saves now use separate browser profiles. Existing account-linked local saves migrate only to their matching UID. Starting a new account offers a local guest copy only after you choose it.
+- Devices upload only against their saved Firestore revision. Clean devices can pick up a newer revision. If two devices make different changes, the accepted cloud save remains authoritative and the other device keeps a downloadable local recovery copy.
+- Reconnecting retries sync. A cached account can keep playing during an interruption. A missing or lower remote revision cannot overwrite a newer local profile.
+- The existing Firebase project, collection, and transaction payload are retained.
+
+Thirteen automated regression tests passed. Desktop Edge and Pixel 7 emulation passed account-switch and recovery checks with a shared fixture, and passed a two-device offline/reconnect conflict using the real Firebase Web SDK and local Firestore emulator.
+
+This candidate requires a signed-in production check on a disposable account before deployment. The checked-in Firestore rules cover the dashboard backup path. The deployed rules for Frontier's collection have not been verified from this checkout.
+
 ## v6.0.0-preview.1
 
 First versioned Galactic Civilisation preview, focused on offline production and local save lifecycle.

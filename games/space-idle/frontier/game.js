@@ -242,15 +242,19 @@ const extraSkills = [
 ];
 for (const k of extraSkills) s.skills[k] ??= 0;
 const world = s.world || (s.world = {});
-world.training ??= [];
-world.rep ??= {};
-world.pilots ??= [];
-world.outposts ??= {};
-world.planets ??= {};
-world.claims ??= {};
-world.missions ??= {};
-world.completed ??= 0;
-world.alienKills ??= 0;
+function initialiseWorld() {
+  world.training ??= [];
+  world.rep ??= {};
+  world.pilots ??= [];
+  world.outposts ??= {};
+  world.planets ??= {};
+  world.claims ??= {};
+  world.missions ??= {};
+  world.completed ??= 0;
+  world.alienKills ??= 0;
+  world.academy ??= { index: 0, count: 0 };
+}
+initialiseWorld();
 const academy = [
   { name: 'First flight', hint: 'Undock from Haven.', event: 'undock', target: 1, cr: 150 },
   { name: 'Mining licence', hint: 'Complete three mining cycles.', event: 'mine', target: 3, cr: 250 },
@@ -337,14 +341,17 @@ function careerUI() {
     '</div>'
   );
 }
-if (!world.starterKit) {
-  world.starterKit = true;
-  let st = s.stations[0] || (s.stations[0] = { items: {}, ships: {} });
-  st.items['Pulse Cannon'] = (st.items['Pulse Cannon'] || 0) + 1;
-  st.items['Mining Array'] = (st.items['Mining Array'] || 0) + 1;
-  st.items['Iron'] = (st.items['Iron'] || 0) + 20;
-  st.items['Cobalt'] = (st.items['Cobalt'] || 0) + 4;
+function grantStarterKit() {
+  if (!world.starterKit) {
+    world.starterKit = true;
+    let st = s.stations[0] || (s.stations[0] = { items: {}, ships: {} });
+    st.items['Pulse Cannon'] = (st.items['Pulse Cannon'] || 0) + 1;
+    st.items['Mining Array'] = (st.items['Mining Array'] || 0) + 1;
+    st.items['Iron'] = (st.items['Iron'] || 0) + 20;
+    st.items['Cobalt'] = (st.items['Cobalt'] || 0) + 4;
+  }
 }
+grantStarterKit();
 const regionNames = ['High Security', 'Low Security', 'Null Security', 'Uncharted', 'Deep Space'];
 function region(i) {
   return i < 25 ? 0 : i < 50 ? 1 : i < 80 ? 2 : i < 95 ? 3 : 4;
@@ -1212,17 +1219,37 @@ function battleUI(j) {
 }
 window.frontierCloud = {
   snapshot: () => JSON.parse(JSON.stringify(s)),
-  restore: (v) => {
-    if (!v || !v.cargo || !v.jobs || !v.world || !v.skills || !ships[v.ship] || !systems[v.loc])
-      throw Error('Invalid save');
+  localProfile: profileFor,
+  activeProfile: activeSaveProfile,
+  acknowledge: acknowledgeSave,
+  flush: save,
+  signature: progressSignature,
+  recover: recoverSave,
+  restore: (value, { uid = null, revision = 0, clean = false } = {}) => {
+    const v = value ?? fresh();
+    if (!isSaveState(v) || !ships[v.ship] || !systems[v.loc]) throw Error('Invalid save');
+    const snapshot = JSON.parse(JSON.stringify(v));
+    const restoredWorld = snapshot.world || {};
     battleResult = null;
-    Object.assign(s, v);
-    Object.assign(world, v.world);
-    s.world = world;
-    s.galaxyExplored = v.galaxyExplored || {};
+    for (const name of Object.keys(world)) delete world[name];
+    Object.assign(world, restoredWorld);
+    s = { ...fresh(), ...snapshot, world };
+    s.stations ??= {};
+    s.fittings ??= {};
+    s.docked ??= false;
+    s.stationVersion = 2;
+    for (const skill of extraSkills) s.skills[skill] ??= 0;
+    initialiseWorld();
+    grantStarterKit();
+    if (s.docked && s.shipMigration) s.hangar = store().ships;
     galaxyChart.cancel('Route cleared after loading a save.');
-    save();
+    selectedTree = null;
+    E('industryDialog').close();
+    previewShip = null;
+    selectSaveScope(uid, revision, null);
     render();
+    if (clean) selectSaveScope(uid, revision, s);
+    save();
   },
   presence: () => ({
     system: s.loc,

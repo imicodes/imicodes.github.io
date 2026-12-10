@@ -1,3 +1,4 @@
+import { reconcileSave, revisionOf } from './save-reconciliation.js';
 import {
   firebaseConfig,
   appCheckSiteKey,
@@ -43,40 +44,58 @@ const auth = getAuth(app),
   db = getFirestore(app),
   rt = databaseURL ? getDatabase(app) : null,
   session = crypto.randomUUID();
-let user = null,
-  rev = 0,
-  ready = false,
-  busy = false,
-  epoch = 0,
-  unsub = null,
-  hook = null,
-  presence = null,
-  players = {},
-  lastPresence = '',
-  lastSave = 0;
-const cloud = () => window.frontierCloud,
-  saveRef = (u) => doc(db, 'frontierPlayers', u.uid);
-const ownerKey = 'space-frontier-cloud-owner';
-const revisionKey = 'space-frontier-cloud-revision';
-function saveTime(state) {
-  const t = Number(state?.last);
-  return Number.isFinite(t) && t > 0 ? t : 0;
+let user = null;
+let ready = false;
+let epoch = 0;
+let inFlight = null;
+let starting = null;
+let unsub = null;
+let hook = null;
+let presence = null;
+let players = {};
+let recoveryKey = null;
+const cloud = () => window.frontierCloud;
+const saveRef = (u) => doc(db, 'frontierPlayers', u.uid);
+const actions = document.createElement('div');
+actions.id = 'frontierSaveActions';
+$('syncStatus').after(actions);
+function action(label, callback) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.onclick = callback;
+  actions.append(button);
 }
-function decideSave(local, remote, owner, uid, base, remoteRevision) {
-  if (owner !== uid || saveTime(local) <= saveTime(remote)) return 'remote';
-  if (base !== null && Number(base) === remoteRevision) return 'local';
-  // A missing revision or interrupted acknowledgement is common on mobile.
-  // Prefer the newer account-linked snapshot; preserve both before replacing.
-  return 'local';
-}
-function rememberOwner(uid) {
+function latestRecovery(uid) {
   try {
-    localStorage.setItem(ownerKey, uid);
-    localStorage.setItem(revisionKey, String(rev));
-  } catch {}
+    const prefix = 'space-frontier-v3:profile:account:' + encodeURIComponent(uid) + ':recovery:';
+    return (
+      Object.keys(localStorage)
+        .filter((key) => key.startsWith(prefix))
+        .sort()
+        .at(-1) || null
+    );
+  } catch {
+    return null;
+  }
 }
-function forgetOwner() {
-  try { localStorage.removeItem(ownerKey); localStorage.removeItem(revisionKey); } catch {}
+function showRecovery() {
+  actions.replaceChildren();
+  if (!recoveryKey) return;
+  action('Download saved recovery copy', () => {
+    try {
+      const data = localStorage.getItem(recoveryKey);
+      if (!data) return;
+      const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'frontier-recovery.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      status('Unable to read the local recovery copy');
+    }
+  });
 }
 function display() {
   let me = cloud().presence(),
@@ -98,137 +117,213 @@ function display() {
       }),
   );
 }
-async function pushSave() {
-  if (!ready || busy || !user) return;
-  busy = true;
-  let u = user,
-    e = epoch,
-    snapshot = cloud().snapshot(),
-    expected = rev;
-  try {
-    await runTransaction(db, async (tx) => {
-      let d = await tx.get(saveRef(u));
-      if ((d.data()?.revision || 0) !== expected) throw Error('Another device saved first');
-      tx.set(saveRef(u), { revision: expected + 1, state: snapshot, updatedAt: serverTimestamp() });
-    });
-    if (e === epoch) {
-      rev++;
-      rememberOwner(u.uid);
-      lastSave = Date.now();
-      status('Cloud synced · ' + new Date().toLocaleTimeString());
-    }
-  } catch (err) {
-    if (e === epoch) {
-      if (err.message === 'Another device saved first') {
-        ready = false;
-        window.frontierPaused = true;
-        status('Another device saved · local progress retained · reopen to synchronise');
+function pushSave() {
+  if (!ready || !user) return Promise.resolve();
+  if (inFlight?.epoch === epoch) return inFlight.task;
+  const account = user,
+    version = epoch;
+  const local = cloud().activeProfile();
+  if (local.uid !== account.uid) return Promise.resolve();
+  const task = (async () => {
+    try {
+      const result = await runTransaction(db, async (tx) => {
+        const ref = saveRef(account);
+        const remote = (await tx.get(ref)).data();
+        if (version !== epoch) return {};
+        const revision = revisionOf(remote);
+        if (revision !== local.revision) return { remote, changed: true };
+        if (!local.dirty) return {};
+        const next = revision + 1;
+        tx.set(ref, { revision: next, state: local.state, updatedAt: serverTimestamp() });
+        return { written: next };
+      });
+      if (version !== epoch) return;
+      if (result.changed) {
+        if (!result.remote?.state) {
+          status('Cloud save unavailable · local progress retained');
+          return;
+        }
+        // Do not use the copy from the start of the request: the player may
+        // have earned rewards while the network awaited its response.
+        const current = cloud().activeProfile();
+        const decision = reconcileSave(current, result.remote, cloud().signature);
+        if (decision === 'retain-local') {
+          status('Cloud revision is older · local progress retained');
+          return;
+        }
+        if (decision === 'recover-local') {
+          recoveryKey = cloud().recover(account.uid, current);
+          showRecovery();
+        }
+        if (decision === 'same')
+          cloud().acknowledge(account.uid, revisionOf(result.remote), current.state);
+        else
+          cloud().restore(result.remote.state, {
+            uid: account.uid,
+            revision: revisionOf(result.remote),
+            clean: true,
+          });
+        status(
+          recoveryKey
+            ? 'Cloud synced · local recovery copy available'
+            : 'Cloud synced · updated from another device',
+        );
       } else {
-        status('Cloud save pending · local progress retained · retrying');
+        if (result.written) cloud().acknowledge(account.uid, result.written, local.state);
+        status(recoveryKey ? 'Cloud synced · local recovery copy available' : 'Cloud synced');
       }
+    } catch {
+      if (version === epoch) status('Cloud save pending · local progress retained · retrying');
+    } finally {
+      if (inFlight?.epoch === version) inFlight = null;
     }
-  } finally {
-    busy = false;
-  }
+  })();
+  inFlight = { epoch: version, task };
+  return task;
 }
+
 async function leave() {
   ready = false;
+  const oldPresence = presence,
+    oldHook = hook;
   unsub?.();
   unsub = null;
-  try {
-    if (presence) await remove(presence);
-    await hook?.cancel();
-  } catch {}
   presence = null;
   hook = null;
   players = {};
   $('nearbyCommanders').replaceChildren();
+  try {
+    if (oldPresence) await remove(oldPresence);
+    await oldHook?.cancel();
+  } catch {}
 }
+
+async function startPresence(account, version) {
+  if (!rt || presence || !ready || version !== epoch) return;
+  const nextPresence = ref(rt, 'frontier/v1/presence/' + account.uid + '/' + session);
+  const nextHook = onDisconnect(nextPresence);
+  await nextHook.remove();
+  if (version !== epoch) {
+    await nextHook.cancel();
+    return;
+  }
+  presence = nextPresence;
+  hook = nextHook;
+  unsub = onValue(
+    ref(rt, 'frontier/v1/presence'),
+    (snap) => {
+      if (version !== epoch) return;
+      players = {};
+      for (const [uid, sessions] of Object.entries(snap.val() || {}))
+        if (uid !== account.uid) Object.assign(players, sessions);
+      display();
+    },
+    (err) => {
+      if (version === epoch) $('onlineCount').textContent = 'Presence unavailable: ' + err.code;
+    },
+  );
+  await publish();
+}
+
+function activate(account, version, state, revision, clean) {
+  if (version !== epoch) return;
+  cloud().restore(state, { uid: account.uid, revision, clean });
+  ready = true;
+  window.frontierPaused = false;
+  showRecovery();
+  pushSave();
+  startPresence(account, version).catch(() => {
+    if (version === epoch) $('onlineCount').textContent = 'Presence unavailable';
+  });
+}
+
+async function initialise(account, version) {
+  if (starting === version) return;
+  starting = version;
+  const cached = cloud().localProfile(account.uid);
+  try {
+    status('Loading cloud save…');
+    const snapshot = await getDocFromServer(saveRef(account));
+    if (version !== epoch) return;
+    const remote = snapshot.data();
+    if (snapshot.exists() && !remote?.state) throw Error('Invalid cloud save');
+    const revision = revisionOf(remote);
+    switch (reconcileSave(cached, remote, cloud().signature)) {
+      case 'choose-start':
+        status('Choose how to start this account');
+        actions.replaceChildren();
+        action('Start a new commander', () => activate(account, version, null, 0, false));
+        if (cloud().localProfile(null))
+          action('Copy guest progress', () =>
+            activate(account, version, cloud().localProfile(null).state, 0, false),
+          );
+        return;
+      case 'retain-local':
+        activate(account, version, cached.state, cached.revision, !cached.dirty);
+        status('Cloud revision is older · local progress retained');
+        return;
+      case 'publish-local':
+        activate(account, version, cached.state, revision, false);
+        return;
+      case 'same':
+        activate(account, version, cached.state, revision, true);
+        return;
+      case 'recover-local':
+        recoveryKey = cloud().recover(account.uid, cached);
+        break;
+    }
+    activate(account, version, remote.state, revision, true);
+  } catch {
+    if (version !== epoch) return;
+    if (cached) {
+      // Keep the local revision. A future transaction will detect concurrent
+      // changes, and must preserve this copy before adopting them.
+      try {
+        activate(account, version, cached.state, cached.revision, !cached.dirty);
+        status('Using this account’s local save · cloud retry pending');
+        return;
+      } catch {}
+    }
+    status('Cloud save unavailable · progress is paused');
+    actions.replaceChildren();
+    action('Retry cloud save', () => initialise(account, version));
+  } finally {
+    if (starting === version) starting = null;
+  }
+}
+
 $('frontierLogin').onclick = async () => {
   try {
     await signInWithPopup(auth, new GoogleAuthProvider());
-  } catch (e) {
-    status(e.message);
+  } catch (error) {
+    status(error.message);
   }
 };
 $('frontierLogout').onclick = async () => {
   await pushSave();
   await signOut(auth);
 };
-onAuthStateChanged(auth, async (u) => {
-  let e = ++epoch;
+onAuthStateChanged(auth, async (account) => {
+  const version = ++epoch;
+  if (!window.frontierPaused) cloud().flush();
   window.frontierPaused = true;
+  actions.replaceChildren();
   await leave();
-  if (e !== epoch) return;
-  user = u;
-  $('frontierLogin').hidden = !!u;
-  $('frontierLogout').hidden = !u;
-  if (!u) {
-    forgetOwner();
+  if (version !== epoch) return;
+  user = account;
+  recoveryKey = account ? latestRecovery(account.uid) : null;
+  $('frontierLogin').hidden = !!account;
+  $('frontierLogout').hidden = !account;
+  $('onlineCount').textContent = account
+    ? 'Connecting to online presence…'
+    : 'Sign in to see nearby commanders.';
+  if (account) {
+    await initialise(account, version);
+  } else {
+    const guest = cloud().localProfile(null);
+    if (cloud().activeProfile().uid !== null) cloud().restore(guest?.state, { uid: null });
     window.frontierPaused = false;
     status('Guest mode · local save');
-    $('onlineCount').textContent = 'Sign in to see nearby commanders.';
-    return;
-  }
-  try {
-    status('Loading cloud save…');
-    let d = await getDocFromServer(saveRef(u));
-    if (e !== epoch) return;
-    rev = d.data()?.revision || 0;
-    if (d.exists()) {
-      const local = cloud().snapshot(), remote = d.data().state;
-      let owner = null, base = null;
-      try {
-        owner = localStorage.getItem(ownerKey);
-        base = localStorage.getItem(revisionKey);
-      } catch {}
-      const decision = decideSave(local, remote, owner, u.uid, base, rev);
-      const keepLocal = decision === 'local';
-      // Preserve a recovery point before replacing the active save.
-      try {
-        localStorage.setItem('space-frontier-before-cloud-restore', JSON.stringify(local));
-      } catch {
-        status('Cloud restore paused: unable to back up local progress');
-        window.frontierPaused = false;
-        return;
-      }
-      if (keepLocal) {
-        localStorage.setItem('space-frontier-before-local-upload', JSON.stringify(remote));
-      } else {
-        cloud().restore(remote);
-      }
-    } else {
-      if (!confirm('No cloud save exists. Link the current local game to this Google account?')) {
-        await signOut(auth);
-        return;
-      }
-    }
-    rememberOwner(u.uid);
-    ready = true;
-    window.frontierPaused = false;
-    await pushSave();
-    if (!ready || e !== epoch) return;
-    if (rt) {
-      presence = ref(rt, 'frontier/v1/presence/' + u.uid + '/' + session);
-      hook = onDisconnect(presence);
-      await hook.remove();
-      unsub = onValue(
-        ref(rt, 'frontier/v1/presence'),
-        (snap) => {
-          players = {};
-          for (const [uid, sessions] of Object.entries(snap.val() || {}))
-            if (uid !== u.uid) Object.assign(players, sessions);
-          display();
-        },
-        (err) => {
-          $('onlineCount').textContent = 'Presence unavailable: ' + err.code;
-        },
-      );
-      await publish();
-    }
-  } catch (err) {
-    status('Online setup failed: ' + err.message);
-    window.frontierPaused = false;
   }
 });
 async function publish() {
@@ -247,9 +342,18 @@ setInterval(() => {
     publish();
   }
 }, 20000);
-window.addEventListener('online', () => { if (ready) pushSave(); });
-window.addEventListener('pagehide', () => { if (ready) pushSave(); });
+window.addEventListener('online', () => {
+  if (ready) pushSave();
+  else if (user && actions.querySelector('button')?.textContent === 'Retry cloud save')
+    initialise(user, epoch);
+});
+window.addEventListener('pagehide', () => {
+  if (ready) pushSave();
+});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pushSave();
-  else if (ready) { pushSave(); publish(); }
+  else if (ready) {
+    pushSave();
+    publish();
+  }
 });

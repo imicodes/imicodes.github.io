@@ -1753,7 +1753,7 @@ function industryShoppingUI(k){
  return '<h3>Production chain</h3><div class="ic-metrics">'+icMetric('STEPS',p.steps.length)+icMetric('EST. TIME',icDuration(p.seconds))+icMetric('MISSING INPUTS',missing.length+p.blueprints.length)+'</div>'+icDependency(k,batchQty(k))+'<h3>Procurement checklist</h3>'+(missing.map(([m,v])=>'<div class="ic-tile"><div class="ic-line">'+itemIcon(m)+'<strong>'+m+'</strong><small>Missing '+n(v)+'</small></div><small>'+ (Object.entries(s.stations).filter(([loc,st])=>systems[loc]&&String(loc)!==String(s.loc)&&(st.items?.[m]||0)>0).map(([loc,st])=>systems[loc][0]+': '+st.items[m]).join(' · ')||'No known remote stock')+'</small></div>').join('')||'<p>All raw inputs available.</p>')+p.blueprints.map(m=>'<p class="industry-missing">Original required: '+m+'</p>').join('')+'<h3>Execution sequence</h3><div class="ic-sequence">'+p.steps.map((j,i)=>'<div><small>'+String(i+1).padStart(2,'0')+'</small>'+itemIcon(j.item)+'<span>'+j.item+' × '+j.q+'</span><small>'+j.type+'</small></div>').join('')+'</div><div class="ic-action">'+button('Queue complete production chain','pqueue:'+k,!s.docked||!ready||s.jobs.some(j=>j.type==='build'))+'</div>';
 }
 function icBatchControls(k,b){const q=batchQty(k);return '<div class="ic-tile"><div class="ic-label">BATCH QUANTITY</div><div class="ic-batch">'+button('−','treeminus:'+k,!b||q<=1)+'<strong>'+q+'</strong>'+button('+','treeplus:'+k,!b||q>=999)+[1,5,10,25,100].map(v=>button('×'+v,'icbatch'+v+':'+k,!b)).join('')+'</div></div>';}
-function icShipPreview(k){if(!ships[k])return '';const v=ships[k],slots=slotCounts[k]||[];return '<div class="ic-ship-preview">'+itemIcon(k)+'<div class="ic-label">HULL SPECIFICATION · '+shipCategory(k)+'</div><div class="ic-metrics">'+icMetric('MINING',v[0])+icMetric('COMBAT',v[1])+icMetric('CARGO',n(v[2]))+'</div><p>High '+(slots[0]||0)+' · Medium '+(slots[1]||0)+' · Low '+(slots[2]||0)+' slots</p>'+button('Full ship information','shipinfo:'+k)+'</div>';}
+function icShipPreview(k){if(!ships[k])return '';const v=ships[k],slots=slotCounts[k]||[];return '<div class="ic-ship-preview">'+itemIcon(k)+'<div class="ic-label">HULL SPECIFICATION · '+shipCategory(k)+'</div><div class="ic-metrics">'+icMetric('MINING',v[0])+icMetric('COMBAT',v[1])+icMetric('CARGO',n(v[2]))+'</div><p>High '+(slots[0]||0)+' · Medium '+(slots[1]||0)+' · Low '+(slots[2]||0)+' slots</p>'+button('Full ship information','shipinfo:'+k)+shipViewerButton(k)+'</div>';}
 function icMetric(label,value){return '<div><small>'+label+'</small><strong>'+value+'</strong></div>';}
 function icProgress(value,max){return '<div class="ic-progress"><b style="width:'+Math.max(0,Math.min(100,value/Math.max(1,max)*100))+'%"></b></div>';}
 function icDuration(seconds){seconds=Math.max(0,Math.ceil(seconds));return Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m '+seconds%60+'s';}
@@ -1789,6 +1789,11 @@ function industryCommandUI(){
  if(industryPage==='Manufacture')body+='<div class="ic-action">'+(b?button('Manufacture × '+q,'build:'+k,!s.docked||!has(materials)||directBuildBusy()||productionActive()||s.credits<quote.fee):'')+(cp?button('Manufacture from copy','copybuild:'+k,!s.docked||directBuildBusy()||productionActive()||!has(copyRequirements(k,cp,1))):'')+button('Expand production tree','tree:'+k)+'</div>'+(b?industryShoppingUI(k):'');
  }
  return nav+'<div class="ic-layout">'+picker+body+'</section></div>'+(industryPage==='Profits'?icProfitTable(keys):'');
+}
+function shipViewerButton(name) {
+  return Object.hasOwn(ships, name)
+    ? '<button type="button" data-ship-viewer="' + name + '">View ' + name + ' in 3D</button>'
+    : '';
 }
 function industryUI() { return industryCommandUI(); }
 function legacyIndustryUI() {
@@ -2353,7 +2358,7 @@ function render() {
       (ships[s.ship][1] + bonus('combat')) +
       ' · Cargo ' +
       capacity() +
-      '</p>' + fittingBudgetUI() + fittingStatsUI(s.ship,f) + button('Simulate fitting','fitsim') + '<div class="fit-grid">' +
+      '</p>' + shipViewerButton(s.ship) + fittingBudgetUI() + fittingStatsUI(s.ship,f) + button('Simulate fitting','fitsim') + '<div class="fit-grid">' +
       slotKeys(s.ship)
         .map((slot) =>
           card(
@@ -2434,7 +2439,7 @@ function render() {
               v[2] +
               ' · Owned ' +
               (s.hangar[k] || 0),
-            button('Ship information', 'shipinfo:' + k) + button('Inspect 3D', 'preview:' + k) +
+            button('Ship information', 'shipinfo:' + k) + button('Inspect 3D', 'preview:' + k) + shipViewerButton(k) +
               button('Assemble', 'assemble:' + k, !own(k)) +
               button(
                 shipRequirement(k) ? 'Requires ' + shipRequirement(k) : 'Board',
@@ -2883,7 +2888,7 @@ const exchangeApi = {
   save,
   render,
 };
-const exchangeV5 = FrontierExchange.install(exchangeApi);
+const exchangeV5 = FrontierExchange.install({ ...exchangeApi, shipViewerButton });
 const techV5 = FrontierTechnology.install({
   state: () => s,
   queue: () => world.training,

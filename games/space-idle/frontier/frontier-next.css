@@ -1,0 +1,85 @@
+#shipViewer {
+  width: min(760px, calc(100vw - 24px));
+  max-height: 90dvh;
+  padding: 16px;
+  color: #e5eefb;
+  background: #121e2e;
+  border: 1px solid #536c89;
+  border-radius: 12px;
+}
+#shipViewer::backdrop { background: rgb(3 8 17 / 80%); }
+.ship-viewer-heading, .ship-viewer-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ship-viewer-heading { justify-content: space-between; }
+.ship-viewer-heading h2 { margin: 0; }
+.ship-viewer-controls[hidden] { display: none; }
+.ship-viewer-controls { margin-top: 10px; }
+#shipViewerViewport { height: clamp(180px, 45dvh, 440px); overflow: hidden; touch-action: none; }
+#shipViewerViewport canvas { display: block; width: 100%; height: 100%; }
+#shipViewerStatus { margin: 8px 0; }
+body[data-interface='next'] {
+  background: #07121a;
+  --next-edge: #2a4b54;
+  --next-accent: #6de5cc;
+}
+body[data-interface='next'] > header {
+  background: #0b2027;
+  border-bottom-color: var(--next-edge);
+}
+body[data-interface='next'] #frontierResources {
+  background: #0b2027;
+  border-bottom: 1px solid var(--next-edge);
+}
+body[data-interface='next'] #nav button.active,
+body[data-interface='next'] #frontierMobile button.active {
+  color: var(--next-accent);
+  border-color: #65bbaa;
+  background: #163b40;
+}
+body[data-interface='next'] #view {
+  min-width: 0;
+  background: #0d1d25;
+  border: 1px solid var(--next-edge);
+  border-radius: 10px;
+  padding: 12px;
+}
+body[data-interface='next'] .flight { border-color: #568d8e; }
+body[data-interface='next'] .hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  border-left: 3px solid var(--next-accent);
+  background: rgb(7 22 28 / 92%);
+}
+body[data-interface='next'] .hud small { display: none; }
+body[data-interface='next'] .hud strong { color: var(--next-accent); font-size: 1rem; }
+@media (min-width: 1050px) {
+  body[data-interface='next']:not(.ambient) main {
+    grid-template-columns: 138px minmax(0, 1fr) minmax(300px, 33%);
+  }
+  body[data-interface='next']:not(.ambient) main > .flight {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    height: clamp(360px, 54vh, 690px);
+  }
+  body[data-interface='next']:not(.ambient) #view { grid-column: 3; grid-row: 2 / span 5; }
+  body[data-interface='next']:not(.ambient) #onlinePanel { grid-column: 2; grid-row: 5; }
+  body[data-interface='next']:not(.ambient) #activity { grid-column: 2; grid-row: 6; }
+  body[data-interface='next']:not(.ambient) #flightCombat { grid-column: 2; grid-row: 4; }
+  body[data-interface='next']:not(.ambient) #fullscreen { grid-column: 2; grid-row: 7; justify-self: end; }
+  body[data-interface='next']:not(.ambient) .command-context { grid-column: 2 / 4; grid-row: 8; }
+}
+@media (max-width: 1049px) {
+  body[data-interface='next']:not(.ambient) main { display: flex; flex-direction: column; }
+  body[data-interface='next']:not(.ambient) main > * { width: 100%; box-sizing: border-box; }
+  body[data-interface='next']:not(.ambient) main > .flight { order: -3; }
+  body[data-interface='next']:not(.ambient) main > .hero { order: -2; }
+  body[data-interface='next']:not(.ambient) main > #view { order: -1; }
+}
+
+#shipViewerViewport[hidden] { display: none; }

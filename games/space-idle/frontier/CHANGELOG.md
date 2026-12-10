@@ -1,3 +1,8 @@
+## v0.6.12 — Ship viewer and Frontier Next
+
+- Shared interactive ship viewer in Fitting, Manufacturing, Market and Hangar.
+- Scene-first Frontier Next layout with a persistent switch back to Classic.
+
 ## v0.6.11 — Enclosed station hangar
 
 - Separate docked scene, active ship, maintenance machinery and bounded orbit camera.

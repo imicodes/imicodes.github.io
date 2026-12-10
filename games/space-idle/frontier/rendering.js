@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { createShipViewer } from './ship-viewer.js?v=0.6.12';
 import { hull as loadHull, releaseHull, place } from './assets.js';
 import { stationRoom } from './station-scenes.js?v=0.6.11';
 import { aimHangar, enclosedHangar } from './hangar.js?v=0.6.11';
@@ -367,6 +368,12 @@ try {
   }
   let ship = shipModel('Shuttle');
   scene.add(ship);
+  const shipViewer = createShipViewer(renderer, shipModel, releaseHull);
+  document.getElementById('shipViewer').addEventListener('close', () => {
+    if (!window.frontier3D) return;
+    host.append(renderer.domElement);
+    resize();
+  });
   let current = 'Shuttle';
   let inspectionHull;
   let inspectedType;
@@ -678,7 +685,8 @@ try {
   flightObserver.observe(host.parentElement);
   function frame(ms) {
     if (!window.frontier3D) return;
-    if (document.hidden || (!flightInView && !document.getElementById('premiumMenu').open)) {
+    const previewOpen = document.getElementById('shipViewer').open;
+    if (document.hidden || (!flightInView && !previewOpen && !document.getElementById('premiumMenu').open)) {
       requestAnimationFrame(frame);
       return;
     }
@@ -700,6 +708,10 @@ try {
       return;
     }
     lastDraw = ms;
+    if (previewOpen && shipViewer.draw()) {
+      requestAnimationFrame(frame);
+      return;
+    }
     let t = settings.reduceMotion ? 0 : ms / 1000,
       dt = Math.min(0.05, (ms - prev) / 1000);
     prev = ms;

@@ -1,5 +1,10 @@
 # Frontier release notes
 
+## v0.6.12 — Ship viewer and Frontier Next
+
+- Inspect hulls from Fitting, Manufacturing, the Market quote, or Hangar using the same interactive 3D viewer and the existing renderer.
+- Try the scene-first Frontier Next interface and switch back to the Classic Frontier layout from the header. The choice is saved locally.
+
 ## v0.6.11 — Enclosed station hangar
 
 - Docking selects a separate station scene on the existing renderer. The main hangar has a sealed industrial shell, docking platform, cargo props, and an overhead crane.

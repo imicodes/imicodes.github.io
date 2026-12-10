@@ -401,7 +401,8 @@ const FrontierExchange = (() => {
       const estimate = purchaseQuote(number, Infinity, multiplier, (m) =>
         api.price(selected, state.loc, m),
       );
-      host.querySelector('[data-exchange-quote]').innerHTML =
+      const quote = host.querySelector('[data-exchange-quote]');
+      const quoteHtml =
         '<h3>' +
         e(selected) +
         '</h3><p>Simulated local quote · ' +
@@ -410,7 +411,11 @@ const FrontierExchange = (() => {
         cr(ask) +
         '</dd></div><div><dt>Bid</dt><dd>' +
         cr(bid) +
-        '</dd></div></dl>';
+        '</dd></div></dl>' + (api.shipViewerButton?.(selected) || '');
+      if (quote.dataset.renderKey !== quoteHtml) {
+        quote.innerHTML = quoteHtml;
+        quote.dataset.renderKey = quoteHtml;
+      }
       const buy = host.querySelector('[data-exchange-buy]');
       buy.disabled = !valid || !buyable || state.credits < estimate.total;
       buy.textContent = 'Buy ' + nf.format(number) + ' · ' + cr(estimate.total);

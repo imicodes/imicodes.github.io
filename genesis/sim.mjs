@@ -20,7 +20,7 @@ function constructionTarget(s,p){
 }
 function move(s,p,t){if(!t)return false;if(p.x===t.x&&p.y===t.y)return true;let start=p.y*N+p.x,end=t.y*N+t.x,q=[start],prev=new Int32Array(N*N).fill(-1);prev[start]=start;for(let i=0;i<q.length&&prev[end]===-1;i++){let a=q[i],x=a%N,y=Math.floor(a/N);for(let [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let xx=x+dx,yy=y+dy,b=yy*N+xx;if(xx>=0&&yy>=0&&xx<N&&yy<N&&prev[b]===-1&&(s.tiles[b].t!=='water'||s.buildings.some(v=>v.type==='Bridge'&&v.progress>=100&&v.x===xx&&v.y===yy))){prev[b]=a;q.push(b)}}}if(prev[end]===-1)return false;let n=end;while(prev[n]!==start)n=prev[n];p.x=n%N;p.y=Math.floor(n/N);return false;}
 export function capacity(s,k){return (k==='food'||k==='water'?160:120)+s.buildings.filter(b=>b.progress>=100&&b.type==='Warehouse').length*200;}
-export function migrate(s){for(const p of s.people){p.traits??={diligence:p.skill,sociability:(p.id%7)/6};p.xp??=0;p.happiness??=75;p.money??=20;p.wages??=0;p.age??=20+p.id%25;p.relationships??={};p.memories??=[];p.partner??=null;p.parents??=[];p.social??=75;p.education??=0;p.inheritance??=0;}for(const k of ['planks','ore','metal'])s.resources[k]??=0;s.economy??={treasury:500,revenue:0,wages:0,trades:0};for(const b of s.buildings)if(b.business){b.business.inventory??={};b.business.purchases??=0;}s.nextId??=Math.max(-1,...s.people.map(p=>p.id))+1;return s;}
+export function migrate(s){for(const p of s.people){p.traits??={diligence:p.skill,sociability:(p.id%7)/6};p.xp??=0;p.happiness??=75;p.money??=20;p.wages??=0;p.age??=20+p.id%25;p.relationships??={};p.memories??=[];p.partner??=null;p.parents??=[];p.social??=75;p.education??=0;p.inheritance??=0;}for(const k of ['planks','ore','metal'])s.resources[k]??=0;s.economy??={treasury:500,revenue:0,wages:0,trades:0};for(const b of s.buildings)if(b.business){b.business.inventory??={};b.business.purchases??=0;}s.orders??=[];s.nextOrderId??=1;s.nextId??=Math.max(-1,...s.people.map(p=>p.id))+1;return s;}
 export const industry={Sawmill:{input:{wood:2},output:'planks',quantity:2},Smelter:{input:{ore:2,wood:1},output:'metal',quantity:1},Workshop:{input:{planks:1,metal:1},output:'tools',quantity:1}};
 export function price(s,k){return Math.max(1,Math.min(8,Math.ceil(4-3*(s.resources[k]||0)/capacity(s,k))));}
 // Private enterprises operate completed production buildings; public work remains treasury funded.
@@ -28,7 +28,7 @@ export function enterprise(s,b,ownerId){migrate(s);const owner=s.people.find(p=>
 const industryJobs={Workshop:'Artisan',Sawmill:'Sawyer',Smelter:'Smelter'};
 export function cancelContract(p,manual=false){delete p.contract;if(manual)p.autoEmployment=false;}
 export function validContract(s,p){return p.alive&&p.age>=18&&s.buildings.some(b=>b.business&&b.progress>=100&&industryJobs[b.type]===p.job&&p.contract?.x===b.x&&p.contract?.y===b.y);}
-export function totalCurrency(s){migrate(s);return s.economy.treasury+s.people.reduce((n,p)=>n+p.money,0)+s.buildings.reduce((n,b)=>n+(b.business?.balance||0),0);}
+export function totalCurrency(s){migrate(s);return s.orders.reduce((n,o)=>n+(o.side==='buy'?o.n*o.limit:0),0)+s.economy.treasury+s.people.reduce((n,p)=>n+p.money,0)+s.buildings.reduce((n,b)=>n+(b.business?.balance||0),0);}
 export function contract(s,p,b){if(!s.people.includes(p)||!p.alive||p.age<18||!s.buildings.includes(b)||!b.business||!industryJobs[b.type]||b.progress<100)return false;p.autoEmployment=true;p.contract={x:b.x,y:b.y};p.job={Workshop:'Artisan',Sawmill:'Sawyer',Smelter:'Smelter'}[b.type];return true;}
 function wage(s,p,b){const account=b?.business;let n=Math.min(account?account.balance:s.economy.treasury,1);if(account){account.balance-=n;account.wages+=n}else s.economy.treasury-=n;p.money+=n;p.wages+=n;s.economy.wages+=n;}
 function enterpriseDay(s){for(const b of s.buildings){if(b.progress<100||!industry[b.type])continue;if(!b.business){const owner=s.people.find(p=>p.alive&&p.age>=18&&p.money>=20&&!s.buildings.some(x=>x.business?.ownerId===p.id));if(owner)enterprise(s,b,owner.id)}if(!b.business)continue;if(!s.people.some(p=>p.alive&&p.contract?.x===b.x&&p.contract?.y===b.y)){const job={Workshop:'Artisan',Sawmill:'Sawyer',Smelter:'Smelter'}[b.type];const worker=s.people.find(p=>p.alive&&p.age>=18&&p.job===job&&!p.contract&&p.autoEmployment!==false);if(worker)contract(s,worker,b)}}}
@@ -37,7 +37,7 @@ function consume(s,p,k){if(s.resources[k]<1)return false;let cost=price(s,k);if(
 export function tradeStock(s,b,k,n,buy){
  const a=b.business;if(!a||!s.buildings.includes(b)||!Object.hasOwn(s.resources,k)||!Number.isInteger(n)||n<=0)return false;
  const inv=a.inventory??={};const cost=price(s,k)*n;
- if(buy){if(s.resources[k]<n||a.balance<cost||(inv[k]||0)+n>120)return false;s.resources[k]-=n;inv[k]=(inv[k]||0)+n;a.balance-=cost;s.economy.treasury+=cost;a.purchases=(a.purchases||0)+cost;}
+ if(buy){if(s.resources[k]<n||a.balance<cost||(inv[k]||0)+reservedStock(s,b,k)+n>120)return false;s.resources[k]-=n;inv[k]=(inv[k]||0)+n;a.balance-=cost;s.economy.treasury+=cost;a.purchases=(a.purchases||0)+cost;}
  else{if((inv[k]||0)<n||s.economy.treasury<cost||s.resources[k]+n>capacity(s,k))return false;inv[k]-=n;s.resources[k]+=n;a.balance+=cost;s.economy.treasury-=cost;a.sales+=cost;}
  s.economy.trades++;return true;
 }
@@ -45,7 +45,7 @@ export function tradeStock(s,b,k,n,buy){
 export function peerTrade(s,buyer,seller,k,n,unitPrice){
  if(buyer===seller||!s.buildings.includes(buyer)||!s.buildings.includes(seller)||!buyer.business||!seller.business||!Object.hasOwn(s.resources,k)||!Number.isSafeInteger(n)||n<1||n>120||!Number.isSafeInteger(unitPrice)||unitPrice<1||unitPrice>100)return false;
  const a=buyer.business,b=seller.business,ai=a.inventory??={},bi=b.inventory??={},cost=n*unitPrice;
- if(a.balance<cost||(bi[k]||0)<n||(ai[k]||0)+n>120)return false;
+ if(a.balance<cost||(bi[k]||0)<n||(ai[k]||0)+reservedStock(s,buyer,k)+n>120)return false;
  a.balance-=cost;b.balance+=cost;bi[k]-=n;ai[k]=(ai[k]||0)+n;
  a.purchases=(a.purchases||0)+cost;b.sales=(b.sales||0)+cost;s.economy.trades++;return true;
 }
@@ -55,17 +55,52 @@ export function capitalize(s,b,n){
  if(!p||n>p.money||-n>a.balance)return false;
  p.money-=n;a.balance+=n;return true;
 }
+
+ // Standing orders reserve cash or goods immediately; remaining quantities survive saves.
+export function placeOrder(s,b,side,k,n,limit){
+ if(!s.buildings.includes(b)||!b.business||!['buy','sell'].includes(side)||!Object.hasOwn(s.resources,k)||!Number.isSafeInteger(n)||n<1||n>120||!Number.isSafeInteger(limit)||limit<1||limit>100)return false;
+ migrate(s);const a=b.business,inv=a.inventory;
+ if(s.orders.length>=500)return false;
+ if(side==='buy'){if(a.balance<n*limit)return false;a.balance-=n*limit;}
+ else{if((inv[k]||0)<n)return false;inv[k]-=n;}
+ const id=s.nextOrderId++;s.orders.push({id,x:b.x,y:b.y,side,k,n,limit});return id;
+}
+function orderBuilding(s,o){return s.buildings.find(b=>b.x===o.x&&b.y===o.y&&b.business);}
+export function cancelOrder(s,id){
+ const i=(s.orders||[]).findIndex(o=>o.id===id);if(i<0)return false;
+ const o=s.orders[i],b=orderBuilding(s,o);
+ if(o.side==='buy'){if(b)b.business.balance+=o.n*o.limit;else s.economy.treasury+=o.n*o.limit;}
+ else if(b)b.business.inventory[o.k]=(b.business.inventory[o.k]||0)+o.n;
+ else s.resources[o.k]=(s.resources[o.k]||0)+o.n;
+ s.orders.splice(i,1);return true;
+}
+function reservedStock(s,b,k){return (s.orders||[]).reduce((n,o)=>n+(o.side==='sell'&&o.x===b.x&&o.y===b.y&&o.k===k?o.n:0),0);}
+export function matchOrders(s){
+ migrate(s);for(const o of [...s.orders])if(!orderBuilding(s,o))cancelOrder(s,o.id);
+ const buys=s.orders.filter(o=>o.side==='buy').sort((a,b)=>b.limit-a.limit||a.id-b.id);
+ const sells=s.orders.filter(o=>o.side==='sell').sort((a,b)=>a.limit-b.limit||a.id-b.id);
+ for(const buy of buys){const buyer=orderBuilding(s,buy),a=buyer.business;
+ for(const sell of sells){if(!buy.n)break;if(!sell.n||buy.k!==sell.k||buy.limit<sell.limit)continue;
+ const seller=orderBuilding(s,sell);if(seller===buyer)continue;
+ const n=Math.min(buy.n,sell.n,120-(a.inventory[buy.k]||0)-reservedStock(s,buyer,buy.k));if(n<=0)continue;
+ const p=buy.id<sell.id?buy.limit:sell.limit,cost=n*p;
+ a.balance+=n*(buy.limit-p);seller.business.balance+=cost;a.inventory[buy.k]=(a.inventory[buy.k]||0)+n;
+ a.purchases+=cost;seller.business.sales+=cost;s.economy.trades++;buy.n-=n;sell.n-=n;
+ }}
+ s.orders=s.orders.filter(o=>o.n>0);
+}
+
 function canProduce(s,type,b){let a=industry[type];if(!b?.business)return Object.entries(a.input).every(([k,v])=>s.resources[k]>=v)&&s.resources[a.output]+a.quantity<=capacity(s,a.output);
  const account=b.business,inv=account.inventory||{};let cost=1;
  for(const [k,v] of Object.entries(a.input)){let missing=Math.max(0,v-(inv[k]||0));if(s.resources[k]<missing)return false;cost+=missing*price(s,k);}
- return account.balance>=cost&&(inv[a.output]||0)+a.quantity<=120;
+ return account.balance>=cost&&(inv[a.output]||0)+reservedStock(s,b,a.output)+a.quantity<=120;
 }
 function produce(s,p,type,b){if(!canProduce(s,type,b))return;let a=industry[type],stock=s.resources;
  if(b.business){stock=b.business.inventory;for(const [k,v] of Object.entries(a.input)){let missing=Math.max(0,v-(stock[k]||0));if(missing&&!tradeStock(s,b,k,missing,true))return;}}
  for(const [k,v] of Object.entries(a.input))stock[k]-=v;stock[a.output]=(stock[a.output]||0)+a.quantity;p.xp++;wage(s,p,b);
  if(b.business)tradeStock(s,b,a.output,a.quantity,false);
 }
-export function step(s){migrate(s);s.tick++;let done=s.buildings.filter(b=>b.progress>=100),r=s.resources;for(let p of s.people){if(p.contract&&!validContract(s,p))cancelContract(p);if(!p.alive)continue;p.social=clamp(p.social-.12);p.hunger=clamp(p.hunger-.32);p.thirst=clamp(p.thirst-.45);p.energy=clamp(p.energy-(.20+.06*p.traits.diligence));let construction=null,target=null,act='Idle',work=()=>{};let homes=done.filter(b=>b.type==='Cabin');let home=homes[Math.floor(s.people.filter(q=>q.alive&&q.id<p.id).length/4)]||null;p.housed=!!home;p.happiness=clamp(p.happiness+(home?.type?0.08:-0.12)+(p.hunger<35||p.thirst<35?-0.3:0));if(p.thirst<55&&r.water>=1){act='Drinking';target=nearest(p,done.filter(b=>b.type==='Well'));work=()=>{if(consume(s,p,'water'))p.thirst=clamp(p.thirst+40)}}else if(p.hunger<55&&r.food>=1){act='Eating';target=home||nearest(p,done.filter(b=>b.type==='Farm'));work=()=>{if(consume(s,p,'food'))p.hunger=clamp(p.hunger+40)}}else if(p.energy<45){act='Resting';target=home||{x:p.x,y:p.y};work=()=>{p.energy=clamp(p.energy+(home?8:4))}}else if(p.social<40&&s.people.some(q=>q.alive&&q.id!==p.id)){let q=nearest(p,s.people.filter(q=>q.alive&&q.id!==p.id));act='Socializing';target=q;work=()=>{p.social=clamp(p.social+15);q.social=clamp(q.social+8);bond(p,q,3)}}else if(p.age<18){act='Learning';let school=nearest(p,done.filter(b=>b.type==='School'));target=school||home||{x:p.x,y:p.y};work=()=>{p.education=Math.min(100,p.education+(school?.type?0.5:0.05));p.xp+=.1}}else if(p.job==='Builder'&&(construction=constructionTarget(s,p))){act='Building';let {site,target:destination}=construction;target=destination;work=()=>{site.progress=Math.min(100,site.progress+3+p.skill*3);wage(s,p)}}else if(['Artisan','Sawyer','Smelter'].includes(p.job)){let type={Artisan:'Workshop',Sawyer:'Sawmill',Smelter:'Smelter'}[p.job];act='Producing '+industry[type].output;target=done.find(b=>b.type===type&&p.contract?.x===b.x&&p.contract?.y===b.y)||nearest(p,done.filter(b=>b.type===type&&!b.business));if(target&&!canProduce(s,type,target))target=null;work=()=>produce(s,p,type,target)}else if(p.job==='Miner'){act='Mining ore';target=nearest(p,s.tiles.flatMap((t,i)=>t.t==='rock'&&t.stock>0?[{x:i%N,y:Math.floor(i/N),tile:t}]:[]));work=()=>{if(target.tile.stock>0&&r.ore<capacity(s,'ore')){target.tile.stock--;r.ore++;p.xp++;wage(s,p)}}}else if(p.job==='Farmer'||r.food<25){act='Farming';target=nearest(p,done.filter(b=>b.type==='Farm'));work=()=>{target.crop=(target.crop||0)+(1+p.skill*.3)*(Math.floor(s.tick/240/12)%4===3?.5:1);if(target.crop>=5&&r.food+4<=capacity(s,'food')){target.crop=0;r.food+=4;p.xp++;wage(s,p)}}}else if(p.job==='Water carrier'||r.water<25){act='Drawing water';target=nearest(p,done.filter(b=>b.type==='Well'));work=()=>{let before=r.water;r.water=Math.min(capacity(s,'water'),r.water+1.2);if(r.water>before)wage(s,p)}}else{let kind=r.wood<capacity(s,'wood')&&(r.wood<r.stone*1.5||r.stone>=capacity(s,'stone')||!s.tiles.some(t=>t.t==='rock'&&t.stock>0))?'forest':'rock';act=kind==='forest'?'Logging':'Mining';target=nearest(p,s.tiles.flatMap((t,i)=>t.t===kind&&t.stock>0?[{x:i%N,y:Math.floor(i/N),tile:t}]:[]));work=()=>{if(target.tile.stock>0&&r[kind==='forest'?'wood':'stone']<capacity(s,kind==='forest'?'wood':'stone')){target.tile.stock--;r[kind==='forest'?'wood':'stone']++;p.xp++;wage(s,p)}}}p.action=target?act:'Idle';if(target&&move(s,p,target))work();if(p.hunger===0||p.thirst===0)p.health=clamp(p.health-1);else if(p.hunger>50&&p.thirst>50)p.health=clamp(p.health+.1);if(p.health===0){p.alive=false;inherit(s,p);p.action='Deceased';s.events.unshift(p.name+' died on day '+(1+Math.floor(s.tick/240)));s.events=s.events.slice(0,100)}}if(s.tick%240===0){society(s);enterpriseDay(s);}if(s.tick%240===0)for(let t of s.tiles)if(t.t==='forest')t.stock=Math.min(30,t.stock+3);}
+export function step(s){migrate(s);s.tick++;matchOrders(s);let done=s.buildings.filter(b=>b.progress>=100),r=s.resources;for(let p of s.people){if(p.contract&&!validContract(s,p))cancelContract(p);if(!p.alive)continue;p.social=clamp(p.social-.12);p.hunger=clamp(p.hunger-.32);p.thirst=clamp(p.thirst-.45);p.energy=clamp(p.energy-(.20+.06*p.traits.diligence));let construction=null,target=null,act='Idle',work=()=>{};let homes=done.filter(b=>b.type==='Cabin');let home=homes[Math.floor(s.people.filter(q=>q.alive&&q.id<p.id).length/4)]||null;p.housed=!!home;p.happiness=clamp(p.happiness+(home?.type?0.08:-0.12)+(p.hunger<35||p.thirst<35?-0.3:0));if(p.thirst<55&&r.water>=1){act='Drinking';target=nearest(p,done.filter(b=>b.type==='Well'));work=()=>{if(consume(s,p,'water'))p.thirst=clamp(p.thirst+40)}}else if(p.hunger<55&&r.food>=1){act='Eating';target=home||nearest(p,done.filter(b=>b.type==='Farm'));work=()=>{if(consume(s,p,'food'))p.hunger=clamp(p.hunger+40)}}else if(p.energy<45){act='Resting';target=home||{x:p.x,y:p.y};work=()=>{p.energy=clamp(p.energy+(home?8:4))}}else if(p.social<40&&s.people.some(q=>q.alive&&q.id!==p.id)){let q=nearest(p,s.people.filter(q=>q.alive&&q.id!==p.id));act='Socializing';target=q;work=()=>{p.social=clamp(p.social+15);q.social=clamp(q.social+8);bond(p,q,3)}}else if(p.age<18){act='Learning';let school=nearest(p,done.filter(b=>b.type==='School'));target=school||home||{x:p.x,y:p.y};work=()=>{p.education=Math.min(100,p.education+(school?.type?0.5:0.05));p.xp+=.1}}else if(p.job==='Builder'&&(construction=constructionTarget(s,p))){act='Building';let {site,target:destination}=construction;target=destination;work=()=>{site.progress=Math.min(100,site.progress+3+p.skill*3);wage(s,p)}}else if(['Artisan','Sawyer','Smelter'].includes(p.job)){let type={Artisan:'Workshop',Sawyer:'Sawmill',Smelter:'Smelter'}[p.job];act='Producing '+industry[type].output;target=done.find(b=>b.type===type&&p.contract?.x===b.x&&p.contract?.y===b.y)||nearest(p,done.filter(b=>b.type===type&&!b.business));if(target&&!canProduce(s,type,target))target=null;work=()=>produce(s,p,type,target)}else if(p.job==='Miner'){act='Mining ore';target=nearest(p,s.tiles.flatMap((t,i)=>t.t==='rock'&&t.stock>0?[{x:i%N,y:Math.floor(i/N),tile:t}]:[]));work=()=>{if(target.tile.stock>0&&r.ore<capacity(s,'ore')){target.tile.stock--;r.ore++;p.xp++;wage(s,p)}}}else if(p.job==='Farmer'||r.food<25){act='Farming';target=nearest(p,done.filter(b=>b.type==='Farm'));work=()=>{target.crop=(target.crop||0)+(1+p.skill*.3)*(Math.floor(s.tick/240/12)%4===3?.5:1);if(target.crop>=5&&r.food+4<=capacity(s,'food')){target.crop=0;r.food+=4;p.xp++;wage(s,p)}}}else if(p.job==='Water carrier'||r.water<25){act='Drawing water';target=nearest(p,done.filter(b=>b.type==='Well'));work=()=>{let before=r.water;r.water=Math.min(capacity(s,'water'),r.water+1.2);if(r.water>before)wage(s,p)}}else{let kind=r.wood<capacity(s,'wood')&&(r.wood<r.stone*1.5||r.stone>=capacity(s,'stone')||!s.tiles.some(t=>t.t==='rock'&&t.stock>0))?'forest':'rock';act=kind==='forest'?'Logging':'Mining';target=nearest(p,s.tiles.flatMap((t,i)=>t.t===kind&&t.stock>0?[{x:i%N,y:Math.floor(i/N),tile:t}]:[]));work=()=>{if(target.tile.stock>0&&r[kind==='forest'?'wood':'stone']<capacity(s,kind==='forest'?'wood':'stone')){target.tile.stock--;r[kind==='forest'?'wood':'stone']++;p.xp++;wage(s,p)}}}p.action=target?act:'Idle';if(target&&move(s,p,target))work();if(p.hunger===0||p.thirst===0)p.health=clamp(p.health-1);else if(p.hunger>50&&p.thirst>50)p.health=clamp(p.health+.1);if(p.health===0){p.alive=false;inherit(s,p);p.action='Deceased';s.events.unshift(p.name+' died on day '+(1+Math.floor(s.tick/240)));s.events=s.events.slice(0,100)}}if(s.tick%240===0){society(s);enterpriseDay(s);}if(s.tick%240===0)for(let t of s.tiles)if(t.t==='forest')t.stock=Math.min(30,t.stock+3);}
 export function catchup(s,now){let n=s.savedAt?Math.min(2400,Math.max(0,Math.floor((now-s.savedAt)/1000))):0;for(let i=0;i<n;i++)step(s);s.savedAt=now;return n;}
 
 function remember(p,message){p.memories.unshift(message);p.memories=p.memories.slice(0,20)}
@@ -97,7 +132,7 @@ function inherit(s,p){
  const children=s.people.filter(q=>q.alive&&q.parents.includes(p.id));
  const partner=s.people.find(q=>q.alive&&q.id===p.partner);
  const heirs=[...children,...(partner?[partner]:[])];
- for(const b of s.buildings.filter(b=>b.business?.ownerId===p.id)){const successor=partner||children.find(q=>q.age>=18);if(successor){b.business.ownerId=successor.id;remember(successor,'Inherited '+b.type+' enterprise from '+p.name);}else{s.economy.treasury+=b.business.balance;for(const [k,v] of Object.entries(b.business.inventory||{}))s.resources[k]=(s.resources[k]||0)+v;delete b.business;for(const q of s.people)if(q.contract?.x===b.x&&q.contract?.y===b.y)cancelContract(q);}}
+ for(const b of s.buildings.filter(b=>b.business?.ownerId===p.id)){const successor=partner||children.find(q=>q.age>=18);if(successor){b.business.ownerId=successor.id;remember(successor,'Inherited '+b.type+' enterprise from '+p.name);}else{for(const o of [...s.orders])if(o.x===b.x&&o.y===b.y)cancelOrder(s,o.id);s.economy.treasury+=b.business.balance;for(const [k,v] of Object.entries(b.business.inventory||{}))s.resources[k]=(s.resources[k]||0)+v;delete b.business;for(const q of s.people)if(q.contract?.x===b.x&&q.contract?.y===b.y)cancelContract(q);}}
  if(!amount)return;
  if(heirs.length){let remaining=amount;heirs.forEach((q,i)=>{const share=i===heirs.length-1?remaining:Math.floor(amount/heirs.length);q.money+=share;q.inheritance+=share;remaining-=share;remember(q,'Inherited '+share+' credits from '+p.name)})}else s.economy.treasury+=amount;
  p.money=0;

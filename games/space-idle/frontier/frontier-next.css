@@ -56,7 +56,7 @@ body[data-interface='next'] .hud {
   border-left: 3px solid var(--next-accent);
   background: rgb(7 22 28 / 92%);
 }
-body[data-interface='next'] .hud small { display: none; }
+body[data-interface='next'] .hud small { flex-basis: 100%; font-size: 0.66rem; }
 body[data-interface='next'] .hud strong { color: var(--next-accent); font-size: 1rem; }
 @media (min-width: 1050px) {
   body[data-interface='next']:not(.ambient) main {

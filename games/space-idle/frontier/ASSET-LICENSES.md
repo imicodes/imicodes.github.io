@@ -12,3 +12,5 @@
 | `vendor/` | Three.js contributors, [r170](https://github.com/mrdoob/three.js/tree/r170) | MIT. Unmodified distributed library and upstream loaders. |
 
 The release candidate serves these files from the existing GitHub Pages path. Firebase remains the existing online backend.
+
+Dedicated station interiors use original procedural geometry and reuse the credited GLBs above. No new third-party asset files were added.

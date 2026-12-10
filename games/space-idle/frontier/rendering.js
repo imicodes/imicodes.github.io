@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { createShipViewer } from './ship-viewer.js?v=0.6.12';
 import { hull as loadHull, releaseHull, place } from './assets.js';
-import { stationRoom } from './station-scenes.js?v=0.6.11';
+import { frameService, stationRoom, stationRoomFor } from './station-scenes.js?v=0.6.13';
 import { aimHangar, enclosedHangar } from './hangar.js?v=0.6.11';
 const host = document.getElementById('space3d'),
   status = document.getElementById('rendererStatus');
@@ -429,42 +429,6 @@ try {
   scene.add(traffic);
   const interior = new T.Group();
   stationScene.add(interior);
-  function dressQuarters(room) {
-    const deck = new T.Mesh(new T.CylinderGeometry(11, 11, 0.45, 28), metal);
-    deck.position.set(4, -2.75, 1.6);
-    room.add(deck);
-    const stage = new T.Mesh(new T.CylinderGeometry(4.7, 4.7, 0.16, 32), dark);
-    stage.position.set(4, -2.47, 1.6);
-    room.add(stage);
-    const strip = new T.Mesh(new T.TorusGeometry(4.66, 0.035, 6, 72), light);
-    strip.rotation.x = Math.PI / 2;
-    strip.position.set(4, -2.38, 1.6);
-    room.add(strip);
-    const frame = new T.Group();
-    frame.rotation.y = -0.36;
-    frame.position.set(9, 0, -7);
-    room.add(frame);
-    for (const x of [-8.6, 8.6]) {
-      box(frame, 0.46, 8, 0.5, x, 1.25, 0, dark);
-      box(frame, 0.06, 7, 0.04, x * 0.97, 1.25, 0.28, light);
-    }
-    for (const y of [-2.58, 4.95]) {
-      box(frame, 17.8, 0.5, 0.7, 0, y, 0, dark);
-      box(frame, 16, 0.05, 0.08, 0, y + (y < 0 ? 0.33 : -0.33), 0.41, light);
-    }
-    const glass = new T.Mesh(
-      new T.PlaneGeometry(17, 7.5),
-      new T.MeshBasicMaterial({
-        color: 0x5caade,
-        transparent: true,
-        opacity: 0.065,
-        depthWrite: false,
-        side: T.DoubleSide,
-      }),
-    );
-    glass.position.y = 1.2;
-    frame.add(glass);
-  }
   const roomSets = new Map();
   const flightLook = new T.Vector3(2, 0, -2);
   const ambientLook = flightLook.clone();
@@ -809,12 +773,11 @@ try {
     clouds.rotation.y += settings.reduceMotion ? 0 : dt * 0.012;
     nebula.visible = quality !== 'Low' && !jumping;
     const inside = s.docked;
-    const roomId = ['Industry', 'Refinery', 'Market', 'Skills', 'Quarters', 'Fitting'].includes(s.view)
-      ? s.view
-      : 'Hangar';
+    const roomId = stationRoomFor(s.view, s.industryPage);
     const hangar = roomId === 'Hangar';
     if (inside && !roomSets.has(roomId)) {
-      const room = hangar ? enclosedHangar() : stationRoom(roomId, dressQuarters);
+      const room = hangar ? enclosedHangar() : stationRoom(roomId);
+      if (hangar) room.name = 'Main station hangar';
       roomSets.set(roomId, room);
       interior.add(room);
     }
@@ -835,15 +798,15 @@ try {
         const idleYaw = rotate && !drag && !settings.reduceMotion ? Math.sin(t * 0.22) * 0.25 : 0;
         aimHangar(camera, yaw + idleYaw, pitch, dist * 0.55, s.ship === 'Leviathan');
         roomSets.get(roomId).userData.update(t, s.ship === 'Leviathan');
-      } else if (roomId === 'Quarters' && !drag) {
-        camera.position.set(1.8, 1.45, 10);
-        camera.lookAt(9, 0, -9);
       } else {
-        const ratio = Math.max(0.52, Math.min(1, dist / 24));
-        camera.position.set(1.1 + Math.sin(yaw) * 4.2, 1.1 + pitch * 2.1, (10.9 + 1.8 * Math.cos(yaw)) * ratio);
-        camera.lookAt(0, -0.55, -4.8);
+        const room = roomSets.get(roomId);
+        frameService(camera, room, yaw, pitch, dist);
+        room.userData.update?.(t);
       }
     }
+    const viewLabel = document.getElementById('flightViewLabel');
+    const label = inside ? roomSets.get(roomId).name : 'Live flight view';
+    if (viewLabel.textContent !== label) viewLabel.textContent = label;
     station.visible = s.docked && !inside;
     stationDetail.visible = detail && !detailedStation;
     station.rotation.y += settings.reduceMotion ? 0 : dt * 0.045;

@@ -1,3 +1,8 @@
+## v0.6.13 — Dedicated station interiors
+
+- Dock into the main hangar, then visit distinct rooms for fitting, manufacturing, refining, research, invention, market trading, logistics, fleet command and quarters.
+- Each room has its own layout and camera framing. Existing station controls and inventory remain available in their service panels.
+
 ## v0.6.12 — Ship viewer and Frontier Next
 
 - Shared interactive ship viewer in Fitting, Manufacturing, Market and Hangar.

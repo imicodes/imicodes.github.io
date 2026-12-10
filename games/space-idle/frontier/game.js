@@ -2659,7 +2659,7 @@ document.addEventListener('click', (e) => {
       s.shipMigration = true;
     }
     s.hangar = store().ships;
-    tab = 'Station';
+    tab = 'Hangar';
     note('Docked at ' + stationNames[s.loc]);
   }
   if (a === 'fit' && modules[k] && !fittingBlock(k)) {
@@ -3153,6 +3153,7 @@ function drawFlight(ms) {
     }
   }
   vessel(w * (stationInterior ? 0.5 : 0.29), h * (stationInterior ? 0.55 : 0.48) + Math.sin(t * 1.5) * 4, Math.min(1.25, w / 420));
+  E('flightViewLabel').textContent = stationInterior ? 'Station interior · 2D view' : 'Live flight view';
   E('flightMode').textContent =
     aftermath && !(ambientCamera > 0) ? aftermath.outcome.toUpperCase() : mode;
   E('flightInfo').textContent = sys()[0] + ' / ' + s.ship + (job ? ' / ' + job.item : '');
@@ -3172,6 +3173,7 @@ window.frontierState = () => ({
   docked: s.docked,
   system: sys()[0],
   view: tab,
+  industryPage,
   visualShip: tab === 'Hangar' && s.docked ? previewShip || s.ship : s.ship,
   enemyModel: encounterTypes[battle()?.site || 0].model,
   aftermath: combatAftermath(),

@@ -1,5 +1,11 @@
 # Frontier changelog
 
+## v0.5 — Finite asteroid deposits (2026-12-10)
+
+- Added per-system finite ore deposits with timed regeneration and remaining-ore survey information.
+- Mining and offline catch-up are limited by deposit availability and cargo space.
+- Four regeneration checks passed; browser verification, shared deposits, ore grades and specialised harvesting remain pending.
+
 ## v0.4.2 — Electronic warfare (2026-12-10)
 
 - Added three manufacturable medium-slot electronic warfare modules with range, capacitor and cooldown limits.

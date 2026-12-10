@@ -2392,10 +2392,10 @@ function render() {
       ),
     );
   if (E('view').dataset.renderKey !== out) {
-    const root=E('view'), same=root.dataset.osTab===tab, scrolls=same?[...root.querySelectorAll('.ic-list,.ic-dep-scroll')].map(el=>[el.className,el.scrollTop,el.scrollLeft]):[];
+    const root=E('view'), same=root.dataset.osTab===tab, scrolls=same?[...root.querySelectorAll('.ic-list,.ic-dep-scroll,.asset-table-wrap')].map(el=>[el.className,el.scrollTop,el.scrollLeft]):[];
     root.innerHTML = out;
     root.dataset.osTab=tab;
-    for(const [cls,y,x] of scrolls){const el=[...root.querySelectorAll('.ic-list,.ic-dep-scroll')].find(e=>e.className===cls);if(el){el.scrollTop=y;el.scrollLeft=x;}}
+    for(const [cls,y,x] of scrolls){const el=[...root.querySelectorAll('.ic-list,.ic-dep-scroll,.asset-table-wrap')].find(e=>e.className===cls);if(el){el.scrollTop=y;el.scrollLeft=x;}}
     root.dataset.renderKey = out;
   }
   if (tab === 'Galaxy') galaxyChart.mount(E('view'));

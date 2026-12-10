@@ -2292,6 +2292,17 @@ function fittingTerminal(){
  const list=Object.entries(modules).filter(([k,m])=>(fitFilter==='All'||m.slot===fitFilter)&&(!fitStockOnly||own(k)>0));
  return '<section class="os-heading"><small>FLEET / EQUIPMENT CONTROL</small><h2>Ship fitting</h2><p>'+s.ship+' · '+(s.docked?'Docked — fitting enabled':'In space — read only')+'</p></section><div class="fit-terminal"><section class="panel fit-hull"><div class="fit-hull-icon">'+itemIcon(s.ship)+'</div><h3>'+s.ship+'</h3>'+button('Ship information','shipinfo:'+s.ship)+shipViewerButton(s.ship)+button('Simulate fitting','fitsim')+fittingBudgetUI()+rows+unmatched.map(k=>'<p>'+k+' · '+(f[k]||'Empty')+(f[k]?button('Remove','unfit:'+k,!s.docked):'')+'</p>').join('')+'</section><section class="panel"><h3>Module browser</h3>'+osTabs(['All',...groups],fitFilter,'fitfilter')+button(fitStockOnly?'Show all modules':'Local stock only','fitstock')+osTable(['Module','Stock','CPU / Grid','Action'],list.map(([k,m])=>[itemIcon(k)+k+'<small>'+m.slot+' · '+Object.entries(m).filter(([a])=>a!=='slot').map(([a,v])=>'+'+v+' '+a).join(' · ')+'</small>',n(own(k)),(fittingResources[k]||[0,0]).join(' / '),button(fittingBlock(k)||'Equip','fit:'+k,!!fittingBlock(k))]))+'</section></div><section class="panel"><h3>Fitted ship performance</h3>'+fittingStatsUI(s.ship,f)+'</section>';
 }
+function openUniversalSearch(){
+ const dialog=E('universalSearch');if(!dialog.open)dialog.showModal();E('universalQuery').focus();renderUniversalSearch();
+}
+function renderUniversalSearch(){
+ const query=E('universalQuery').value.trim().toLowerCase(),scope=E('universalScope').value;
+ const esc=v=>String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ const entries=[...tabs.map(k=>({name:k,type:'Menus',detail:'Open workspace',actions:[['Open','searchmenu:'+k]]})),...systems.map((v,i)=>({name:v[0],type:'Systems',detail:'Security '+v[1],actions:[['Inspect system','searchsystem:'+i]]})),...Object.keys(base).map(k=>({name:k,type:ships[k]?'Ships':modules[k]?'Modules':'Items',detail:'Local stock '+n(own(k))+' · Base value '+n(base[k])+' CR',actions:[...(ships[k]?[['Ship info','searchship:'+k]]:[]),...(modules[k]?[['Fitting','searchmenu:Fitting']]:[]),['Market','searchmarket:'+k],...(recipes[k]?[['Manufacture','searchrecipe:'+k]]:[])]})),...Object.keys(recipes).map(k=>({name:k+' blueprint',type:'Blueprints',detail:s.bp[k]?'Original owned':'Original not owned',actions:[['Blueprint','searchblueprint:'+k],['Manufacture','searchrecipe:'+k]]})),...Object.keys(s.skills).map(k=>({name:k,type:'Skills',detail:'Level '+s.skills[k],actions:[['Training','searchmenu:Skills']]}))];
+ const matches=entries.filter(e=>(scope==='All'||e.type===scope)&&(!query||(e.name+' '+e.type).toLowerCase().includes(query))).sort((a,b)=>Number(b.name.toLowerCase().startsWith(query))-Number(a.name.toLowerCase().startsWith(query))||a.name.localeCompare(b.name));
+ E('universalCount').textContent=matches.length+' results'+(matches.length>60?' · showing first 60':'');
+ E('universalResults').innerHTML=matches.slice(0,60).map(e=>'<article class="universal-result"><div><small>'+esc(e.type)+'</small><strong>'+esc(e.name)+'</strong><small>'+esc(e.detail)+'</small></div><div>'+e.actions.map(([label,action])=>button(esc(label),esc(action))).join('')+'</div></article>').join('')||'<p>No matching results.</p>';
+}
 function render() {
   FrontierShell.update({
     tab,
@@ -2418,6 +2429,16 @@ document.addEventListener('click', (e) => {
     return;
   }
   let [a, k] = b.dataset.a.split(':');
+  if(a==='universalsearch'){openUniversalSearch();return;}
+  if(['searchmenu','searchsystem','searchship','searchmarket','searchrecipe','searchblueprint'].includes(a)){
+    E('universalSearch').close();
+    if(a==='searchship'&&ships[k]){showShipInfo(k);return;}
+    if(a==='searchmenu'&&tabs.includes(k))tab=k;
+    if(a==='searchsystem'&&systems[Number(k)]){tab='Galaxy';render();galaxyChart.open(Number(k));return;}
+    if(a==='searchmarket'&&Object.hasOwn(base,k)){tab='Market';exchangeV5.select(k);}
+    if((a==='searchrecipe'||a==='searchblueprint')&&recipes[k]){tab='Industry';industrySelected=k;industryPage=a==='searchrecipe'?'Manufacture':'Blueprints';}
+    render();return;
+  }
   if(a==='refstock'){refineryStockOnly=!refineryStockOnly;render();return;}
   if(a==='slotpick'){openSlotPicker(k);return;}
   if(a==='slotclose'){E('slotPicker').close();return;}
@@ -2817,6 +2838,9 @@ E('fullscreen').onclick = () => {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen?.().catch(() => {});
 };
+E('universalQuery').addEventListener('input',renderUniversalSearch);
+E('universalScope').addEventListener('change',renderUniversalSearch);
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!window.frontierPaused&&!document.querySelector('dialog[open]')){e.preventDefault();openUniversalSearch();}});
 tick();
 setInterval(tick, 1000);
 function flushLocalSave() {

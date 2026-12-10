@@ -140,3 +140,29 @@ body:not(.ambient) main>.command-context{grid-row:7!important;}
 }
 @media(max-width:1049px){body:not(.ambient) main{display:flex;flex-direction:column;}body:not(.ambient) main>.hero{order:-3;}body:not(.ambient) main>#view{order:-2;}body:not(.ambient) main>#flightCombat{order:-1;}}
 @media(max-width:650px){.os-command-grid{grid-template-columns:1fr;}.os-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}body:not(.ambient) #view{padding:8px;}}
+
+.account-menu{display:inline-block;position:relative;z-index:45;text-align:left;}
+.account-menu>summary{cursor:pointer;padding:7px 10px;border:1px solid #415461;background:#1b2a34;border-radius:3px;font-size:.85rem;}
+.account-popover{position:absolute;right:0;top:calc(100% + 6px);width:min(340px,85vw);padding:12px;background:#17232d;border:1px solid #506674;box-shadow:0 12px 30px #0009;}
+.account-popover #onlinePanel{margin:8px 0 0;padding:8px;max-height:55vh;overflow:auto;}
+.ship-status{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+.ship-status>div{min-width:95px;flex:1;}
+.ship-status small,.ship-status strong{display:block;}
+.ship-status small{font-size:.65rem;color:#8ea6b5;letter-spacing:.07em;}
+.ship-status strong{font-size:.95rem;color:#d9eaf0;}
+body:not(.ambient) .hero{padding:7px 10px;}
+.asset-toolbar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;}
+.asset-toolbar input{min-width:120px;flex:1;padding:7px;background:#0c151d;border:1px solid #405360;color:inherit;}
+.asset-toolbar button.active{background:#25414d;border-color:#75b6c6;color:#c5eff5;}
+.asset-table-wrap{overflow:auto;max-height:65vh;border:1px solid #354650;}
+.asset-table{border-collapse:collapse;width:100%;font-size:.83rem;}
+.asset-table th{position:sticky;top:0;background:#24343e;text-align:left;color:#b5d1dc;z-index:1;}
+.asset-table td,.asset-table th{padding:8px;border-bottom:1px solid #34434d;white-space:nowrap;}
+.asset-table td small{display:block;color:#91a6b3;}
+.asset-table tr:nth-child(even){background:#18252e;}
+.asset-table td .item-icon{vertical-align:middle;margin-right:6px;}
+.asset-table button,.asset-grid button{font-size:.75rem;padding:5px 8px;margin:2px;}
+.asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:7px;}
+.asset-grid article{display:flex;flex-direction:column;align-items:flex-start;gap:5px;background:#192630;border:1px solid #3a4b56;padding:10px;}
+.asset-grid small{color:#a0b3c0;}
+@media(max-width:650px){.account-popover{position:fixed;top:70px;right:8px;max-width:calc(100vw - 40px);}.ship-status{gap:7px;}.ship-status>div{min-width:75px;}.asset-table td,.asset-table th{padding:6px;}}

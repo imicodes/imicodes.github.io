@@ -754,6 +754,7 @@ function finish(j, now) {
     s.xp += Math.max(1, Math.ceil(q * 2));
     note('Manufactured ' + q + ' × ' + j.item);
   }
+  if(j.type==='copy'){(s.blueprintCopies||=[]).push({item:j.item,me:j.me,te:j.te,runs:j.runs});note(j.item+' blueprint copy complete');}
   if (j.type === 'research') {
     s.bp[j.item][j.field]++;
     note(j.item + ' research complete');
@@ -1578,6 +1579,32 @@ function industryCategory(k) {
           ? 'Consumables'
           : 'Components';
 }
+function researchQuote(k,field){
+ const level=(s.bp[k]?.[field]||0)+1;
+ return {cost:100*level*level,seconds:25*level*level};
+}
+function blueprintCopyQuote(k){
+ return {cost:Math.max(50,Math.ceil(recipes[k][2]*.1)),seconds:Math.max(15,Math.ceil(recipes[k][1]*.25)),runs:5};
+}
+function blueprintCopies(k){return (s.blueprintCopies||[]).filter(b=>b.item===k&&b.runs>0);}
+function copyRequirements(k,b,q){
+ return Object.fromEntries(Object.entries(recipes[k][0]).map(([m,v])=>[m,Math.max(q,Math.ceil(v*(1-b.me*.05)) * q)]));
+}
+function copyBuild(k){
+ const b=blueprintCopies(k)[0];
+ if(!s.docked||!b||busy('build')||productionActive())return;
+ const materials=copyRequirements(k,b,1);
+ if(!has(materials))return;
+ const seconds=Math.max(1,Math.ceil(recipes[k][1]*(1-b.te*.05)));
+ if(queue('build',k,seconds,{station:s.loc,quantity:1,blueprintCopy:true})){
+  pay(materials);b.runs--;s.blueprintCopies=s.blueprintCopies.filter(x=>x.runs>0);
+  note('Manufacturing '+k+' from blueprint copy');
+ }
+}
+function blueprintLabUI(){
+ const jobs=s.jobs.filter(j=>j.type==='research'||j.type==='copy');
+ return '<section class="panel"><h2>Blueprint laboratory</h2><p>Originals have unlimited runs. Copies inherit efficiency at creation and contain five runs.</p>'+jobs.map(j=>'<p>'+j.item+' · '+j.type+' · '+Math.max(0,Math.ceil((j.end-Date.now())/1000))+'s</p>').join('')+'<p>'+ (s.blueprintCopies||[]).reduce((n,b)=>n+b.runs,0)+' copy runs available</p></section>';
+}
 function industryUI() {
   let keys = Object.keys(recipes).filter(
     (k) =>
@@ -1587,7 +1614,7 @@ function industryUI() {
       k.toLowerCase().includes(industrySearch.toLowerCase()),
   );
   return (
-    productionPanel() +
+    productionPanel() + blueprintLabUI() +
     '<div class="panel"><h2>Manufacturing catalogue</h2><p>' +
     Object.keys(s.bp).length +
     ' blueprints owned · ' +
@@ -1621,7 +1648,7 @@ function industryUI() {
             (b ? (ready ? 'Materials ready' : 'Materials required') : 'Blueprint locked') +
             '</span><br>' +
             (b
-              ? 'ME ' + b.me + ' · TE ' + b.te + ' · Max batch ' + buildMax(k)
+              ? 'Original · unlimited runs · ME ' + b.me + ' · TE ' + b.te + ' · Max batch ' + buildMax(k)
               : recipes[k][2] + ' CR') +
             '<br>' +
             cost(batchReq(k)),
@@ -1632,16 +1659,16 @@ function industryUI() {
                 !s.docked || !ready || busy('build') || productionActive(),
               ) +
               button(
-                'Research ME',
+                'Research ME · '+researchQuote(k,'me').cost+' CR',
                 'me:' + k,
-                !s.docked || b.me >= 5 || busy('research') || s.credits < 100,
+                !s.docked || b.me >= 5 || busy('research') || busy('copy') || s.credits < researchQuote(k,'me').cost,
               ) +
               button(
-                'Research TE',
+                'Research TE · '+researchQuote(k,'te').cost+' CR',
                 'te:' + k,
-                !s.docked || b.te >= 5 || busy('research') || s.credits < 100,
+                !s.docked || b.te >= 5 || busy('research') || busy('copy') || s.credits < researchQuote(k,'te').cost,
               )
-            : button('Buy blueprint', 'bp:' + k, !s.docked || s.credits < recipes[k][2])) +
+            : button('Buy blueprint', 'bp:' + k, !s.docked || s.credits < recipes[k][2])) + (b?button('Copy · 5 runs · '+blueprintCopyQuote(k).cost+' CR','bpcopy:'+k,!s.docked||busy('copy')||busy('research')||s.credits<blueprintCopyQuote(k).cost):'')+(blueprintCopies(k).length?button('Build from copy · '+blueprintCopies(k).reduce((n,b)=>n+b.runs,0)+' runs','copybuild:'+k,!s.docked||busy('build')||productionActive()||!has(copyRequirements(k,blueprintCopies(k)[0],1))):'') +
             '<button class="tree-launch" data-a="tree:' +
             k +
             '">Open resource tree ↗</button>',
@@ -2503,6 +2530,8 @@ document.addEventListener('click', (e) => {
       note('Refined ' + k);
     }
   }
+  if(a==='copybuild')copyBuild(k);
+  if(a==='bpcopy'&&s.docked&&s.bp[k]&&recipes[k]&&!busy('research')&&!busy('copy')){const q=blueprintCopyQuote(k);if(s.credits>=q.cost&&queue('copy',k,q.seconds,{me:s.bp[k].me,te:s.bp[k].te,runs:q.runs}))s.credits-=q.cost;}
   if (a === 'bp' && !s.bp[k] && s.credits >= recipes[k][2]) {
     s.credits -= recipes[k][2];
     s.bp[k] = { me: 0, te: 0 };
@@ -2517,11 +2546,11 @@ document.addEventListener('click', (e) => {
     (a === 'me' || a === 'te') &&
     s.bp[k] &&
     s.bp[k][a] < 5 &&
-    s.credits >= 100 &&
-    !busy('research')
+    s.docked && s.credits >= researchQuote(k,a).cost &&
+    !busy('research') && !busy('copy')
   ) {
-    s.credits -= 100;
-    queue('research', k, 25, { field: a });
+    const q=researchQuote(k,a);
+    if(queue('research', k, q.seconds, { field: a }))s.credits -= q.cost;
   }
   if (a === 'buy') FrontierExchange.execute(exchangeApi, k, 'buy', 1);
   if (a === 'sell' || a === 'sellall')

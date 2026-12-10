@@ -2287,6 +2287,14 @@ function empireTerminal(){
  if(empirePage==='Logistics')return head+'<h3>Supply routes</h3>'+osTable(['Origin','Destination','Cargo'],routes.map(r=>[systems[r.from]?.[0]||r.from,systems[r.to]?.[0]||r.to,r.item+' × 10']))+'<h3>In transit</h3>'+osTable(['Origin','Destination','Cargo','ETA'],shipments.map(r=>[systems[r.from]?.[0]||r.from,systems[r.to]?.[0]||r.to,r.item+' × '+r.qty,icDuration(Math.max(0,(r.end-Date.now())/1000))]))+button('Manage freight and routes','empiremanage');
  return head+'<div class="os-metrics">'+[['Facilities',fs.length],['Running',fs.filter(f=>f.active).length],['Pilots',world.pilots.length],['Supply routes',routes.length],['Freight in transit',shipments.length],['Operating expenses',n(s.empireLedger?.expenses||0)+' CR']].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div><h3>Regional holdings</h3>'+osTable(['System','Outpost','Extractor','Claim'],[...new Set([...Object.keys(world.outposts||{}),...Object.keys(world.planets||{}),...Object.keys(world.claims||{})])].map(i=>[systems[i]?.[0]||i,world.outposts[i]?.level||'—',world.planets[i]?.level||'—',world.claims[i]?'Controlled':'—']))+'<button data-tab="Hangar">Fleet command</button>'+button('Manage industry','empiremanage');
 }
+let fitFilter='All',fitStockOnly=false;
+function fittingTerminal(){
+ const f=fitted(),slots=slotKeys(s.ship),groups=['High','Medium','Low'];
+ const rows=groups.map(g=>{const keys=slots.filter(k=>k.toLowerCase().startsWith(g.toLowerCase())||(g==='Medium'&&k.toLowerCase().startsWith('mid')));return '<section class="fit-bank"><header><strong>'+g+' slots</strong><small>'+keys.filter(k=>f[k]).length+' / '+keys.length+'</small></header><div class="fit-sockets">'+keys.map(k=>'<div class="fit-socket '+(f[k]?'occupied':'')+'"><small>'+k+'</small>'+(f[k]?itemIcon(f[k])+'<strong>'+f[k]+'</strong>'+button('Remove','unfit:'+k,!s.docked):'<span class="fit-empty">＋</span><small>Empty</small>')+'</div>').join('')+'</div></section>';}).join('');
+ const unmatched=slots.filter(k=>!groups.some(g=>k.toLowerCase().startsWith(g.toLowerCase()))&&!k.toLowerCase().startsWith('mid'));
+ const list=Object.entries(modules).filter(([k,m])=>(fitFilter==='All'||m.slot===fitFilter)&&(!fitStockOnly||own(k)>0));
+ return '<section class="os-heading"><small>FLEET / EQUIPMENT CONTROL</small><h2>Ship fitting</h2><p>'+s.ship+' · '+(s.docked?'Docked — fitting enabled':'In space — read only')+'</p></section><div class="fit-terminal"><section class="panel fit-hull"><div class="fit-hull-icon">'+itemIcon(s.ship)+'</div><h3>'+s.ship+'</h3>'+button('Ship information','shipinfo:'+s.ship)+shipViewerButton(s.ship)+button('Simulate fitting','fitsim')+fittingBudgetUI()+rows+unmatched.map(k=>'<p>'+k+' · '+(f[k]||'Empty')+(f[k]?button('Remove','unfit:'+k,!s.docked):'')+'</p>').join('')+'</section><section class="panel"><h3>Module browser</h3>'+osTabs(['All',...groups],fitFilter,'fitfilter')+button(fitStockOnly?'Show all modules':'Local stock only','fitstock')+osTable(['Module','Stock','CPU / Grid','Action'],list.map(([k,m])=>[itemIcon(k)+k+'<small>'+m.slot+' · '+Object.entries(m).filter(([a])=>a!=='slot').map(([a,v])=>'+'+v+' '+a).join(' · ')+'</small>',n(own(k)),(fittingResources[k]||[0,0]).join(' / '),button(fittingBlock(k)||'Equip','fit:'+k,!!fittingBlock(k))]))+'</section></div><section class="panel"><h3>Fitted ship performance</h3>'+fittingStatsUI(s.ship,f)+'</section>';
+}
 function render() {
   FrontierShell.update({
     tab,
@@ -2339,46 +2347,7 @@ function render() {
   }
   if (tab === 'Galaxy') out = FrontierGalaxy.markup;
   if (tab === 'Station') out = inventoryTerminal();
-  if (tab === 'Fitting') {
-    let f = fitted();
-    out =
-      '<div class="panel"><h2>' +
-      s.ship +
-      ' — Equipment fitting</h2><p>Mining ' +
-      (ships[s.ship][0] + bonus('mining')) +
-      ' · Combat ' +
-      (ships[s.ship][1] + bonus('combat')) +
-      ' · Cargo ' +
-      capacity() +
-      '</p>' + shipViewerButton(s.ship) + fittingBudgetUI() + fittingStatsUI(s.ship,f) + button('Simulate fitting','fitsim') + '<div class="fit-grid">' +
-      slotKeys(s.ship)
-        .map((slot) =>
-          card(
-            slot + ' slot',
-            f[slot] || 'Empty',
-            f[slot] ? button('Remove module', 'unfit:' + slot, !s.docked) : '',
-          ),
-        )
-        .join('') +
-      '</div></div><div class="grid">' +
-      Object.entries(modules)
-        .map(([k, m]) =>
-          card(
-            k,
-            m.slot +
-              ' slot · ' +
-              Object.entries(m)
-                .filter(([a]) => a !== 'slot')
-                .map(([a, v]) => '+' + v + ' ' + a)
-                .join(' · ') +
-              ' · Local stock ' +
-              own(k) + ' · CPU ' + (fittingResources[k]||[0,0])[0] + ' tf · Grid ' + (fittingResources[k]||[0,0])[1] + ' MW',
-            button(fittingBlock(k)||'Equip', 'fit:' + k, !!fittingBlock(k)),
-          ),
-        )
-        .join('') +
-      '</div>';
-  }
+  if (tab === 'Fitting') out = fittingTerminal();
   if (tab === 'Mining')
     out =
       miningHeader() +
@@ -2489,6 +2458,8 @@ document.addEventListener('click', (e) => {
     return;
   }
   let [a, k] = b.dataset.a.split(':');
+  if(a==='fitfilter'&&['All','High','Medium','Low'].includes(k)){fitFilter=k;render();return;}
+  if(a==='fitstock'){fitStockOnly=!fitStockOnly;render();return;}
   if(a==='fleetpage'&&['Owned','Catalogue','Pilots'].includes(k)){fleetPage=k;render();return;}
   if(a==='empirepage'&&['Overview','Facilities','Logistics','Pilots','Local operations'].includes(k)){empirePage=k;render();return;}
   if(a==='empiremanage'){tab='Industry';industryPage='Facilities';render();return;}

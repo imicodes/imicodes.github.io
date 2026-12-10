@@ -1,5 +1,12 @@
 # Frontier changelog
 
+## v0.5.1 — Specialised resource extraction (2026-12-10)
+
+- Added standard, rich and pristine ore yield grades, ice and gas harvesting sites and equipment requirements.
+- Added Ice Harvester, Gas Harvester, Mining Drone Bay and Strip Miner, with fitting budgets and recipes.
+- Added Coolant, Reactive Gas, Cryogenic Cell and Reactive Catalyst production.
+- Four yield checks passed; browser verification and dedicated ore holds remain pending.
+
 ## v0.5 — Finite asteroid deposits (2026-12-10)
 
 - Added per-system finite ore deposits with timed regeneration and remaining-ore survey information.

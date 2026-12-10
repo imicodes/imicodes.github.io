@@ -1610,39 +1610,61 @@ function empireFacilities(){return s.industrialEmpire|| (s.industrialEmpire={});
 function empireKey(loc,type){return loc+'-'+type;}
 function empireLocal(type){return empireFacilities()[empireKey(s.loc,type)];}
 function empireQuote(type,level){const d=empireDefinitions[type];return {cost:d.cost*(level+1),materials:Object.fromEntries(Object.entries(d.materials).map(([k,v])=>[k,v*(level+1)]))};}
+function empireLedger(kind,cost,detail){const l=s.empireLedger|| (s.empireLedger={expenses:0,produced:{},entries:[]});l.expenses+=cost;l.entries.unshift({kind,cost,detail,at:Date.now()});l.entries=l.entries.slice(0,80);}
 function empireBuild(type){
  const d=empireDefinitions[type];if(!d||!s.docked)return;
  const old=empireLocal(type),level=old?.level||0,q=empireQuote(type,level);
- if(level>=3||s.credits<q.cost||!has(q.materials))return;
- pay(q.materials);s.credits-=q.cost;
- empireFacilities()[empireKey(s.loc,type)]={loc:s.loc,type,level:level+1,worker:old?.worker||false,active:false,next:Date.now()+60000,completed:old?.completed||0};
- note(d.name+' upgraded to level '+(level+1));
+ if(old?.constructionEnd||level>=3||s.credits<q.cost||!has(q.materials))return;
+ pay(q.materials);s.credits-=q.cost;empireLedger('Construction',q.cost,d.name);
+ empireFacilities()[empireKey(s.loc,type)]={...old,loc:s.loc,type,level,active:false,constructionEnd:Date.now()+120000*(level+1),next:0};
 }
 function empireWorker(type){
- const f=empireLocal(type),d=empireDefinitions[type];if(!s.docked||!f||!d?.output||f.worker||s.credits<1500)return;
- s.credits-=1500;f.worker=true;note('Industrial operator hired');
+ const f=empireLocal(type),d=empireDefinitions[type];if(!s.docked||!f?.level||f.constructionEnd||!d?.output||f.worker||s.credits<1500)return;
+ s.credits-=1500;f.worker=true;empireLedger('Hiring',1500,d.name);
 }
-function empireToggle(type){const f=empireLocal(type);if(!s.docked||!f?.worker||!empireDefinitions[type]?.output)return;f.active=!f.active;f.next=Date.now()+60000;}
+function empireToggle(type){const f=empireLocal(type);if(!s.docked||!f?.worker||f.constructionEnd||!empireDefinitions[type]?.output)return;f.active=!f.active;f.next=Date.now()+60000;}
+const empireOrders={shipyard:['Hull','Engine','Shield'],laboratory:['Circuit','Quantum Processor','Advanced Alloy'],refinery:['Iron','Silicon','Cobalt']};
+function empireRecipe(f){
+ const d=empireDefinitions[f.type],k=f.order;
+ if(!k||!empireOrders[f.type]?.includes(k))return {...d,quantity:f.type==='refinery'?4:1};
+ if(f.type==='refinery'){const entry=Object.entries(ores).find(([o,v])=>v[0]===k);if(entry)return {...d,output:k,inputs:{[entry[0]]:10},quantity:entry[1][1]};}
+ if(recipes[k]&&s.bp[k])return {...d,output:k,inputs:recipes[k][0],quantity:1};
+ return {...d,quantity:f.type==='refinery'?4:1};
+}
+function empireSetOrder(type,k){const f=empireLocal(type);if(!s.docked||!f?.level||f.constructionEnd||!empireOrders[type]?.includes(k)||(type!=='refinery'&&!s.bp[k]))return;f.order=k;f.active=false;}
 function empireCycles(f,d,items,credits,now){
  if(!f.active||!f.worker||!d.output||now<f.next)return 0;
- let cycles=Math.min(480,Math.floor((now-f.next)/60000)+1,Math.floor(credits/Math.max(1,d.wage*f.level)));
+ let cycles=Math.min(480,Math.floor((now-f.next)/60000)+1,Math.floor(credits/Math.max(1,(d.wage+2)*f.level)));
  for(const [k,v] of Object.entries(d.inputs))cycles=Math.min(cycles,Math.floor((items[k]||0)/(v*f.level)));
  return Math.max(0,cycles);
 }
+function empireShipments(){return s.empireShipments||(s.empireShipments=[]);}
+function empireDispatch(dest,item){
+ const f=empireLocal('warehouse'),to=Number(dest),target=empireFacilities()[empireKey(to,'warehouse')],qty=10;
+ if(!s.docked||!f?.level||f.constructionEnd||!target?.level||target.constructionEnd||to===s.loc||!Object.hasOwn(base,item)||ships[item]||own(item)<qty||s.credits<50||empireShipments().length>=f.level*3)return;
+ pay({[item]:qty});s.credits-=50;empireLedger('Freight',50,item);
+ empireShipments().push({to,item,qty,end:Date.now()+120000+Math.abs(to-s.loc)*10000});
+}
 function empireTick(now){
+ for(const j of [...empireShipments()])if(j.end<=now){const st=s.stations[j.to]||(s.stations[j.to]={items:{},ships:{}});st.items[j.item]=(st.items[j.item]||0)+j.qty;s.empireShipments=s.empireShipments.filter(x=>x!==j);}
  for(const f of Object.values(empireFacilities())){
-  const d=empireDefinitions[f.type];if(!d||!f.active||now<f.next)continue;
+  if(f.constructionEnd&&f.constructionEnd<=now){f.level++;delete f.constructionEnd;note(empireDefinitions[f.type].name+' construction complete');}
+  const d=empireRecipe(f);if(!d||!f.active||f.constructionEnd||now<f.next)continue;
   const st=s.stations[f.loc]||(s.stations[f.loc]={items:{},ships:{}}),q=empireCycles(f,d,st.items,s.credits,now);
-  if(q){for(const [k,v] of Object.entries(d.inputs))st.items[k]-=v*f.level*q;s.credits-=d.wage*f.level*q;st.items[d.output]=(st.items[d.output]||0)+q*f.level*(f.type==='refinery'?4:1);f.completed=(f.completed||0)+q;}
+  if(q){for(const [k,v] of Object.entries(d.inputs))st.items[k]-=v*f.level*q;const cost=(d.wage+2)*f.level*q,output=q*f.level*d.quantity;s.credits-=cost;st.items[d.output]=(st.items[d.output]||0)+output;f.completed=(f.completed||0)+q;empireLedger('Operations',cost,d.output+' × '+output);s.empireLedger.produced[d.output]=(s.empireLedger.produced[d.output]||0)+output;}
   f.next=now+60000;
-  if(!q){f.active=false;note(d.name+' stopped: insufficient inputs or wages');}
+  if(!q){f.active=false;note(d.name+' stopped: insufficient inputs or operating funds');}
  }
+}
+function empireLogisticsUI(){
+ const f=empireLocal('warehouse'),l=s.empireLedger||{expenses:0,produced:{},entries:[]};
+ return '<section class="ic-work"><h3>Warehouse freight</h3><p>Send ten units per shipment to another owned warehouse. Freight costs 50 CR and arrives after a timed journey.</p>'+(f?.level&&!f.constructionEnd?Object.values(empireFacilities()).filter(x=>x.type==='warehouse'&&x.loc!==s.loc&&x.level&&!x.constructionEnd).map(x=>'<div class="ic-tile"><strong>'+systems[x.loc][0]+'</strong><div class="ic-filters">'+Object.keys(store().items).filter(k=>own(k)>=10&&!ships[k]&&Object.hasOwn(base,k)).map(k=>button('Send 10 '+k,'empirefreight'+x.loc+':'+k,!s.docked||s.credits<50)).join('')+'</div></div>').join(''):'<p>Construct a local warehouse first.</p>')+empireShipments().map(j=>'<p>'+j.qty+' '+j.item+' → '+systems[j.to][0]+' · '+icDuration((j.end-Date.now())/1000)+'</p>').join('')+'<h3>Industrial operating ledger</h3><p>Recorded cash expenses: '+n(l.expenses)+' CR · produced stock value is not realised revenue.</p>'+Object.entries(l.produced).map(([k,v])=>'<p>'+k+' × '+n(v)+'</p>').join('')+l.entries.slice(0,15).map(e=>'<p>'+e.kind+' · '+e.detail+' · −'+n(e.cost)+' CR</p>').join('')+'</section>';
 }
 function empireUI(){
  return '<section class="ic-work"><div class="ic-label">PLAYER-OWNED INDUSTRIAL INFRASTRUCTURE</div><p>Build at your current station. Operators consume local stock and credits every minute, including up to eight hours of catch-up per offline interval.</p><div class="ic-empire-grid">'+Object.entries(empireDefinitions).map(([type,d])=>{
- const f=empireLocal(type),level=f?.level||0,q=empireQuote(type,level);
- return '<div class="ic-tile"><div class="ic-label">'+(level?'OWNED · LEVEL '+level:'AVAILABLE FOR CONSTRUCTION')+'</div><h2>'+d.name+'</h2>'+icProgress(level,3)+'<p>'+(type==='warehouse'?'Portfolio storage hub (no unique storage bonus yet)':type==='shipyard'?'Ship manufacturing duration bonus':type==='laboratory'?'Laboratory duration bonus':'Automated ore refining')+'</p>'+(level<3?'<p>'+n(q.cost)+' CR · '+Object.entries(q.materials).map(([m,v])=>m+' '+own(m)+'/'+v).join(' · ')+'</p>'+button(level?'Upgrade facility':'Construct facility','empirebuild:'+type,!s.docked||s.credits<q.cost||!has(q.materials)):'<p>Maximum level</p>')+(f&&d.output?'<p>Operator: '+(f.worker?'Hired':'Vacant')+' · '+(f.active?'Running':'Stopped')+'</p><p>Per minute: '+Object.entries(d.inputs).map(([m,v])=>v*level+' '+m).join(' + ')+' + '+d.wage*level+' CR → '+level*(type==='refinery'?4:1)+' '+d.output+'</p>'+(!f.worker?button('Hire operator · 1,500 CR','empirehire:'+type,!s.docked||s.credits<1500):button(f.active?'Stop production':'Start production','empiretoggle:'+type,!s.docked)):'')+'</div>';
- }).join('')+'</div><h3>Regional facility portfolio</h3>'+Object.values(empireFacilities()).map(f=>'<p>'+systems[f.loc][0]+' · '+empireDefinitions[f.type].name+' · Level '+f.level+' · '+(f.active?'Running':'Idle')+'</p>').join('')+'</section>';
+ const f=empireLocal(type),level=f?.level||0,q=empireQuote(type,level),order=f?empireRecipe(f):d;
+ return '<div class="ic-tile"><div class="ic-label">'+(level?'OWNED · LEVEL '+level:'AVAILABLE FOR CONSTRUCTION')+'</div><h2>'+d.name+'</h2>'+icProgress(level,3)+'<p>'+(type==='warehouse'?'Timed freight between owned warehouses':type==='shipyard'?'Ship manufacturing duration bonus':type==='laboratory'?'Laboratory duration bonus':'Automated ore refining')+'</p>'+(f?.constructionEnd?'<p>Construction · '+icDuration((f.constructionEnd-Date.now())/1000)+'</p>':level<3?'<p>'+n(q.cost)+' CR · '+Object.entries(q.materials).map(([m,v])=>m+' '+own(m)+'/'+v).join(' · ')+'</p>'+button(level?'Upgrade facility':'Construct facility','empirebuild:'+type,!s.docked||s.credits<q.cost||!has(q.materials)):'<p>Maximum level</p>')+(f?.level&&!f.constructionEnd&&d.output?'<p>Operator: '+(f.worker?'Hired':'Vacant')+' · '+(f.active?'Running':'Stopped')+'</p><p>Per minute: '+Object.entries(order.inputs).map(([m,v])=>v*level+' '+m).join(' + ')+' + '+(d.wage+2)*level+' CR → '+level*order.quantity+' '+order.output+'</p><div class="ic-filters">'+(empireOrders[type]||[]).map(k=>button(k,'empireorder'+type+':'+k,type!=='refinery'&&!s.bp[k])).join('')+'</div>'+(!f.worker?button('Hire operator · 1,500 CR','empirehire:'+type,!s.docked||s.credits<1500):button(f.active?'Stop production':'Start production','empiretoggle:'+type,!s.docked)):'')+'</div>';
+ }).join('')+'</div><h3>Regional facility portfolio</h3>'+Object.values(empireFacilities()).map(f=>'<p>'+systems[f.loc][0]+' · '+empireDefinitions[f.type].name+' · Level '+f.level+' · '+(f.active?'Running':'Idle')+'</p>').join('')+'</section>'+empireLogisticsUI();
 }
 function facilityUI(){
  const f=localFacility(),price=2500*(f.level+1);
@@ -2504,6 +2526,8 @@ document.addEventListener('click', (e) => {
     render();
     return;
   }
+  if(a.startsWith('empireorder'))empireSetOrder(a.slice(11),k);
+  if(/^empirefreight\d+$/.test(a))empireDispatch(a.slice(13),k);
   if(a==='empirebuild')empireBuild(k);
   if(a==='empirehire')empireWorker(k);
   if(a==='empiretoggle')empireToggle(k);

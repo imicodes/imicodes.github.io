@@ -1,3 +1,9 @@
+## v0.6.8.1 — Industry workstation
+
+- Grouped scrollable blueprint library, ownership indicators and selected-product workspace.
+- Manufacturing metrics, material availability bars and responsive styling.
+- JavaScript syntax checked; visual browser verification pending.
+
 # Frontier changelog
 
 ## v0.6.8 — Industry command centre expansion (2026-12-10)

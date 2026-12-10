@@ -2237,6 +2237,8 @@ function inventoryTerminal(){
 function render() {
   FrontierShell.update({
     tab,
+    ship: s.ship,
+    security: sys()[1],
     system: sys()[0],
     credits: n(s.credits),
     cargo: n(cargo()),
@@ -2255,7 +2257,7 @@ function render() {
     host.innerHTML = html;
     host.dataset.key = html;
   }
-  const summaryHTML='<div class="ship-status"><div><small>ACTIVE VESSEL</small><strong>'+s.ship+'</strong></div><div><small>LOCATION / SECURITY</small><strong>'+sys()[0]+' / '+sys()[1]+'</strong></div><div><small>STATUS</small><strong>'+ (s.docked?'Docked':'In space')+'</strong></div>'+button(s.docked?'Undock':'Dock',s.docked?'undock':'dock',s.jobs.some(j=>['travel','mining','combat','explore'].includes(j.type)))+'<button data-tab="Quarters">Commander</button></div>';
+  const summaryHTML=button(s.docked?'Undock':'Dock',s.docked?'undock':'dock',s.jobs.some(j=>['travel','mining','combat','explore'].includes(j.type)))+'<button data-tab="Quarters">Commander</button>';
   const summary = E('summary');
   if (summary.dataset.key !== summaryHTML) {
     summary.innerHTML = summaryHTML;

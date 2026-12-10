@@ -1,3 +1,9 @@
+## v0.6.8.2 — Industrial interface polish
+
+- Research and facility progression bars, invention inputs and probability, blueprint copy cards and copying metrics.
+- Job progress for newly started jobs, completion table and sortable estimated profitability.
+- JavaScript syntax checked; browser verification pending. No new parallel research or accounting mechanics.
+
 ## v0.6.8.1 — Industry workstation
 
 - Grouped scrollable blueprint library, ownership indicators and selected-product workspace.

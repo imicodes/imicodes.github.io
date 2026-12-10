@@ -1,3 +1,9 @@
+## v0.6.20.1 — Interactive equipment slots
+
+- Click sockets to open compatible local modules, stock, bonuses and fitting requirements.
+- Equip into the exact selected slot or remove existing equipment with cargo and docking checks.
+- Syntax checked; live browser testing pending.
+
 ## v0.6.20 — Graphical ship fitting
 
 - Visual equipment banks, occupied and empty sockets, filtered module browser and local stock toggle.

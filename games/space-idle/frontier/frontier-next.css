@@ -93,3 +93,50 @@ body:not(.ambient) #menuFlight {display:none;}
  body:not(.ambient) main > #nav {grid-column:1!important;grid-row:1 / span 9!important;align-self:start;}
  body:not(.ambient) main > #view {width:100%;box-sizing:border-box;}
 }
+
+/* Frontier Command OS: dense, industrial, information-first. */
+body:not(.ambient){background:#0b1016;color:#d5dfe7;--shell-line:#303c46;--shell-cyan:#79c8db;}
+body:not(.ambient)>header{background:#111920;border-bottom:1px solid #35434d;padding:10px 18px;}
+body:not(.ambient)>header h1{font-size:1.25rem;letter-spacing:.13em;margin:2px 0;}
+body:not(.ambient) #frontierResources{background:#151f27;grid-template-columns:repeat(4,minmax(0,1fr));}
+body:not(.ambient) #frontierResources strong{font-size:1rem;color:#a6dbe3;}
+body:not(.ambient) #nav{background:#111a22;border:1px solid #303d48;padding:8px;gap:6px;}
+body:not(.ambient) .nav-group small{color:#8b9da9;text-transform:uppercase;letter-spacing:.12em;font-size:.66rem;}
+body:not(.ambient) .nav-group button{border:1px solid transparent;background:transparent;border-radius:2px;color:#b8c6d1;}
+body:not(.ambient) .nav-group button.active{background:#243944;border-color:#426675;border-left:3px solid #81cbd8;color:#e4f5fa;}
+body:not(.ambient) #view{background:#101820;border:1px solid #303e48;border-radius:3px;padding:14px;min-width:0;}
+body:not(.ambient) #view .panel,body:not(.ambient) .ic-work,body:not(.ambient) .ic-browser{background:#151f28;border-color:#34434e;border-radius:3px;}
+body:not(.ambient) #view button{border-radius:3px;}
+body:not(.ambient) #view button:not(:disabled):hover{border-color:#78b8c7;}
+body:not(.ambient) .hero{background:#151f28;border:1px solid #34434e;border-radius:3px;padding:10px 14px;}
+body:not(.ambient) .hero h2{font-size:1.1rem;margin:3px 0;}
+body:not(.ambient) #job p{font-size:.8rem;margin:4px 0;padding:4px 8px;border-left:2px solid #c6a36c;background:#202b33;}
+.os-heading{border-bottom:1px solid #34434e;padding-bottom:10px;margin-bottom:12px;}
+.os-heading small{color:#83c6d5;letter-spacing:.15em;font-size:.72rem;}
+.os-heading h2{font-size:1.7rem;margin:4px 0;}
+.os-heading p{margin:0;color:#9baebc;}
+.os-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:14px;}
+.os-metrics>div{background:#192630;border:1px solid #344753;border-top:2px solid #6aa7b5;padding:12px;min-width:0;}
+.os-metrics small,.os-metrics strong{display:block;}
+.os-metrics small{color:#9eafbc;font-size:.75rem;}
+.os-metrics strong{font-size:1.35rem;color:#d9edf2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.os-command-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;}
+.os-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+.os-shortcuts button{text-align:left;background:#1c2c36;border:1px solid #3a505d;padding:12px;white-space:normal;}
+.os-shortcuts strong,.os-shortcuts small{display:block;}
+.os-shortcuts small{color:#8bb8c5;margin-top:4px;}
+.os-event{border-bottom:1px solid #303e48;padding:7px 0;margin:0;font-size:.83rem;}
+body:not(.ambient) .ic-dep-scroll{background:#101920;background-image:linear-gradient(#26343c55 1px,transparent 1px),linear-gradient(90deg,#26343c55 1px,transparent 1px);background-size:20px 20px;}
+@media(min-width:1050px){
+body:not(.ambient) main{grid-template-columns:170px minmax(0,1fr)!important;gap:10px;max-width:1800px;}
+body:not(.ambient) main>#nav{grid-row:1 / span 8!important;position:sticky;}
+body:not(.ambient) main>.hero{grid-row:1!important;}
+body:not(.ambient) main>#view{grid-row:2!important;}
+body:not(.ambient) main>#flightCombat{grid-row:3!important;}
+body:not(.ambient) main>#activity{grid-row:4!important;}
+body:not(.ambient) main>#onlinePanel{grid-row:5!important;}
+body:not(.ambient) main>#fullscreen{grid-row:6!important;}
+body:not(.ambient) main>.command-context{grid-row:7!important;}
+}
+@media(max-width:1049px){body:not(.ambient) main{display:flex;flex-direction:column;}body:not(.ambient) main>.hero{order:-3;}body:not(.ambient) main>#view{order:-2;}body:not(.ambient) main>#flightCombat{order:-1;}}
+@media(max-width:650px){.os-command-grid{grid-template-columns:1fr;}.os-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}body:not(.ambient) #view{padding:8px;}}

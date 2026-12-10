@@ -819,6 +819,7 @@ function scanCombat() {
 }
 function combatSitesUI() {
   return (
+    combatProfileUI() +
     '<div class="panel"><h2>Combat sites — ' +
     sys()[0] +
     '</h2><p>Scan for hidden encounters. Higher risk systems have stronger enemies.</p>' +
@@ -832,7 +833,7 @@ function combatSitesUI() {
           e.name,
           unlocked
             ? e.enemy +
-                ' · Power ' +
+                ' · Damage '+damageTypes[i%4]+' · Power ' +
                 p +
                 ' · Bounty ' +
                 Math.round(p * 8 * e.reward) +
@@ -1035,6 +1036,27 @@ function resistedHit(j, damage, resistance){
  }
  return applied;
 }
+const damageTypes=['EM','Thermal','Kinetic','Explosive'];
+const layerProfiles={shield:[0,.10,.20,.30],armour:[.30,.20,.10,0],hull:[0,0,0,0]};
+function typedResistance(fit,type){
+ const base=damageResistance(fit), index=damageTypes.indexOf(type);
+ return Object.fromEntries(Object.entries(base).map(([layer,v])=>[layer,1-(1-v)*(1-(layerProfiles[layer][index]||0))]));
+}
+function combatProfile(){
+ const p=s.combatProfile||{};
+ const clamp=(v,fallback,min,max)=>Number.isFinite(Number(v))&&v!=null?Math.max(min,Math.min(max,Number(v))):fallback;
+ return {range:clamp(p.range,12,2,30),boost:clamp(p.boost,30,0,90),repair:clamp(p.repair,0,0,90),retreat:clamp(p.retreat,36,0,90),ammo:p.ammo===true};
+}
+function combatProfileUI(){
+ const p=combatProfile();
+ return '<div class="panel"><h3>Automatic combat profile</h3><p>Set preferred range and safety thresholds before engaging.</p>'+[['range','Preferred range (km)',2,30],['boost','Shield boost below (%)',0,90],['repair','Armour repair below (%)',0,90],['retreat','Retreat below hull (%)',0,90]].map(([k,label,min,max])=>'<label class="sim-slot">'+label+'<select data-combat-profile="'+k+'">'+Array.from(new Set([min,max,p[k],...Array.from({length:Math.floor(max/5)+1},(_,i)=>i*5).filter(v=>v>=min&&v<=max)])).sort((a,b)=>a-b).map(v=>'<option '+(v===p[k]?'selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')+'<label><input type="checkbox" data-combat-profile="ammo" '+(p.ammo?'checked':'')+'> Retreat when missile ammunition runs out</label><p>Zero disables the corresponding safety threshold.</p></div>';
+}
+document.addEventListener('change',e=>{
+ const k=e.target.dataset.combatProfile;
+ if(!['range','boost','repair','retreat','ammo'].includes(k))return;
+ s.combatProfile={...combatProfile(),[k]:k==='ammo'?e.target.checked:Number(e.target.value)};
+ save();render();
+});
 function battleStep(now) {
   let j = battle();
   if (!j) return;
@@ -1048,6 +1070,8 @@ function battleStep(now) {
   j.round++;
   j.cool = Math.max(0, j.cool - 1);
   j.cap = Math.min(100, j.cap + 5 + bonus('energy') + s.skills.Engineering);
+  const profile=combatProfile();
+  if(j.auto){j.stance=j.range>profile.range+1?'approach':j.range<profile.range-1?'keep':'orbit';if(profile.ammo&&bonus('missile')&&!own('Missile Ammo')){endBattle(j,false,true);return;}}
   j.range = Math.max(
     2,
     Math.min(
@@ -1127,16 +1151,16 @@ function battleStep(now) {
       return;
     }
   }
-  d = Math.round(resistedHit(j,d,damageResistance(fitted()))*10)/10;
+  const incomingType=damageTypes[i%4];
+  d = Math.round(resistedHit(j,d,typedResistance(fitted(),incomingType))*10)/10;
   j.enemyShot = Date.now();
   j.enemyDamage = d;
-  battleLog(j, 'Incoming damage −' + d);
+  battleLog(j, incomingType+' incoming damage −' + d);
   if (j.hull <= 0) {
     endBattle(j, false);
     return;
   }
-  if (j.auto && j.shield < j.max * 0.3 && j.cap >= 25 && !j.cool) battleAbility(j, 'boost');
-  if (j.auto && j.hull < j.max * 0.25) endBattle(j, false, true);
+  if(j.auto){if(profile.retreat&&j.hull<j.max*.7*profile.retreat/100){endBattle(j,false,true);return;}if(profile.boost&&j.shield<j.max*profile.boost/100)battleAbility(j,'boost');if(profile.repair&&j.armour<j.max*.8*profile.repair/100)battleAbility(j,'repair');}
 }
 function battleAbility(j, a) {
   if (a === 'repair' && bonus('repair') && j.cap >= 20 && !j.cool) {
@@ -1408,7 +1432,7 @@ function fittingStats(ship, fit, skills){
 }
 function fittingStatsUI(ship,fit){
  const a=fittingStats(ship,fit,s.skills); const resist=damageResistance(fit);
- return '<dl class="ship-stat-grid">'+[['Shield HP',a.shield],['Armour HP',a.armour],['Hull HP',a.hull],['Total raw HP',a.total],['Shield resistance %',resist.shield*100],['Armour resistance %',resist.armour*100],['Effective HP',a.shield/(1-resist.shield)+a.armour/(1-resist.armour)+a.hull],['Capacitor',a.cap],['Recharge / round',a.recharge],['Base shot estimate',a.damage],['Cargo',a.cargo],['Mining power',a.mining]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+Math.round(v*10)/10+'</dd></div>').join('')+'</dl><p>Base shot excludes range, ammunition, special weapon effects and random variation. Effective HP includes fitted shield and armour resistance.</p>';
+ return '<dl class="ship-stat-grid">'+[['Shield HP',a.shield],['Armour HP',a.armour],['Hull HP',a.hull],['Total raw HP',a.total],['Shield resistance %',resist.shield*100],['Armour resistance %',resist.armour*100],['Effective HP',a.shield/(1-resist.shield)+a.armour/(1-resist.armour)+a.hull],['Capacitor',a.cap],['Recharge / round',a.recharge],['Base shot estimate',a.damage],['Cargo',a.cargo],['Mining power',a.mining]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+Math.round(v*10)/10+'</dd></div>').join('')+'</dl><p>Base shot excludes range, ammunition, special weapon effects and random variation. Effective HP shown uses module resistance only; incoming damage types also have layer-specific resistance.</p>';
 }
 let simulatedFit=null, simulationShip=null;
 function showFitSimulation(reset=false){

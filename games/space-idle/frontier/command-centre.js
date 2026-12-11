@@ -43,3 +43,24 @@ function summarizeFacilityRuns(runs, since) {
 }
 
 if (typeof module === 'object') Object.assign(module.exports, { recordFacilityRun, summarizeFacilityRuns });
+
+/** Forecast at current configured rates, without assuming future deliveries. */
+function facilityRunway(facilities, stockAt, credits) {
+  const demand = new Map();
+  let wage = 0;
+  for (const {facility:f, recipe:d} of facilities) {
+    if (!f.active || !f.worker || !f.level || f.constructionEnd || !d.output) continue;
+    wage += (d.wage + 2) * f.level;
+    for (const [item, qty] of Object.entries(d.inputs || {})) {
+      const key = JSON.stringify([f.loc,item]);
+      demand.set(key, (demand.get(key) || 0) + qty * f.level);
+    }
+  }
+  const materials = [...demand].map(([key, perMinute]) => {
+    const [loc,item] = JSON.parse(key);
+    const stock = Math.max(0, Number(stockAt(loc,item)) || 0);
+    return {loc,item,stock,perMinute,minutes: Math.floor(stock/perMinute)};
+  }).filter(x=>x.perMinute>0).sort((a,b)=>a.minutes-b.minutes);
+  return {materials,wage,creditMinutes:wage>0?Math.floor(Math.max(0,credits)/wage):null};
+}
+if (typeof module === 'object') module.exports.facilityRunway = facilityRunway;

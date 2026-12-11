@@ -48,3 +48,25 @@ function changeCredits(amount, category, detail = '') {
   recordCash(s, amount, category, detail, Date.now());
 }
 if (typeof module === 'object') Object.assign(module.exports, { recordCash, cashTotals });
+
+/** Fixed rolling buckets; no invented history and no future-dated entries. */
+function cashBuckets(ledger, now, duration, count) {
+  if (!Number.isFinite(now) || !Number.isFinite(duration) || duration <= 0 ||
+      !Number.isInteger(count) || count < 1 || count > 100) return [];
+  const start = now - duration * count;
+  const buckets = Array.from({ length: count }, (_, i) => ({
+    start: start + i * duration, end: start + (i + 1) * duration,
+    income: 0, expense: 0, net: 0, transactions: 0
+  }));
+  for (const entry of ledger) {
+    if (!Number.isFinite(entry.at) || !Number.isFinite(entry.amount) ||
+        entry.at < start || entry.at > now || entry.amount === 0) continue;
+    const bucket = buckets[Math.min(count - 1, Math.floor((entry.at - start) / duration))];
+    if (entry.amount > 0) bucket.income += entry.amount;
+    else bucket.expense -= entry.amount;
+    bucket.net += entry.amount;
+    bucket.transactions++;
+  }
+  return buckets;
+}
+if (typeof module === 'object') Object.assign(module.exports, { cashBuckets });

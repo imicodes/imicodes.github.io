@@ -1450,7 +1450,7 @@ window.frontierCloud = {
     initialiseWorld();
     grantStarterKit();
     if (s.docked && s.shipMigration) s.hangar = store().ships;
-    galaxyChart.cancel('Route cleared after loading a save.');
+    galaxyChart.restore();
     selectedTree = null;
     E('industryDialog').close();
     previewShip = null;
@@ -3383,11 +3383,9 @@ const galaxyChart = FrontierGalaxy.create({
       Object.keys({ ...world.outposts, ...world.planets, ...world.claims }).map(Number),
     ),
   }),
-  jump: (id) => {
-    if (!beginGalaxyJump(id)) return false;
-    save();
-    return true;
-  },
+  readRoute: () => s.galaxyItinerary,
+  writeRoute: (route) => { s.galaxyItinerary = route; save(); },
+  jump: beginGalaxyJump,
 });
 window.frontierOpenGalaxy = (id) => {
   tab = 'Galaxy';

@@ -2665,6 +2665,26 @@ const escapeText = value => String(value).replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[c]));
 let financeFilter = 'All';
+function cashChart(ledger, now, duration, count, title) {
+  const buckets = cashBuckets(ledger, now, duration, count);
+  const max = Math.max(1, ...buckets.flatMap(b => [b.income, b.expense]));
+  const width = 600, height = 150, step = width / count;
+  const bars = buckets.map((b, i) => {
+    const x = i * step, a = b.income / max * 120, e = b.expense / max * 120;
+    const label = new Date(b.start).toLocaleString() + ' — ' + new Date(b.end).toLocaleString() +
+      ': income ' + n(b.income) + ', expense ' + n(b.expense) + ', net ' + n(b.net) + ' CR';
+    return '<g><title>' + escapeText(label) + '</title><rect x="' + (x+1) + '" y="' + (125-a) +
+      '" width="' + (step/2-2) + '" height="' + a + '" fill="#79c8db"/><rect x="' + (x+step/2) +
+      '" y="' + (125-e) + '" width="' + (step/2-2) + '" height="' + e + '" fill="#c6a36c"/></g>';
+  }).join('');
+  return '<section class="panel"><h3>' + title + '</h3><p>Income (cyan) · Expenses (amber) · Scale: ' +
+    n(max) + ' CR</p><svg role="img" aria-label="' + title + '" viewBox="0 0 600 150" style="width:100%;max-height:180px">' +
+    '<path d="M0 125H600" stroke="currentColor" opacity=".4"/>' + bars +
+    '<text x="0" y="145" fill="currentColor" font-size="11">Oldest</text><text x="600" y="145" text-anchor="end" fill="currentColor" font-size="11">Now</text></svg>' +
+    '<details><summary>Cash flow data</summary>' + osTable(['Period start','Income','Expense','Net','Transactions'],
+      buckets.map(b => [escapeText(new Date(b.start).toLocaleString()),n(b.income),n(b.expense),n(b.net),b.transactions])) +
+    '</details></section>';
+}
 function financeTerminal() {
   const ledger = s.cashLedger || [];
   const now = Date.now();
@@ -2679,6 +2699,8 @@ function financeTerminal() {
   return '<section class="os-heading"><small>COMMAND / ACCOUNTING</small><h2>Finance</h2><p>Available balance: ' +
     money(s.credits) + '</p></section><section class="panel"><h3>Recorded cash flow</h3>' + summary +
     '<p>Records begin when this version is first played. Rolling totals include only the latest 200 transactions retained here.</p>' +
+    cashChart(display, Math.floor(now / 60000) * 60000 + 59999, 300000, 12, 'Last hour · 5-minute buckets') +
+    cashChart(display, Math.floor(now / 60000) * 60000 + 59999, 3600000, 24, 'Last 24 hours · hourly buckets') +
     osTabs(categories, financeFilter, 'financefilter') + (display.length ? osTable(['Time', 'Category', 'Detail', 'System', 'Amount'],
       display.map(entry => [escapeText(new Date(entry.at).toLocaleString()), escapeText(entry.category), escapeText(entry.detail || '—'),
         escapeText(systems[entry.loc]?.[0] || '—'), money(entry.amount)])) : '<p>No recorded transactions.</p>') + '</section>';

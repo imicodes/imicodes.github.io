@@ -464,6 +464,7 @@
         const first = view.results.options[0];
         if (first) {
           selected = Number(first.value);
+          persist();
           centre(selected, true);
           refresh();
         }
@@ -478,6 +479,7 @@
         }
         if (event.target === view.results && view.results.value !== '') {
           selected = Number(view.results.value);
+          persist();
           centre(selected, true);
           refresh();
         }

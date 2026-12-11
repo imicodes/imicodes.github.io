@@ -61,6 +61,17 @@
     return route;
   }
 
+  function normaliseItinerary(raw, count) {
+    const valid = id => Number.isInteger(id) && id >= 0 && id < count;
+    const list = (value, limit) => Array.isArray(value) ? value.filter(valid).slice(0, limit) : [];
+    const selected = valid(raw?.selected) ? raw.selected : null;
+    const waypoints = list(raw?.waypoints, 6);
+    const pendingStops = list(raw?.pendingStops, 7);
+    const destination = valid(raw?.destination) && pendingStops.at(-1) === raw.destination ? raw.destination : null;
+    const expected = destination !== null && valid(raw?.expected) ? raw.expected : null;
+    return {selected, waypoints, destination, expected, pendingStops: destination === null ? [] : pendingStops};
+  }
+
   function positions(systems) {
     const sizes = new Map();
     return systems.map((system) => {
@@ -113,7 +124,7 @@
       <p class="cartography-announcement" data-galaxy-announcement role="status"></p>
     </section>`;
 
-  function create({ systems, links, state, jump }) {
+  function create({ systems, links, state, jump, readRoute = () => null, writeRoute = () => {} }) {
     const points = positions(systems);
     const resources = [...new Set(systems.flatMap((system) => system.resources))].sort();
     let selected,
@@ -133,6 +144,22 @@
     let gesture,
       suppressClick = false;
 
+    function persist() {
+      writeRoute({selected: selected ?? state().loc, waypoints: [...waypoints], destination, expected, pendingStops: [...pendingStops]});
+    }
+    function restore() {
+      const saved = normaliseItinerary(readRoute(), systems.length);
+      selected = saved.selected ?? state().loc;
+      waypoints = saved.waypoints;
+      destination = saved.destination;
+      expected = saved.expected;
+      pendingStops = saved.pendingStops;
+      latestDestination = undefined;
+      status = destination === null ? '' : 'Saved route restored.';
+      previousKey = null;
+    }
+    restore();
+
     function activeRoute() {
       const current = state();
       const start = current.travel?.dest ?? current.loc;
@@ -148,6 +175,7 @@
       destination = expected = null;
       pendingStops = [];
       status = message;
+      persist();
     }
 
     function advance() {
@@ -168,11 +196,13 @@
       if (next === undefined || !jump(next))
         return cancel('Next jump unavailable. Replot before resuming.');
       expected = next;
+      persist();
     }
 
     function open(id) {
       if (!systems[id]) return;
       selected = latestDestination = id;
+      persist();
       if (host?.isConnected) {
         centre(id, true);
         refresh();
@@ -464,9 +494,10 @@
         }
         if (route === 'waypoint' && destination === null && selected !== state().loc && waypoints.length < 6 && !waypoints.includes(selected)) {
           waypoints.push(selected);
+          persist();
           refresh();
         }
-        if (route === 'clear' && destination === null) { waypoints = []; refresh(); }
+        if (route === 'clear' && destination === null) { waypoints = []; persist(); refresh(); }
         if (route === 'start' && selected !== undefined && !state().docked && !state().busy && activeRoute().length > 1) {
           destination = selected;
           pendingStops = [...waypoints, selected];
@@ -478,6 +509,7 @@
         const star = event.target.closest('[data-galaxy-id]');
         if (star && !suppressClick) {
           selected = Number(star.dataset.galaxyId);
+          persist();
           refresh();
         }
       });
@@ -495,6 +527,7 @@
         const shifts = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
         if (star && ['Enter', ' '].includes(event.key)) {
           selected = Number(star.dataset.galaxyId);
+          persist();
           refresh();
         } else if (shifts[event.key])
           pan(shifts[event.key][0] * camera.w * 0.07, shifts[event.key][1] * camera.h * 0.07);
@@ -603,7 +636,7 @@
       }
       refresh();
     }
-    return { mount, advance, open, cancel };
+    return { mount, advance, open, cancel, restore };
   }
-  globalThis.FrontierGalaxy = { markup, create, shortestRoute, routeThrough, positions };
+  globalThis.FrontierGalaxy = { markup, create, shortestRoute, routeThrough, positions, normaliseItinerary };
 })();

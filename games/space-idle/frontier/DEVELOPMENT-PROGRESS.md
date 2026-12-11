@@ -23,3 +23,7 @@ Branch baseline: GitHub main at v0.6.25. The roadmap checklist records full acce
 | v0.6.42 | Twelve workspaces checked at all nine specified viewport profiles. No eager Three.js, renderer or GLB requests during management. Mobile menu used with touch emulation. Requires real-device and long-session performance profiling. |
 | v0.6.43 | Closed a bulk-sale same-station rebuy loop by making sale impact apply to each filled unit. Verified both round-trip directions in 60 configurations and bounded the large-stack quote. Wider economy and progression simulation remains open. |
 | v0.6.44 | Acceptance harness and evidence added. Full acceptance is still open. See V0.6.44-ACCEPTANCE.md. |
+
+## Overnight candidate — 2026-12-11
+
+- v0.6.36: added category-filtered cash-flow charts for the last hour and day with accessible bucket tables; only retained ledger events are used. No save changes. Commits a280109f75df87c5a83bc40ddb26e2d9d294c581, f9588477669b4377aae980cc4878f92b1b7aef1d, d6803c0d3b414a129108e8739ad1f11327ab2ba4. Two exact-source helper checks executed successfully in JS; Node suite and browser verification pending. ROI and forecasting remain open. Branch frontier/overnight-2026-12-11; no deployment. Next: fleet or route persistence.

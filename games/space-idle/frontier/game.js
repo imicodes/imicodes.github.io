@@ -2467,13 +2467,15 @@ function vesselRoster() {
   return roster?.records;
 }
 function vesselRosterTable(roster) {
-  return osTable(['Vessel', 'Class', 'System', 'Status', 'Actions'], roster.map(vessel => [
+  const sorted = [...roster].sort((a,b) => String(a.group || '').localeCompare(String(b.group || '')) || Number(b.active)-Number(a.active) || a.id-b.id);
+  return '<p>Fleet groups are organisational labels only; they do not assign pilots or start operations.</p>' + osTable(['Vessel', 'Group', 'Class', 'System', 'Status', 'Actions'], sorted.map(vessel => [
     '<input id="vessel-name-' + vessel.id + '" maxlength="32" aria-label="Name for vessel ' + vessel.id + '" value="' + escapeText(vessel.name) +
       '" placeholder="' + escapeText(vessel.type + ' #' + vessel.id) + '">',
+    '<input id="vessel-group-' + vessel.id + '" maxlength="32" aria-label="Group for vessel ' + vessel.id + '" value="' + escapeText(String(vessel.group || '')) + '" placeholder="Ungrouped">',
     itemIcon(vessel.type) + escapeText(vessel.type),
     escapeText(systems[vessel.loc]?.[0] || 'Unknown'),
     vessel.active ? 'Active vessel' : vessel.loc === s.loc ? 'Local hangar' : 'Remote hangar',
-    button('Name vessel', 'vesselname:' + vessel.id) + button('Information', 'shipinfo:' + vessel.type) +
+    button('Name vessel', 'vesselname:' + vessel.id) + button('Save group', 'vesselgroup:' + vessel.id) + button('Information', 'shipinfo:' + vessel.type) +
       (vessel.active ? '<button data-tab="Fitting">Fit ship</button>' :
         vessel.loc === s.loc ? button('Board', 'boardvessel:' + vessel.id,
           !s.docked || !shipUnlocked(vessel.type) || s.jobs.length > 0) : ''),
@@ -3007,6 +3009,12 @@ document.addEventListener('click', (e) => {
       presetStatus = 'Deleted ' + preset.name;
     }
     save(); render(); return;
+  }
+  if (a === 'vesselgroup') {
+    const group = E('vessel-group-' + k)?.value.trim();
+    const vessel = vesselRoster()?.find(row => row.id === Number(k));
+    if (vessel && group !== undefined) { vessel.group = group.slice(0, 32); save(); render(); }
+    return;
   }
   if (a === 'vesselname') {
     const name = E('vessel-name-' + k)?.value.trim();

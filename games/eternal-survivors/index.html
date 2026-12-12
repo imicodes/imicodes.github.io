@@ -7,6 +7,7 @@
 .loadout label{color:#edcd87;font-weight:600;font-size:14px}
 .loadout select{display:block;width:100%;margin-top:6px;padding:9px}
 .loadout p{font-size:13px;line-height:1.4;color:#cfdfd3;margin:0}
+#menu{background:radial-gradient(ellipse at top,#284d38,#0d1916 85%)}
 #menu .panel{max-height:calc(100dvh - 32px);overflow:auto}
 #menu .choices button{padding:10px 4px}
 #record{font-size:13px;margin:6px 0 12px}
@@ -40,9 +41,9 @@ button:disabled{opacity:.63;cursor:default}
 <label>Run mode<select id="mode"><option value="classic">Shrine Trials</option><option value="rush">Guardian Rush</option><option value="endless">Endless</option></select></label>
 <label>Equipment<select id="kit"></select></label>
 <p id="modeInfo"></p><p id="perk"></p></div>
-<small id="modeBest"></small><small hidden id="saveWarning"> • Storage unavailable. Session only.</small><p id="record"></p><button id="journal"></button> <label>Graphics <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label><p>Choose a champion • Pick talents at even levels</p><div class="choices"><button data-class="Warrior">⚔ Warrior<br><small>Wide melee cleave</small></button><button data-class="Mage">✦ Mage<br><small>Arcane splash</small></button><button data-class="Hunter">➶ Hunter<br><small>Rapid ranged shots</small></button></div><p><small>WASD / arrows or touch joystick • Space / Dash • Automatic attacks</small></p></div></div><div class="overlay" id="modal" hidden><div class="panel"><h1 id="modalTitle"></h1><p id="modalText"></p><div class="choices" id="options"></div></div></div><script src="./greenwood.js"></script><script src="https://cdn.jsdelivr.net/npm/babylonjs@7.54.3/babylon.js"></script><script>
-(async()=>{const $=id=>document.getElementById(id),B=window.BABYLON,c=$('world');if(!B){$('record').textContent='Unable to load the 3D engine. Check your internet connection and reload.';return}let engine;try{if(await B.WebGPUEngine.IsSupportedAsync){engine=new B.WebGPUEngine(c);await engine.initAsync()}}catch(e){engine=null}try{engine=engine||new B.Engine(c,true)}catch(e){$('record').textContent='3D graphics unavailable on this device.';return}
-const scene=new B.Scene(engine);scene.clearColor=new B.Color4(.12,.23,.20,1);scene.fogMode=B.Scene.FOGMODE_EXP2;scene.fogColor=new B.Color3(.15,.27,.23);scene.fogDensity=.012;const V=(x,y,z)=>new B.Vector3(x,y,z);const cam=new B.FreeCamera('camera',V(0,25,-20),scene);cam.setTarget(V(0,0,0));cam.fov=.9;const hemi=new B.HemisphericLight('sky',V(0,1,0),scene);hemi.intensity=.85;const sun=new B.DirectionalLight('sun',V(-.6,-1,.4),scene);sun.position=V(20,35,-20);sun.intensity=.85;
+<small id="modeBest"></small><small hidden id="saveWarning"> • Storage unavailable. Session only.</small><p id="record"></p><button id="journal"></button> <label>Graphics <select id="quality"><option value="low">Low · 30 fps</option><option value="medium">Medium · 60 fps</option><option value="high">High · 60 fps</option></select></label><p>Choose a champion • Pick talents at even levels</p><div class="choices"><button data-class="Warrior">⚔ Warrior<br><small>Wide melee cleave</small></button><button data-class="Mage">✦ Mage<br><small>Arcane splash</small></button><button data-class="Hunter">➶ Hunter<br><small>Rapid ranged shots</small></button></div><p><small>WASD / arrows or touch joystick • Space / Dash • Automatic attacks</small></p></div></div><div class="overlay" id="modal" hidden><div class="panel"><h1 id="modalTitle"></h1><p id="modalText"></p><div class="choices" id="options"></div></div></div><script src="./greenwood.js"></script><script src="https://cdn.jsdelivr.net/npm/babylonjs@7.54.3/babylon.js"></script><script>
+(async()=>{const $=id=>document.getElementById(id),B=window.BABYLON,c=$('world');if(!B){$('record').textContent='Unable to load the 3D engine. Check your internet connection and reload.';return}let engine;try{if(await B.WebGPUEngine.IsSupportedAsync){engine=new B.WebGPUEngine(c,{antialias:false});await engine.initAsync()}}catch(e){engine=null}try{engine=engine||new B.Engine(c,false)}catch(e){$('record').textContent='3D graphics unavailable on this device.';return}
+const scene=new B.Scene(engine);scene.clearColor=new B.Color4(.12,.23,.20,1);scene.fogMode=B.Scene.FOGMODE_EXP2;scene.fogColor=new B.Color3(.15,.27,.23);scene.fogDensity=.012;const V=(x,y,z)=>new B.Vector3(x,y,z);const cam=new B.FreeCamera('camera',V(0,23,-19),scene);cam.setTarget(V(0,0,0));cam.fov=.9;const hemi=new B.HemisphericLight('sky',V(0,1,0),scene);hemi.intensity=.85;const sun=new B.DirectionalLight('sun',V(-.6,-1,.4),scene);sun.position=V(20,35,-20);sun.intensity=.85;
 function mat(n,h){const m=new B.StandardMaterial(n,scene);m.diffuseColor=B.Color3.FromHexString(h);m.specularColor=new B.Color3(.12,.12,.12);return m}const grass=mat('grass','#557449'),wood=mat('wood','#63442e'),leaf=mat('leaf','#294e36'),leaf2=mat('leaf2','#416b3e'),stone=mat('stone','#607378'),gold=mat('gold','#eac45b'),skin=mat('skin','#d7aa83'),steel=mat('steel','#a5b7bc'),dark=mat('dark','#27333b'),red=mat('red','#9b4639'),green=mat('green','#648a43'),purple=mat('purple','#8252a5'),blue=mat('blue','#477fb4');gold.emissiveColor=new B.Color3(.4,.25,.03);
 const ground=B.MeshBuilder.CreateGround('ground',{width:120,height:120},scene);ground.material=grass;grass.diffuseColor=B.Color3.White();
 grass.diffuseTexture=meadow(B,scene);
@@ -50,8 +51,24 @@ grass.specularColor=B.Color3.Black();
 function mesh(type,n,opt,m,p,parent){let a=B.MeshBuilder[type](n,opt,scene);a.material=m;a.parent=parent||null;a.position=p;return a}
 const {tree,actor}=greenwood(B,scene);
 let seed=45;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}for(let i=0;i<105;i++){let x=(rand()-.5)*112,z=(rand()-.5)*112;if(Math.hypot(x,z)>38)tree(x,z,.7+rand()*.9)}for(let i=0;i<70;i++){let x=(rand()-.5)*100,z=(rand()-.5)*100;let a=mesh('CreatePolyhedron','rock',{type:2,size:.22+rand()*.46},stone,V(x,.15,z));a.scaling.y=.64;a.rotation.y=x}for(let i=0;i<12;i++){let a=i*Math.PI/6;mesh('CreateCylinder','ruin',{height:1.8+rand()*1.4,diameter:.8,tessellation:6},stone,V(Math.cos(a)*43,1,Math.sin(a)*43))}
+// Static scenery never needs new world matrices or pointer picking.
+scene.skipPointerMovePicking=true;
+for(const m of scene.meshes){
+  m.isPickable=false;
+  if(m.isEnabled())m.freezeWorldMatrix();
+}
+const crystal=mesh('CreatePolyhedron','xp source',{type:1,size:1},gold,V(0,0,0));
+crystal.setEnabled(false);
 function animate(a,t,moving){a.limbs.forEach((l,i)=>l.rotation.x=moving?Math.sin(t*12+(i<2?0:Math.PI)+(i%2?Math.PI:0))*.55:0)}
-let player,foes=[],gems=[],fx=[],state='menu',run,keys={},joy={x:0,y:0},last=performance.now(),record={best:0,kills:0};try{record=JSON.parse(localStorage.getItem('eternal-survivors-v1'))||record}catch(e){}function showRecord(){$('record').textContent='Best survival: '+Math.floor(record.best)+'s • Total defeats: '+record.kills}showRecord();const touch=matchMedia('(pointer:coarse)').matches;$('quality').value=touch?'low':'medium';function quality(){let q=$('quality').value;engine.setHardwareScalingLevel(q==='low'?Math.max(1.5,devicePixelRatio/1.2):q==='medium'?Math.max(1,devicePixelRatio/1.6):1);sun.intensity=q==='low'?.72:.85}quality();$('quality').onchange=quality;
+let player,foes=[],gems=[],fx=[],state='menu',run,keys={},joy={x:0,y:0},last=performance.now(),record={best:0,kills:0};try{record=JSON.parse(localStorage.getItem('eternal-survivors-v1'))||record}catch(e){}function showRecord(){$('record').textContent='Best survival: '+Math.floor(record.best)+'s • Total defeats: '+record.kills}showRecord();const touch=matchMedia('(pointer:coarse)').matches;$('quality').value=touch?'low':'medium';let frameMs=1000/60;
+function quality(){
+  const q=$('quality').value;
+  frameMs=1000/(q==='low'?30:60);
+  const budget=q==='low'?640000:q==='medium'?1600000:Infinity;
+  const scale=Math.max(q==='low'?1.5:1,Math.sqrt(innerWidth*innerHeight/budget));
+  if(engine.getHardwareScalingLevel()!==scale)engine.setHardwareScalingLevel(scale);
+  sun.intensity=q==='low'?.72:.85;
+}quality();$('quality').onchange=quality;
 const modes={
   classic:['Shrine Trials',60,'Three Guardians, one per minute. Hold mint circles for 3 seconds to earn relics.'],
   rush:['Guardian Rush',30,'Guardians every 30s. Defeat three. Faster waves, double XP and lighter bosses.'],
@@ -309,7 +326,7 @@ function clear(){if(player)player.root.dispose();for(let a of [...foes,...gems])
 run={cls,unlocked:[],guardians:0,magic:{},taken:{},arcs:[],storm:0,dew:0,briar:0,banned:new Set(),rolls:2,bans:1,mode,period:modes[mode][1],loot:0,ranks:[0,0,0],item:stars?gear[slot][0]+' ★'+stars:'No gear', opened:0,relics:new Set(),bolts:[],cool:0,hp:100,max:100,t:0,kills:0,level:1,xp:0,need:5,damage:cls==='Warrior'?24:cls==='Mage'?18:13,range:cls==='Warrior'?3.5:9,rate:cls==='Hunter'?.45:.8,speed:5,attack:0,spawn:0,dash:0,boost:0,boss:0,regen:0};gear[slot][2](run,stars);
 $('route').textContent=modes[mode][0];
 $('notice').textContent='';
-player=actor(cls);equip(player,cls);player.root.rotation.y=Math.PI;$('objective').hidden=true;state='play';$('menu').hidden=$('modal').hidden=true;$('hud').hidden=false;$('stick').hidden=$('dash').hidden=!touch;quality()}
+player=actor(cls);equip(player,cls);player.root.rotation.y=Math.PI;$('objective').hidden=true;state='play';$('menu').hidden=$('modal').hidden=true;$('hud').hidden=false;$('stick').hidden=$('dash').hidden=!touch;quality();wake()}
 document.querySelectorAll('[data-class]').forEach(b=>b.onclick=()=>start(b.dataset.class));function spawn(boss=false){let a=Math.random()*Math.PI*2,p=player.root.position,r=18+Math.random()*6;let f=actor(boss?'Guardian':Math.random()<.5?'Imp':'Goblin',boss);f.root.position=V(Math.max(-49,Math.min(49,p.x+Math.cos(a)*r)),0,Math.max(-49,Math.min(49,p.z+Math.sin(a)*r)));f.hp=boss?350+run.t*2:24+run.t*.36;f.speed=boss?2:1.5+Math.random()+run.t*.004;if(run.mode==='rush'&&boss)f.hp*=.68;
 if(run.mode==='endless'&&run.t>180){
   f.hp*=1+(run.t-180)/150;
@@ -442,7 +459,11 @@ function combat(r,p,dt,moving){
   r.attack-=dt;
   if(!r.cast&&(r.attack<=0||!r.cool)){
     const special=!r.cool,reach=special?(warrior?radius:r.range+2):r.range;
-    const target=foes.filter(f=>distance(f,p)<=reach).sort((a,b)=>distance(a,p)-distance(b,p))[0];
+    let target,nearest=reach*reach;
+    for(const f of foes){
+      const d2=B.Vector3.DistanceSquared(f.root.position,p);
+      if(d2<=nearest){nearest=d2;target=f}
+    }
     if(target){
       r.cast={target,special,start:r.t,duration:special?.64:Math.min(.56,r.rate*.94),yaw:player.root.rotation.y};
       if(!special)r.attack=r.rate;
@@ -501,6 +522,7 @@ function combat(r,p,dt,moving){
     }else hurt(b.target,b.damage);
     return false;
   });
+  if(r.t<r.nextHud)return;
   const label=name+'  ◆ '+rank+'  ·  '+(r.cool?r.cool.toFixed(1)+'s':'Ready');
   if($('skill').textContent!==label){
     $('skill').textContent=label;
@@ -696,13 +718,57 @@ function drawEffects(){
 }
 function kill(f){run.kills++;
 if(run.relics.has('Wildheart')&&run.hp>0)run.hp=Math.min(run.max,run.hp+2);
-let g=mesh('CreatePolyhedron','xp',{type:1,size:f.boss?.55:.24},gold,f.root.position.add(V(0,.35,0)));gems.push({root:g,value:f.boss?15:1});f.root.dispose();foes.splice(foes.indexOf(f),1);if(f.boss){run.guardians++;run.loot++;$('notice').textContent=''}}
-const upgrades=[['Power','+30% damage',r=>r.damage*=1.3],['Haste','+20% attack speed',r=>r.rate*=.8],['Reach','+25% range',r=>r.range*=1.25],['Fleetfoot','+15% movement',r=>r.speed*=1.15],['Vitality','+25 maximum health',r=>{r.max+=25;r.hp=Math.min(r.max,r.hp+35)}],['Regeneration','Recover 1 HP/sec',r=>r.regen++]];function modal(title,txt,choices){$('modalTitle').textContent=title;$('modalText').textContent=txt;$('options').replaceChildren();for(let [name,fn] of choices){let b=document.createElement('button');b.textContent=name;b.onclick=fn;$('options').append(b)}$('modal').hidden=false}function resume(){state='play';$('modal').hidden=true;last=performance.now()}function level(){run.xp-=run.need;run.level++;run.need=Math.ceil(run.need*1.25+2);state='upgrade';if(run.level%2===0)return talentDraft(run);drawCards(run)}function finish(win){checkBadges(run);state='end';recordMode(run,win);record.best=Math.max(record.best,run.t);record.kills+=run.kills;try{localStorage.setItem('eternal-survivors-v1',JSON.stringify(record))}catch(e){}modal(win?'Victory':run.hp<=0?'You have fallen':'Run ended','Survived '+Math.floor(run.t)+' seconds • '+run.kills+' defeats • Level '+run.level+' • '+run.relics.size+' relics • '+buildSummary(run)+recap(run),[['Play again',()=>{state='menu';$('modal').hidden=true;$('menu').hidden=false;$('hud').hidden=$('stick').hidden=$('dash').hidden=true;showRecord()}]])}
+const g=crystal.createInstance('xp');
+g.setEnabled(true);
+g.scaling.setAll(f.boss?.55:.24);
+g.position.copyFrom(f.root.position);
+g.position.y=.35;
+gems.push({root:g,value:f.boss?15:1});f.root.dispose();foes.splice(foes.indexOf(f),1);if(f.boss){run.guardians++;run.loot++;$('notice').textContent=''}}
+const upgrades=[['Power','+30% damage',r=>r.damage*=1.3],['Haste','+20% attack speed',r=>r.rate*=.8],['Reach','+25% range',r=>r.range*=1.25],['Fleetfoot','+15% movement',r=>r.speed*=1.15],['Vitality','+25 maximum health',r=>{r.max+=25;r.hp=Math.min(r.max,r.hp+35)}],['Regeneration','Recover 1 HP/sec',r=>r.regen++]];function modal(title,txt,choices){$('modalTitle').textContent=title;$('modalText').textContent=txt;$('options').replaceChildren();for(let [name,fn] of choices){let b=document.createElement('button');b.textContent=name;b.onclick=fn;$('options').append(b)}$('modal').hidden=false}function resume(){state='play';$('modal').hidden=true;wake()}function level(){run.xp-=run.need;run.level++;run.need=Math.ceil(run.need*1.25+2);state='upgrade';if(run.level%2===0)return talentDraft(run);drawCards(run)}function finish(win){checkBadges(run);state='end';recordMode(run,win);record.best=Math.max(record.best,run.t);record.kills+=run.kills;try{localStorage.setItem('eternal-survivors-v1',JSON.stringify(record))}catch(e){}modal(win?'Victory':run.hp<=0?'You have fallen':'Run ended','Survived '+Math.floor(run.t)+' seconds • '+run.kills+' defeats • Level '+run.level+' • '+run.relics.size+' relics • '+buildSummary(run)+recap(run),[['Play again',()=>{state='menu';clear();player=null;run=null;ctx.clearRect(0,0,layer.width,layer.height);$('modal').hidden=true;$('menu').hidden=false;$('hud').hidden=$('stick').hidden=$('dash').hidden=true;showRecord()}]])}
 $('zoom').onclick=()=>{
   cam.fov=cam.fov>.7?.52:.9;
   $('zoom').textContent=cam.fov>.7?'＋':'−';
 };
 function dash(){if(state==='play'&&run.dash<=0){run.dash=run.relics.has('Moonstone')?2:4;run.boost=.22}}$('dash').onclick=dash;function pause(){if(state!=='play')return;state='pause';modal('Paused',buildSummary(run)+' — Hold a mint circle for 3 seconds to earn a relic. Dodge red circles.',[['Resume',resume],['End run',()=>finish(false)]])}$('pause').onclick=pause;window.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Space')dash();if(e.code==='Escape')pause()});window.addEventListener('keyup',e=>keys[e.code]=false);window.addEventListener('blur',()=>{keys={};joy={x:0,y:0};$('knob').style.transform='';pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});let pointer=null;const stick=$('stick');function move(e){let b=stick.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,l=Math.max(1,Math.hypot(x,y)/42);joy={x:x/l/42,y:-y/l/42};$('knob').style.transform='translate('+x/l+'px,'+y/l+'px)'}stick.onpointerdown=e=>{pointer=e.pointerId;stick.setPointerCapture(pointer);move(e)};stick.onpointermove=e=>{if(e.pointerId===pointer)move(e)};stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=()=>{pointer=null;joy={x:0,y:0};$('knob').style.transform=''};
-function tick(dt){let r=run,p=player.root.position;r.t+=dt;r.dash=Math.max(0,r.dash-dt);r.boost=Math.max(0,r.boost-dt);r.hp=Math.min(r.max,r.hp+r.regen*dt);let x=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x,z=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+joy.y,l=Math.hypot(x,z);if(l>.05){let s=r.speed*(r.boost>0?3:1)*dt/Math.max(1,l);p.x=Math.max(-48,Math.min(48,p.x+x*s));p.z=Math.max(-48,Math.min(48,p.z+z*s));player.root.rotation.y=Math.atan2(x,z)}animate(player,r.t,l>.05);cam.position=V(p.x,p.y+23,p.z-19);cam.setTarget(p);r.spawn-=dt;let cap=$('quality').value==='low'?42:85;if(r.spawn<=0&&foes.length<cap){spawn();r.spawn=Math.max(.22,(r.mode==='rush'?.68:1.05)-r.t*.004)}if(r.t>=r.period*(r.boss+1)&&(r.mode==='endless'||r.boss<3)){r.boss++;spawn(true);$('notice').textContent='An ancient guardian approaches!';setTimeout(()=>{$('notice').textContent=''},3500)}for(let f of foes){if(f.frozen>r.t){f.wave=null;continue;}let d=p.subtract(f.root.position),dist=d.length();if(f.boss&&guardianCast(f,r,p,dist))continue;if(dist>1){f.root.position.addInPlace(d.scale(Math.min(dist-1,f.speed*dt)/dist));f.root.rotation.y=Math.atan2(d.x,d.z)}else if(r.boost<=0)suffer(r,f.boss?'Guardian':f.root.name,dt*(f.boss?22:6));animate(f,r.t,dist>1)}updateShrine(r,p,dt);combat(r,p,dt,l>.05);spellTick(r,p);checkBadges(r);for(let i=gems.length-1;i>=0;i--){let g=gems[i],d=p.add(V(0,.35,0)).subtract(g.root.position),dist=d.length();g.root.rotation.y+=dt*2;if(dist<(r.relics.has('Lodestar')?9.6:3.2))g.root.position.addInPlace(d.scale(Math.min(1,dt*5)));if(dist<.7){r.xp+=g.value*(r.mode==='rush'?2:1);g.root.dispose();gems.splice(i,1)}}$('stats').textContent=r.cls+' • Lv '+r.level+' • '+r.kills+' defeats';$('hp').max=r.max;$('hp').value=Math.max(0,r.hp);$('xp').max=r.need;$('xp').value=r.xp;$('clock').textContent=Math.floor(r.t/60)+':'+String(Math.floor(r.t%60)).padStart(2,'0');$('dash').textContent=r.dash>0?Math.ceil(r.dash)+'s':'Dash';if(r.hp<=0)finish(false);else if(r.loot)chooseLoot(r);else if(r.mode!=='endless'&&r.boss===3&&!foes.some(f=>f.boss))finish(true);else if(r.shrine?.held>=holdTime)claimShrine(r);else if(r.xp>=r.need)level()}
-engine.runRenderLoop(()=>{let now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;if(state==='play')tick(dt);scene.render();drawEffects()});window.addEventListener('resize',()=>engine.resize());})().catch(e=>{document.getElementById('record').textContent='Engine error: '+e.message});
+function tick(dt){let r=run,p=player.root.position;r.t+=dt;r.dash=Math.max(0,r.dash-dt);r.boost=Math.max(0,r.boost-dt);r.hp=Math.min(r.max,r.hp+r.regen*dt);let x=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x,z=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+joy.y,l=Math.hypot(x,z);if(l>.05){let s=r.speed*(r.boost>0?3:1)*dt/Math.max(1,l);p.x=Math.max(-48,Math.min(48,p.x+x*s));p.z=Math.max(-48,Math.min(48,p.z+z*s));player.root.rotation.y=Math.atan2(x,z)}animate(player,r.t,l>.05);cam.position.set(p.x,p.y+23,p.z-19);r.spawn-=dt;let cap=$('quality').value==='low'?42:85;if(r.spawn<=0&&foes.length<cap){spawn();r.spawn=Math.max(.22,(r.mode==='rush'?.68:1.05)-r.t*.004)}if(r.t>=r.period*(r.boss+1)&&(r.mode==='endless'||r.boss<3)){r.boss++;spawn(true);$('notice').textContent='An ancient guardian approaches!';setTimeout(()=>{$('notice').textContent=''},3500)}for(let f of foes){if(f.frozen>r.t){f.wave=null;continue;}const pos=f.root.position,dx=p.x-pos.x,dz=p.z-pos.z,dist=Math.sqrt(dx*dx+dz*dz);if(f.boss&&guardianCast(f,r,p,dist))continue;if(dist>1){const step=Math.min(dist-1,f.speed*dt)/dist;
+pos.x+=dx*step;pos.z+=dz*step;f.root.rotation.y=Math.atan2(dx,dz)}else if(r.boost<=0)suffer(r,f.boss?'Guardian':f.root.name,dt*(f.boss?22:6));animate(f,r.t,dist>1)}updateShrine(r,p,dt);combat(r,p,dt,l>.05);spellTick(r,p);checkBadges(r);const magnetSq=r.relics.has('Lodestar')?9.6**2:3.2**2;
+for(let i=gems.length-1;i>=0;i--){const g=gems[i],pos=g.root.position;
+const dx=p.x-pos.x,dz=p.z-pos.z,d2=dx*dx+dz*dz;
+if(d2<900)g.root.rotation.y=r.t*2;
+if(d2<magnetSq){
+  const step=Math.min(1,dt*5);
+  pos.x+=dx*step;
+  pos.z+=dz*step;
+}
+if(d2<.49){r.xp+=g.value*(r.mode==='rush'?2:1);g.root.dispose();gems.splice(i,1)}}
+if(!(r.t<r.nextHud)){
+r.nextHud=r.t+.09;
+$('stats').textContent=r.cls+' • Lv '+r.level+' • '+r.kills+' defeats';$('hp').max=r.max;$('hp').value=Math.max(0,r.hp);$('xp').max=r.need;$('xp').value=r.xp;$('clock').textContent=Math.floor(r.t/60)+':'+String(Math.floor(r.t%60)).padStart(2,'0');$('dash').textContent=r.dash>0?Math.ceil(r.dash)+'s':'Dash';}
+if(r.hp<=0)finish(false);else if(r.loot)chooseLoot(r);else if(r.mode!=='endless'&&r.boss===3&&!foes.some(f=>f.boss))finish(true);else if(r.shrine?.held>=holdTime)claimShrine(r);else if(r.xp>=r.need)level()}
+// Leave the last rendered frame under dialogs. Resume without simulating idle time.
+let due=0;
+function frame(){
+  if(document.hidden||state!=='play'){
+    engine.stopRenderLoop(frame);
+    return;
+  }
+  const now=performance.now();
+  if(now<due-.75)return;
+  due=Math.max(due+frameMs,now+frameMs*.5);
+  const dt=Math.min(.05,(now-last)/1000);
+  last=now;
+  tick(dt);
+  scene.render();
+  drawEffects();
+}
+function wake(){
+  last=performance.now();
+  due=last;
+  engine.runRenderLoop(frame);
+}
+window.addEventListener('resize',()=>{
+  quality();
+  engine.resize();
+  if(run&&state!=='play'&&!document.hidden){scene.render();drawEffects()}
+});})().catch(e=>{document.getElementById('record').textContent='Engine error: '+e.message});
 </script></body></html>

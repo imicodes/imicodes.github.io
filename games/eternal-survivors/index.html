@@ -22,11 +22,25 @@
 #menu .loadout p{margin:2px 0}
 #menu .choices button{padding:6px 3px}
 }
-</style></head><body><canvas id="world"></canvas><canvas id="effects" style="position:fixed;inset:0;pointer-events:none"></canvas><div id="hud" hidden><div id="objective" hidden><span id="guide"></span><progress id="capture" max="3"></progress></div><div><span id="route"></span><b id="stats"></b><progress id="hp" max="100" value="100"></progress><progress id="xp" max="100" value="0"></progress><div style="font:bold 12px system-ui;background:#071816ce;padding:5px 8px;border-radius:6px;margin-top:5px"><span id="skill"></span><div id="charge" style="height:3px;margin-top:4px;transform-origin:left"></div></div></div><b id="clock"></b><div><button id="zoom" aria-label="Toggle close camera">＋</button> <button id="pause">Ⅱ</button></div></div><div id="notice"></div><div id="stick" hidden><div id="knob"></div></div><button id="dash" hidden>Dash</button><div class="overlay" id="menu"><div class="panel"><small>GREENWOOD • CHAMPION CAMP</small><h1>Eternal Survivors</h1><div class="loadout">
+#modalText{white-space:pre-line;line-height:1.5}
+#modal .panel{max-height:calc(100dvh - 32px);overflow:auto}
+#earned{position:fixed;bottom:16%;left:50%;transform:translateX(-50%);background:#152921e8;padding:8px;color:#ffe096;white-space:nowrap}
+.draftTools{grid-column:1/-1;display:flex;gap:10px;justify-content:center}
+button:disabled{opacity:.63;cursor:default}
+#journal{font-size:14px;padding:8px;color:#ffe298}
+@media(max-width:480px){#options{grid-template-columns:1fr}#options button{min-height:44px;padding:8px}#journal{display:block;margin:6px auto}}
+#options:has(.card){grid-template-columns:repeat(3,minmax(0,1fr))}
+.card{text-align:left;padding:16px;background:linear-gradient(135deg,#305445,#1b332c);line-height:1.4;font-size:14px}
+.card:hover{background:#365d4b}
+.card strong,.card span{display:block}
+.card strong{font: bold 20px Georgia;color:#ffe09c;margin:6px 0}
+.card span{color:#96f3d4;font-size:11px;letter-spacing:1px}
+@media(max-width:560px){#options:has(.card){grid-template-columns:1fr}.card strong{margin:2px 0}}
+</style></head><body><canvas id="world"></canvas><canvas id="effects" style="position:fixed;inset:0;pointer-events:none"></canvas><div id="hud" hidden><div id="objective" hidden><span id="guide"></span><progress id="capture" max="3"></progress></div><div><div id="earned" hidden></div><span id="route"></span><b id="stats"></b><progress id="hp" max="100" value="100"></progress><progress id="xp" max="100" value="0"></progress><div style="font:bold 12px system-ui;background:#071816ce;padding:5px 8px;border-radius:6px;margin-top:5px"><span id="skill"></span><div id="charge" style="height:3px;margin-top:4px;transform-origin:left"></div></div></div><b id="clock"></b><div><button id="zoom" aria-label="Toggle close camera">＋</button> <button id="pause">Ⅱ</button></div></div><div id="notice"></div><div id="stick" hidden><div id="knob"></div></div><button id="dash" hidden>Dash</button><div class="overlay" id="menu"><div class="panel"><small>GREENWOOD • CHAMPION CAMP</small><h1>Eternal Survivors</h1><div class="loadout">
 <label>Run mode<select id="mode"><option value="classic">Shrine Trials</option><option value="rush">Guardian Rush</option><option value="endless">Endless</option></select></label>
 <label>Equipment<select id="kit"></select></label>
 <p id="modeInfo"></p><p id="perk"></p></div>
-<small id="modeBest"></small><small hidden id="saveWarning"> • Storage unavailable. Session only.</small><p id="record"></p><label>Graphics <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label><p>Choose a champion • Pick talents at even levels</p><div class="choices"><button data-class="Warrior">⚔ Warrior<br><small>Wide melee cleave</small></button><button data-class="Mage">✦ Mage<br><small>Arcane splash</small></button><button data-class="Hunter">➶ Hunter<br><small>Rapid ranged shots</small></button></div><p><small>WASD / arrows or touch joystick • Space / Dash • Automatic attacks</small></p></div></div><div class="overlay" id="modal" hidden><div class="panel"><h1 id="modalTitle"></h1><p id="modalText"></p><div class="choices" id="options"></div></div></div><script src="./greenwood.js"></script><script src="https://cdn.jsdelivr.net/npm/babylonjs@7.54.3/babylon.js"></script><script>
+<small id="modeBest"></small><small hidden id="saveWarning"> • Storage unavailable. Session only.</small><p id="record"></p><button id="journal"></button> <label>Graphics <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label><p>Choose a champion • Pick talents at even levels</p><div class="choices"><button data-class="Warrior">⚔ Warrior<br><small>Wide melee cleave</small></button><button data-class="Mage">✦ Mage<br><small>Arcane splash</small></button><button data-class="Hunter">➶ Hunter<br><small>Rapid ranged shots</small></button></div><p><small>WASD / arrows or touch joystick • Space / Dash • Automatic attacks</small></p></div></div><div class="overlay" id="modal" hidden><div class="panel"><h1 id="modalTitle"></h1><p id="modalText"></p><div class="choices" id="options"></div></div></div><script src="./greenwood.js"></script><script src="https://cdn.jsdelivr.net/npm/babylonjs@7.54.3/babylon.js"></script><script>
 (async()=>{const $=id=>document.getElementById(id),B=window.BABYLON,c=$('world');if(!B){$('record').textContent='Unable to load the 3D engine. Check your internet connection and reload.';return}let engine;try{if(await B.WebGPUEngine.IsSupportedAsync){engine=new B.WebGPUEngine(c);await engine.initAsync()}}catch(e){engine=null}try{engine=engine||new B.Engine(c,true)}catch(e){$('record').textContent='3D graphics unavailable on this device.';return}
 const scene=new B.Scene(engine);scene.clearColor=new B.Color4(.12,.23,.20,1);scene.fogMode=B.Scene.FOGMODE_EXP2;scene.fogColor=new B.Color3(.15,.27,.23);scene.fogDensity=.012;const V=(x,y,z)=>new B.Vector3(x,y,z);const cam=new B.FreeCamera('camera',V(0,25,-20),scene);cam.setTarget(V(0,0,0));cam.fov=.9;const hemi=new B.HemisphericLight('sky',V(0,1,0),scene);hemi.intensity=.85;const sun=new B.DirectionalLight('sun',V(-.6,-1,.4),scene);sun.position=V(20,35,-20);sun.intensity=.85;
 function mat(n,h){const m=new B.StandardMaterial(n,scene);m.diffuseColor=B.Color3.FromHexString(h);m.specularColor=new B.Color3(.12,.12,.12);return m}const grass=mat('grass','#557449'),wood=mat('wood','#63442e'),leaf=mat('leaf','#294e36'),leaf2=mat('leaf2','#416b3e'),stone=mat('stone','#607378'),gold=mat('gold','#eac45b'),skin=mat('skin','#d7aa83'),steel=mat('steel','#a5b7bc'),dark=mat('dark','#27333b'),red=mat('red','#9b4639'),green=mat('green','#648a43'),purple=mat('purple','#8252a5'),blue=mat('blue','#477fb4');gold.emissiveColor=new B.Color3(.4,.25,.03);
@@ -105,9 +119,182 @@ function talentDraft(r){
   }]);
   modal(r.cls+' • Level '+r.level,'Choose a talent. Each rank adds the listed effect.',options);
 }
+const badges=[
+  ['Honeywing','Defeat 20 enemies in one run','#ffbd4c',r=>r.kills>=20],
+  ['Tidewing','Restore two shrines in one run','#58eee2',r=>r.relics.size>=2],
+  ['Duskwing','Defeat a Guardian','#bd98ff',r=>r.guardians>0],
+  ['Rosewing','Reach level 8','#ff88a7',r=>r.level>=8],
+  ['Frostwing','Survive four minutes in Endless','#bce6ff',r=>r.mode==='endless'&&r.t>=240]
+];
+if(!Array.isArray(profile.badges))profile.badges=[];
+function refreshJournal(){
+  $('journal').textContent='Companions · '+profile.badges.length+'/'+badges.length;
+}
+refreshJournal();
+function journal(){
+  $('menu').hidden=true;
+  state='journal';
+  function close(){
+    $('modal').hidden=true;
+    $('menu').hidden=false;
+    state='menu';
+  }
+  const choices=badges.map(([name,goal,color],i)=>[
+    (profile.badges.includes(i)?(profile.pet===i?'Equipped · ':'Equip · '):'Locked · ')+name+' — '+goal,
+    ()=>{profile.pet=i;saveBuild();close()}
+  ]);
+  choices.push(['Travel alone',()=>{profile.pet=null;saveBuild();close()}],['Back',close]);
+  modal('Wing collection','Complete challenges to unlock cosmetic companions. Your first unlock joins you automatically.',choices);
+  badges.forEach(([, ,color],i)=>{
+    const button=$('options').children[i];
+    button.disabled=!profile.badges.includes(i);
+    if(!button.disabled)button.style.borderColor=color;
+  });
+}
+$('journal').onclick=journal;
+function checkBadges(r){
+  badges.forEach(([name,,,test],i)=>{
+    if(profile.badges.includes(i)||!test(r))return;
+    profile.badges.push(i);
+    if(profile.pet===undefined)profile.pet=i;
+    r.unlocked.push(name);
+    $('earned').textContent='Unlocked · '+name;
+    r.toastUntil=r.t+3;
+    refreshJournal();
+    saveBuild();
+  });
+  $('earned').hidden=!(r.toastUntil>r.t);
+}
+const spells=[
+  ['Storm Thread','Chain lightning hits 3 nearby foes every 4s. Ranks add a target and damage.'],
+  ['Briar Halo','Orbiting sparks damage nearby foes every 0.6s. Ranks add sparks.'],
+  ['Dew Bloom','Recover 6 HP every 8s. Each rank adds 6 HP.']
+];
+function drawCards(r,previous=[]){
+  const pool=[...upgrades,...spells].filter(([id])=>!r.banned.has(id)&&(r.magic[id]||0)<3);
+  const fresh=pool.filter(card=>!previous.includes(card));
+  const pick=arr=>arr.splice(Math.floor(Math.random()*arr.length),1)[0];
+  const cards=[];
+  const arcane=fresh.filter(card=>spells.includes(card));
+  if(arcane.length)cards.push(pick(arcane));
+  while(cards.length<3){
+    const remaining=pool.filter(card=>!cards.includes(card));
+    const unseen=remaining.filter(card=>!previous.includes(card));
+    cards.push(pick(unseen.length?unseen:remaining));
+  }
+  const choices=cards.map(([id,desc,apply])=>[
+    id+(apply?'':' · Rank '+((r.magic[id]||0)+1))+' — '+desc,()=>{
+      if(apply)apply(r);
+      else r.magic[id]=(r.magic[id]||0)+1;
+      resume();
+    }
+  ]);
+  modal('Level '+r.level,'Pick a spell or blessing. Spells cast automatically and cap at rank 3.',choices);
+  cards.forEach(([id,desc,apply],i)=>{
+    const button=$('options').children[i];
+    const title=document.createElement('strong'),detail=document.createElement('span');
+    title.textContent=id;
+    detail.textContent=apply?'BLESSING':'SPELL  ◆  '+((r.magic[id]||0)+1)+' / 3';
+    button.className='card';
+    button.replaceChildren(detail,title,desc);
+  });
+  const tools=document.createElement('div');
+  tools.className='draftTools';
+  function action(label,left,fn){
+    const b=document.createElement('button');
+    b.textContent=label+' · '+left;
+    b.disabled=!left;
+    b.onclick=fn;
+    tools.append(b);
+  }
+  action('Reroll',r.rolls,()=>{r.rolls--;drawCards(r,cards)});
+  action('Banish',r.bans,()=>{
+    modal('Banish a card','Remove one choice for this run and draw again.',[
+      ...cards.map(([id])=>[id,()=>{r.banned.add(id);r.bans--;drawCards(r,cards)}]),
+      ['Cancel',()=>{$('options').replaceChildren(...buttons);$('modalTitle').textContent='Level '+r.level;$('modalText').textContent='Pick a spell or blessing.'}]
+    ]);
+  });
+  $('options').append(tools);
+  const buttons=[...$('options').children];
+}
+function suffer(r,source,amount){
+  if(r.hp<=0)return;
+  r.taken[source]=(r.taken[source]||0)+Math.min(amount,r.hp);
+  r.hp-=amount;
+  r.lastHit=source;
+}
+function recap(r){
+  const damage=Object.entries(r.taken).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v.toFixed(1));
+  return (r.hp<=0?'\nFinal hit · '+r.lastHit:'')+(damage.length?'\nDamage taken · '+damage.join(' / '):'')+
+    (r.unlocked.length?'\nNew companions · '+r.unlocked.join(', '):'');
+}
+function orbs(r,p){
+  const rank=r.magic['Briar Halo']||0;
+  return Array.from({length:rank?rank+1:0},(_,i)=>{
+    const angle=r.t*3+i*Math.PI*2/(rank+1);
+    return p.add(V(2.1*Math.cos(angle),.7,2.1*Math.sin(angle)));
+  });
+}
+function spellTick(r,p){
+  if(r.hp<=0)return;
+  const chain=r.magic['Storm Thread'],heal=r.magic['Dew Bloom'];
+  if(chain&&r.t>=r.storm){
+    let q=p.clone();
+    const seen=new Set();
+    for(let i=0;i<chain+2;i++){
+      const distance=f=>B.Vector3.Distance(f.root.position,q);
+      const f=foes.filter(f=>!seen.has(f)&&distance(f)<(i?5:9)).sort((a,b)=>distance(a)-distance(b))[0];
+      if(!f)break;
+      seen.add(f);
+      const end=f.root.position.clone();
+      r.arcs.push({a:q,b:end,until:r.t+.27});
+      q=end;
+      hurt(f,r.damage*(.55+.25*chain));
+    }
+    if(seen.size)r.storm=r.t+4;
+  }
+  if(r.magic['Briar Halo']&&r.t>=r.briar){
+    const points=orbs(r,p);
+    for(const f of [...foes])if(points.some(q=>B.Vector3.Distance(q,f.root.position)<1.6))hurt(f,r.damage*.6);
+    r.briar=r.t+.6;
+  }
+  if(heal&&r.hp<r.max&&r.t>=r.dew){
+    r.hp=Math.min(r.max,r.hp+heal*6);
+    r.dew=r.t+8;
+    burst('bloom',p,2.4);
+  }
+  r.arcs=r.arcs.filter(a=>a.until>r.t);
+}
+function paintMagic(c,project,r,p){
+  c.save();
+  c.shadowBlur=8;
+  for(const arc of r.arcs){
+    const a=project(arc.a.add(V(0,1,0))),b=project(arc.b.add(V(0,1,0)));
+    c.shadowColor='#579fff';c.strokeStyle='#cbfaff';c.lineWidth=2.5;
+    c.beginPath();c.moveTo(a.x,a.y);
+    for(let i=1;i<8;i++)c.lineTo(a.x+(b.x-a.x)*i/8+Math.sin(i*7+r.t*40)*5,a.y+(b.y-a.y)*i/8+Math.cos(i*5)*6);
+    c.lineTo(b.x,b.y);c.stroke();
+  }
+  for(const orb of orbs(r,p)){
+    const a=project(orb);
+    c.shadowColor='#6bff7c';c.fillStyle='#caff90';
+    c.beginPath();c.arc(a.x,a.y,5,0,Math.PI*2);c.fill();
+  }
+  if(profile.badges.includes(profile.pet)&&badges[profile.pet]){
+    const a=project(p.add(V(-1.55,1.7+.24*Math.sin(r.t*4),-.65)));
+    c.translate(a.x,a.y);
+    c.shadowColor=c.fillStyle=badges[profile.pet][2];
+    for(const side of [-1,1]){
+      c.beginPath();c.ellipse(side*6,-3,4,7+3*Math.sin(r.t*19),side*.7,0,Math.PI*2);c.fill();
+    }
+    c.fillStyle='white';c.beginPath();c.arc(0,0,3,0,Math.PI*2);c.fill();
+  }
+  c.restore();
+}
+
 function buildSummary(r){
   const talents=paths[r.cls].flatMap(([name],i)=>r.ranks[i]?[name+' '+r.ranks[i]]:[]);
-  return [modes[r.mode][0],r.item,...talents,...r.relics].join(' • ');
+  return [modes[r.mode][0],r.item,...Object.entries(r.magic).map(([id,n])=>id+" "+n),...talents,...r.relics].join(' • ');
 }
 function recordMode(r,win){
   const old=profile.bests[r.mode];
@@ -119,7 +306,7 @@ function recordMode(r,win){
 }
 
 function clear(){if(player)player.root.dispose();for(let a of [...foes,...gems])a.root.dispose();foes=[];gems=[];fx=[]}function start(cls){clear();const mode=$('mode').value,slot=profile.equipped,stars=profile.stars[slot];
-run={cls,mode,period:modes[mode][1],loot:0,ranks:[0,0,0],item:stars?gear[slot][0]+' ★'+stars:'No gear', opened:0,relics:new Set(),bolts:[],cool:0,hp:100,max:100,t:0,kills:0,level:1,xp:0,need:5,damage:cls==='Warrior'?24:cls==='Mage'?18:13,range:cls==='Warrior'?3.5:9,rate:cls==='Hunter'?.45:.8,speed:5,attack:0,spawn:0,dash:0,boost:0,boss:0,regen:0};gear[slot][2](run,stars);
+run={cls,unlocked:[],guardians:0,magic:{},taken:{},arcs:[],storm:0,dew:0,briar:0,banned:new Set(),rolls:2,bans:1,mode,period:modes[mode][1],loot:0,ranks:[0,0,0],item:stars?gear[slot][0]+' ★'+stars:'No gear', opened:0,relics:new Set(),bolts:[],cool:0,hp:100,max:100,t:0,kills:0,level:1,xp:0,need:5,damage:cls==='Warrior'?24:cls==='Mage'?18:13,range:cls==='Warrior'?3.5:9,rate:cls==='Hunter'?.45:.8,speed:5,attack:0,spawn:0,dash:0,boost:0,boss:0,regen:0};gear[slot][2](run,stars);
 $('route').textContent=modes[mode][0];
 $('notice').textContent='';
 player=actor(cls);equip(player,cls);player.root.rotation.y=Math.PI;$('objective').hidden=true;state='play';$('menu').hidden=$('modal').hidden=true;$('hud').hidden=false;$('stick').hidden=$('dash').hidden=!touch;quality()}
@@ -383,7 +570,7 @@ function guardianCast(f,r,p,dist){
   if(f.wave){
     if(r.t>=f.wave.hit){
       const center=f.wave.point;
-      if(!r.boost&&B.Vector3.Distance(center,p)<=quakeRadius)r.hp-=18;
+      if(!r.boost&&B.Vector3.Distance(center,p)<=quakeRadius)suffer(r,'Shockwave',18);
       burst('quake',center,quakeRadius);
       f.wave=null;
       f.nextWave=r.t+5;
@@ -444,7 +631,7 @@ function drawEffects(){
   if(!run||state==='menu')return;
   const viewport=new B.Viewport(0,0,w,h),matrix=scene.getTransformMatrix();
   const project=v=>B.Vector3.Project(v,identity,matrix,viewport);
-  paintEvents(c,project);
+  paintEvents(c,project);paintMagic(c,project,run,player.root.position);
   const color=talents[run.cls][1],tau=Math.PI*2;
   c.save();
   c.globalCompositeOperation='lighter';
@@ -473,7 +660,7 @@ function drawEffects(){
     const e=fx[i],t=(run.t-e.start)/e.life;
     if(t>=1){fx.splice(i,1);continue}
     const a=project(e.p),x=a.x,y=a.y,unit=project(e.p.add(V(1,0,0))).x-x;
-    c.shadowColor=e.type==='quake'?'#ff424c':color;
+    c.shadowColor=e.type==='quake'?'#ff424c':e.type==='bloom'?'#62ff91':color;
     c.globalAlpha=1-t;
     if(e.type==='spark'){
       for(let j=0;j<6;j++){
@@ -509,13 +696,13 @@ function drawEffects(){
 }
 function kill(f){run.kills++;
 if(run.relics.has('Wildheart')&&run.hp>0)run.hp=Math.min(run.max,run.hp+2);
-let g=mesh('CreatePolyhedron','xp',{type:1,size:f.boss?.55:.24},gold,f.root.position.add(V(0,.35,0)));gems.push({root:g,value:f.boss?15:1});f.root.dispose();foes.splice(foes.indexOf(f),1);if(f.boss){run.loot++;$('notice').textContent=''}}
-const upgrades=[['Power','+30% damage',r=>r.damage*=1.3],['Haste','+20% attack speed',r=>r.rate*=.8],['Reach','+25% range',r=>r.range*=1.25],['Fleetfoot','+15% movement',r=>r.speed*=1.15],['Vitality','+25 maximum health',r=>{r.max+=25;r.hp=Math.min(r.max,r.hp+35)}],['Regeneration','Recover 1 HP/sec',r=>r.regen++]];function modal(title,txt,choices){$('modalTitle').textContent=title;$('modalText').textContent=txt;$('options').replaceChildren();for(let [name,fn] of choices){let b=document.createElement('button');b.textContent=name;b.onclick=fn;$('options').append(b)}$('modal').hidden=false}function resume(){state='play';$('modal').hidden=true;last=performance.now()}function level(){run.xp-=run.need;run.level++;run.need=Math.ceil(run.need*1.25+2);state='upgrade';if(run.level%2===0)return talentDraft(run);let a=upgrades.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}modal('Level '+run.level,'Choose a blessing',a.slice(0,3).map(u=>[u[0]+' — '+u[1],()=>{u[2](run);resume()}]))}function finish(win){state='end';recordMode(run,win);record.best=Math.max(record.best,run.t);record.kills+=run.kills;try{localStorage.setItem('eternal-survivors-v1',JSON.stringify(record))}catch(e){}modal(win?'Victory':'You have fallen','Survived '+Math.floor(run.t)+' seconds • '+run.kills+' defeats • Level '+run.level+' • '+run.relics.size+' relics • '+buildSummary(run),[['Play again',()=>{state='menu';$('modal').hidden=true;$('menu').hidden=false;$('hud').hidden=$('stick').hidden=$('dash').hidden=true;showRecord()}]])}
+let g=mesh('CreatePolyhedron','xp',{type:1,size:f.boss?.55:.24},gold,f.root.position.add(V(0,.35,0)));gems.push({root:g,value:f.boss?15:1});f.root.dispose();foes.splice(foes.indexOf(f),1);if(f.boss){run.guardians++;run.loot++;$('notice').textContent=''}}
+const upgrades=[['Power','+30% damage',r=>r.damage*=1.3],['Haste','+20% attack speed',r=>r.rate*=.8],['Reach','+25% range',r=>r.range*=1.25],['Fleetfoot','+15% movement',r=>r.speed*=1.15],['Vitality','+25 maximum health',r=>{r.max+=25;r.hp=Math.min(r.max,r.hp+35)}],['Regeneration','Recover 1 HP/sec',r=>r.regen++]];function modal(title,txt,choices){$('modalTitle').textContent=title;$('modalText').textContent=txt;$('options').replaceChildren();for(let [name,fn] of choices){let b=document.createElement('button');b.textContent=name;b.onclick=fn;$('options').append(b)}$('modal').hidden=false}function resume(){state='play';$('modal').hidden=true;last=performance.now()}function level(){run.xp-=run.need;run.level++;run.need=Math.ceil(run.need*1.25+2);state='upgrade';if(run.level%2===0)return talentDraft(run);drawCards(run)}function finish(win){checkBadges(run);state='end';recordMode(run,win);record.best=Math.max(record.best,run.t);record.kills+=run.kills;try{localStorage.setItem('eternal-survivors-v1',JSON.stringify(record))}catch(e){}modal(win?'Victory':run.hp<=0?'You have fallen':'Run ended','Survived '+Math.floor(run.t)+' seconds • '+run.kills+' defeats • Level '+run.level+' • '+run.relics.size+' relics • '+buildSummary(run)+recap(run),[['Play again',()=>{state='menu';$('modal').hidden=true;$('menu').hidden=false;$('hud').hidden=$('stick').hidden=$('dash').hidden=true;showRecord()}]])}
 $('zoom').onclick=()=>{
   cam.fov=cam.fov>.7?.52:.9;
   $('zoom').textContent=cam.fov>.7?'＋':'−';
 };
 function dash(){if(state==='play'&&run.dash<=0){run.dash=run.relics.has('Moonstone')?2:4;run.boost=.22}}$('dash').onclick=dash;function pause(){if(state!=='play')return;state='pause';modal('Paused',buildSummary(run)+' — Hold a mint circle for 3 seconds to earn a relic. Dodge red circles.',[['Resume',resume],['End run',()=>finish(false)]])}$('pause').onclick=pause;window.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Space')dash();if(e.code==='Escape')pause()});window.addEventListener('keyup',e=>keys[e.code]=false);window.addEventListener('blur',()=>{keys={};joy={x:0,y:0};$('knob').style.transform='';pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});let pointer=null;const stick=$('stick');function move(e){let b=stick.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,l=Math.max(1,Math.hypot(x,y)/42);joy={x:x/l/42,y:-y/l/42};$('knob').style.transform='translate('+x/l+'px,'+y/l+'px)'}stick.onpointerdown=e=>{pointer=e.pointerId;stick.setPointerCapture(pointer);move(e)};stick.onpointermove=e=>{if(e.pointerId===pointer)move(e)};stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=()=>{pointer=null;joy={x:0,y:0};$('knob').style.transform=''};
-function tick(dt){let r=run,p=player.root.position;r.t+=dt;r.dash=Math.max(0,r.dash-dt);r.boost=Math.max(0,r.boost-dt);r.hp=Math.min(r.max,r.hp+r.regen*dt);let x=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x,z=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+joy.y,l=Math.hypot(x,z);if(l>.05){let s=r.speed*(r.boost>0?3:1)*dt/Math.max(1,l);p.x=Math.max(-48,Math.min(48,p.x+x*s));p.z=Math.max(-48,Math.min(48,p.z+z*s));player.root.rotation.y=Math.atan2(x,z)}animate(player,r.t,l>.05);cam.position=V(p.x,p.y+23,p.z-19);cam.setTarget(p);r.spawn-=dt;let cap=$('quality').value==='low'?42:85;if(r.spawn<=0&&foes.length<cap){spawn();r.spawn=Math.max(.22,(r.mode==='rush'?.68:1.05)-r.t*.004)}if(r.t>=r.period*(r.boss+1)&&(r.mode==='endless'||r.boss<3)){r.boss++;spawn(true);$('notice').textContent='An ancient guardian approaches!';setTimeout(()=>{$('notice').textContent=''},3500)}for(let f of foes){if(f.frozen>r.t){f.wave=null;continue;}let d=p.subtract(f.root.position),dist=d.length();if(f.boss&&guardianCast(f,r,p,dist))continue;if(dist>1){f.root.position.addInPlace(d.scale(Math.min(dist-1,f.speed*dt)/dist));f.root.rotation.y=Math.atan2(d.x,d.z)}else if(r.boost<=0)r.hp-=dt*(f.boss?22:6);animate(f,r.t,dist>1)}updateShrine(r,p,dt);combat(r,p,dt,l>.05);for(let i=gems.length-1;i>=0;i--){let g=gems[i],d=p.add(V(0,.35,0)).subtract(g.root.position),dist=d.length();g.root.rotation.y+=dt*2;if(dist<(r.relics.has('Lodestar')?9.6:3.2))g.root.position.addInPlace(d.scale(Math.min(1,dt*5)));if(dist<.7){r.xp+=g.value*(r.mode==='rush'?2:1);g.root.dispose();gems.splice(i,1)}}$('stats').textContent=r.cls+' • Lv '+r.level+' • '+r.kills+' defeats';$('hp').max=r.max;$('hp').value=Math.max(0,r.hp);$('xp').max=r.need;$('xp').value=r.xp;$('clock').textContent=Math.floor(r.t/60)+':'+String(Math.floor(r.t%60)).padStart(2,'0');$('dash').textContent=r.dash>0?Math.ceil(r.dash)+'s':'Dash';if(r.hp<=0)finish(false);else if(r.loot)chooseLoot(r);else if(r.mode!=='endless'&&r.boss===3&&!foes.some(f=>f.boss))finish(true);else if(r.shrine?.held>=holdTime)claimShrine(r);else if(r.xp>=r.need)level()}
+function tick(dt){let r=run,p=player.root.position;r.t+=dt;r.dash=Math.max(0,r.dash-dt);r.boost=Math.max(0,r.boost-dt);r.hp=Math.min(r.max,r.hp+r.regen*dt);let x=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x,z=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+joy.y,l=Math.hypot(x,z);if(l>.05){let s=r.speed*(r.boost>0?3:1)*dt/Math.max(1,l);p.x=Math.max(-48,Math.min(48,p.x+x*s));p.z=Math.max(-48,Math.min(48,p.z+z*s));player.root.rotation.y=Math.atan2(x,z)}animate(player,r.t,l>.05);cam.position=V(p.x,p.y+23,p.z-19);cam.setTarget(p);r.spawn-=dt;let cap=$('quality').value==='low'?42:85;if(r.spawn<=0&&foes.length<cap){spawn();r.spawn=Math.max(.22,(r.mode==='rush'?.68:1.05)-r.t*.004)}if(r.t>=r.period*(r.boss+1)&&(r.mode==='endless'||r.boss<3)){r.boss++;spawn(true);$('notice').textContent='An ancient guardian approaches!';setTimeout(()=>{$('notice').textContent=''},3500)}for(let f of foes){if(f.frozen>r.t){f.wave=null;continue;}let d=p.subtract(f.root.position),dist=d.length();if(f.boss&&guardianCast(f,r,p,dist))continue;if(dist>1){f.root.position.addInPlace(d.scale(Math.min(dist-1,f.speed*dt)/dist));f.root.rotation.y=Math.atan2(d.x,d.z)}else if(r.boost<=0)suffer(r,f.boss?'Guardian':f.root.name,dt*(f.boss?22:6));animate(f,r.t,dist>1)}updateShrine(r,p,dt);combat(r,p,dt,l>.05);spellTick(r,p);checkBadges(r);for(let i=gems.length-1;i>=0;i--){let g=gems[i],d=p.add(V(0,.35,0)).subtract(g.root.position),dist=d.length();g.root.rotation.y+=dt*2;if(dist<(r.relics.has('Lodestar')?9.6:3.2))g.root.position.addInPlace(d.scale(Math.min(1,dt*5)));if(dist<.7){r.xp+=g.value*(r.mode==='rush'?2:1);g.root.dispose();gems.splice(i,1)}}$('stats').textContent=r.cls+' • Lv '+r.level+' • '+r.kills+' defeats';$('hp').max=r.max;$('hp').value=Math.max(0,r.hp);$('xp').max=r.need;$('xp').value=r.xp;$('clock').textContent=Math.floor(r.t/60)+':'+String(Math.floor(r.t%60)).padStart(2,'0');$('dash').textContent=r.dash>0?Math.ceil(r.dash)+'s':'Dash';if(r.hp<=0)finish(false);else if(r.loot)chooseLoot(r);else if(r.mode!=='endless'&&r.boss===3&&!foes.some(f=>f.boss))finish(true);else if(r.shrine?.held>=holdTime)claimShrine(r);else if(r.xp>=r.need)level()}
 engine.runRenderLoop(()=>{let now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;if(state==='play')tick(dt);scene.render();drawEffects()});window.addEventListener('resize',()=>engine.resize());})().catch(e=>{document.getElementById('record').textContent='Engine error: '+e.message});
 </script></body></html>

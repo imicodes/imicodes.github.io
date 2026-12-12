@@ -5,7 +5,7 @@ const {MeshoptEncoder:encoder,MeshoptDecoder:decoder}=require('meshoptimizer');
 const ext='EXT_meshopt_compression';
 async function build(){
  await Promise.all([encoder.ready,decoder.ready]);
- for(const file of ['voyager0.glb','voyager1.glb','voyager2.glb']){
+ for(const file of process.argv.length>2?process.argv.slice(2):['voyager0.glb','voyager1.glb','voyager2.glb']){
   const raw=fs.readFileSync(file),end=20+raw.readUInt32LE(12);
   const g=JSON.parse(raw.subarray(20,end).toString());
   if(g.extensionsRequired)throw Error('Run forge.py before compress.cjs');

@@ -168,7 +168,7 @@ def build():
         loft('skin',h,[(1.61,.012,.016,s*.114,0),(1.647,.036,.031,s*.134,0),(1.752,.001,.001,s*.197,-.024)],6,'ears')
     orb('leather',c,0,1.24,-.158,.185,.221,.066,'pack')
     orb('gold',c,0,1.248,-.217,.102,.115,.02,'pack')
-def export():
+def export(filename=None):
     mesh=bpy.data.meshes.new('Sunwake')
     mesh.from_pydata(P,[],[I[i:i+3] for i in range(0,len(I),3)])
     assert not mesh.validate() and len(mesh.polygons)==len(I)//3
@@ -205,10 +205,11 @@ def export():
     meta=json.dumps(gl,separators=(',',':')).encode()
     meta+=b' '*(-len(meta)%4);data+=b'\0'*(-len(data)%4)
     blob=struct.pack('<4sIII4s',b'glTF',2,28+len(meta)+len(data),len(meta),b'JSON')+meta+struct.pack('<I4s',len(data),b'BIN\0')+data
-    file=pathlib.Path('voyager%d.glb'%lod);file.write_bytes(blob)
+    file=pathlib.Path(filename or 'voyager%d.glb'%lod);file.write_bytes(blob)
     print(file,len(bones),len(I)//3,sum(k for _,k,_,slot in groups if slot not in ['hat','pack','bare','boot','bun','long','torso','beard','wings','claws','tail','horn','drake','ears'])//3,len(gzip.compress(blob)))
     bpy.data.meshes.remove(mesh)
 names=list(bones)
-for lod,(seg,rings,small) in enumerate([(22,11,10),(11,6,6),(5,3,4)]):
-    P=[];I=[];JI=[];W=[];UV=[];M=[[],[]];groups=[]
-    build();export()
+if __name__=='__main__':
+    for lod,(seg,rings,small) in enumerate([(22,11,10),(11,6,6),(5,3,4)]):
+        P=[];I=[];JI=[];W=[];UV=[];M=[[],[]];groups=[]
+        build();export()

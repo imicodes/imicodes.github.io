@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Eternal Survivors</title><style>
 *{box-sizing:border-box}body{margin:0;background:#101b18;color:#f7e8c7;font:16px system-ui;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none}#world{position:fixed;inset:0}#hud{position:fixed;top: max(12px,env(safe-area-inset-top));left:12px;right:12px;pointer-events:none;display:flex;justify-content:space-between;gap:10px;text-shadow:0 2px 4px black}#hud button{pointer-events:auto}progress{display:block;width:min(35vw,230px);height:12px;accent-color:#73cf75}#xp{accent-color:#e5b75a}.overlay{position:fixed;inset:0;background:#101b18dd;display:grid;place-items:center;padding:16px;overflow:auto}.panel{width:min(650px,100%);padding:24px;border:1px solid #a98a50;border-radius:18px;background:#172820;box-shadow:0 20px 70px #0008;text-align:center}h1{font: bold clamp(28px,6vw,54px) Georgia;margin:8px 0;color:#f4d28a}button,select{font:inherit;color:#f7e8c7;background:#314b39;border:1px solid #bda16a;border-radius:10px;padding:12px;cursor:pointer}button:hover{background:#48694b}.choices{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}.choices button{min-height:70px}small{color:#c3cbb8}#stick{position:fixed;bottom:max(24px,env(safe-area-inset-bottom));left:24px;width:110px;height:110px;border:2px solid #ffffff60;border-radius:50%;background:#0004;touch-action:none;display:none}#knob{position:absolute;left:33px;top:33px;width:40px;height:40px;border-radius:50%;background:#e7d7a7aa}#dash{position:fixed;right:24px;bottom:32px;display:none;touch-action:none}#notice{position:fixed;top:24%;width:100%;text-align:center;color:#ffdc83;pointer-events:none;font:bold 22px Georgia;text-shadow:0 2px 5px black}[hidden]{display:none!important}@media(pointer:coarse){#stick,#dash{display:block}.panel{padding:14px}}@media(max-height:450px){.panel{padding:10px}h1{font-size:28px}.choices button{min-height:48px;padding:8px}}
-</style></head><body><canvas id="world"></canvas><div id="hud" hidden><div><b id="stats"></b><progress id="hp" max="100" value="100"></progress><progress id="xp" max="100" value="0"></progress></div><b id="clock"></b><button id="pause">Ⅱ</button></div><div id="notice"></div><div id="stick" hidden><div id="knob"></div></div><button id="dash" hidden>Dash</button><div class="overlay" id="menu"><div class="panel"><small>GREENWOOD • v0.1</small><h1>Eternal Survivors</h1><p>Survive the forest. Grow stronger. Defeat the ancient guardian.</p><p id="record"></p><label>Graphics <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label><p>Choose your champion</p><div class="choices"><button data-class="Warrior">⚔ Warrior<br><small>Wide melee cleave</small></button><button data-class="Mage">✦ Mage<br><small>Arcane splash</small></button><button data-class="Hunter">➶ Hunter<br><small>Rapid ranged shots</small></button></div><p><small>WASD / arrows or touch joystick • Space / Dash • Automatic attacks</small></p></div></div><div class="overlay" id="modal" hidden><div class="panel"><h1 id="modalTitle"></h1><p id="modalText"></p><div class="choices" id="options"></div></div></div><script src="./greenwood.js"></script><script src="https://cdn.jsdelivr.net/npm/babylonjs@7.54.3/babylon.js"></script><script>
+</style></head><body><canvas id="world"></canvas><canvas id="effects" style="position:fixed;inset:0;pointer-events:none"></canvas><div id="hud" hidden><div><b id="stats"></b><progress id="hp" max="100" value="100"></progress><progress id="xp" max="100" value="0"></progress><div style="font:bold 12px system-ui;background:#071816ce;padding:5px 8px;border-radius:6px;margin-top:5px"><span id="skill"></span><div id="charge" style="height:3px;margin-top:4px;transform-origin:left"></div></div></div><b id="clock"></b><button id="pause">Ⅱ</button></div><div id="notice"></div><div id="stick" hidden><div id="knob"></div></div><button id="dash" hidden>Dash</button><div class="overlay" id="menu"><div class="panel"><small>GREENWOOD • v0.1</small><h1>Eternal Survivors</h1><p>Survive the forest. Grow stronger. Defeat the ancient guardian.</p><p id="record"></p><label>Graphics <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label><p>Auto-cast skills • Rank up every 3 levels</p><div class="choices"><button data-class="Warrior">⚔ Warrior<br><small>Wide melee cleave</small></button><button data-class="Mage">✦ Mage<br><small>Arcane splash</small></button><button data-class="Hunter">➶ Hunter<br><small>Rapid ranged shots</small></button></div><p><small>WASD / arrows or touch joystick • Space / Dash • Automatic attacks</small></p></div></div><div class="overlay" id="modal" hidden><div class="panel"><h1 id="modalTitle"></h1><p id="modalText"></p><div class="choices" id="options"></div></div></div><script src="./greenwood.js"></script><script src="https://cdn.jsdelivr.net/npm/babylonjs@7.54.3/babylon.js"></script><script>
 (async()=>{const $=id=>document.getElementById(id),B=window.BABYLON,c=$('world');if(!B){$('record').textContent='Unable to load the 3D engine. Check your internet connection and reload.';return}let engine;try{if(await B.WebGPUEngine.IsSupportedAsync){engine=new B.WebGPUEngine(c);await engine.initAsync()}}catch(e){engine=null}try{engine=engine||new B.Engine(c,true)}catch(e){$('record').textContent='3D graphics unavailable on this device.';return}
 const scene=new B.Scene(engine);scene.clearColor=new B.Color4(.12,.23,.20,1);scene.fogMode=B.Scene.FOGMODE_EXP2;scene.fogColor=new B.Color3(.15,.27,.23);scene.fogDensity=.012;const V=(x,y,z)=>new B.Vector3(x,y,z);const cam=new B.FreeCamera('camera',V(0,25,-20),scene);cam.setTarget(V(0,0,0));cam.fov=.9;const hemi=new B.HemisphericLight('sky',V(0,1,0),scene);hemi.intensity=.85;const sun=new B.DirectionalLight('sun',V(-.6,-1,.4),scene);sun.position=V(20,35,-20);sun.intensity=.85;
 function mat(n,h){const m=new B.StandardMaterial(n,scene);m.diffuseColor=B.Color3.FromHexString(h);m.specularColor=new B.Color3(.12,.12,.12);return m}const grass=mat('grass','#557449'),wood=mat('wood','#63442e'),leaf=mat('leaf','#294e36'),leaf2=mat('leaf2','#416b3e'),stone=mat('stone','#607378'),gold=mat('gold','#eac45b'),skin=mat('skin','#d7aa83'),steel=mat('steel','#a5b7bc'),dark=mat('dark','#27333b'),red=mat('red','#9b4639'),green=mat('green','#648a43'),purple=mat('purple','#8252a5'),blue=mat('blue','#477fb4');gold.emissiveColor=new B.Color3(.4,.25,.03);
@@ -12,11 +12,134 @@ const {tree,actor}=greenwood(B,scene);
 let seed=45;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}for(let i=0;i<105;i++){let x=(rand()-.5)*112,z=(rand()-.5)*112;if(Math.hypot(x,z)>38)tree(x,z,.7+rand()*.9)}for(let i=0;i<70;i++){let x=(rand()-.5)*100,z=(rand()-.5)*100;let a=mesh('CreatePolyhedron','rock',{type:2,size:.22+rand()*.46},stone,V(x,.15,z));a.scaling.y=.64;a.rotation.y=x}for(let i=0;i<12;i++){let a=i*Math.PI/6;mesh('CreateCylinder','ruin',{height:1.8+rand()*1.4,diameter:.8,tessellation:6},stone,V(Math.cos(a)*43,1,Math.sin(a)*43))}
 function animate(a,t,moving){a.limbs.forEach((l,i)=>l.rotation.x=moving?Math.sin(t*12+(i<2?0:Math.PI)+(i%2?Math.PI:0))*.55:0)}
 let player,foes=[],gems=[],fx=[],state='menu',run,keys={},joy={x:0,y:0},last=performance.now(),record={best:0,kills:0};try{record=JSON.parse(localStorage.getItem('eternal-survivors-v1'))||record}catch(e){}function showRecord(){$('record').textContent='Best survival: '+Math.floor(record.best)+'s • Total defeats: '+record.kills}showRecord();const touch=matchMedia('(pointer:coarse)').matches;$('quality').value=touch?'low':'medium';function quality(){let q=$('quality').value;engine.setHardwareScalingLevel(q==='low'?Math.max(1.5,devicePixelRatio/1.2):q==='medium'?Math.max(1,devicePixelRatio/1.6):1);sun.intensity=q==='low'?.72:.85}quality();$('quality').onchange=quality;
-function clear(){if(player)player.root.dispose();for(let a of [...foes,...gems,...fx])a.root.dispose();foes=[];gems=[];fx=[]}function start(cls){clear();run={cls,hp:100,max:100,t:0,kills:0,level:1,xp:0,need:5,damage:cls==='Warrior'?24:cls==='Mage'?18:13,range:cls==='Warrior'?3.5:9,rate:cls==='Hunter'?.45:.8,speed:5,attack:0,spawn:0,dash:0,boost:0,boss:0,regen:0};player=actor(cls);player.root.rotation.y=Math.PI;state='play';$('menu').hidden=$('modal').hidden=true;$('hud').hidden=false;$('stick').hidden=$('dash').hidden=!touch;quality()}
+function clear(){if(player)player.root.dispose();for(let a of [...foes,...gems])a.root.dispose();foes=[];gems=[];fx=[]}function start(cls){clear();run={cls,cool:0,hp:100,max:100,t:0,kills:0,level:1,xp:0,need:5,damage:cls==='Warrior'?24:cls==='Mage'?18:13,range:cls==='Warrior'?3.5:9,rate:cls==='Hunter'?.45:.8,speed:5,attack:0,spawn:0,dash:0,boost:0,boss:0,regen:0};player=actor(cls);player.root.rotation.y=Math.PI;state='play';$('menu').hidden=$('modal').hidden=true;$('hud').hidden=false;$('stick').hidden=$('dash').hidden=!touch;quality()}
 document.querySelectorAll('[data-class]').forEach(b=>b.onclick=()=>start(b.dataset.class));function spawn(boss=false){let a=Math.random()*Math.PI*2,p=player.root.position,r=18+Math.random()*6;let f=actor(boss?'Guardian':Math.random()<.5?'Imp':'Goblin',boss);f.root.position=V(Math.max(-49,Math.min(49,p.x+Math.cos(a)*r)),0,Math.max(-49,Math.min(49,p.z+Math.sin(a)*r)));f.hp=boss?350+run.t*2:24+run.t*.36;f.speed=boss?2:1.5+Math.random()+run.t*.004;f.boss=boss;foes.push(f)}
-function effect(p,q){let d=q.subtract(p),a=mesh('CreateCylinder','spell',{height:Math.max(.1,d.length()),diameter:.12,tessellation:5},gold,p.add(q).scale(.5));a.rotationQuaternion=new B.Quaternion();B.Quaternion.FromUnitVectorsToRef(V(0,1,0),d.normalize(),a.rotationQuaternion);fx.push({root:a,t:.13})}function kill(f){run.kills++;let g=mesh('CreatePolyhedron','xp',{type:1,size:f.boss?.55:.24},gold,f.root.position.add(V(0,.35,0)));gems.push({root:g,value:f.boss?15:1});f.root.dispose();foes.splice(foes.indexOf(f),1);if(f.boss)$('notice').textContent='Guardian defeated!'}
+const talents={
+  Warrior:['Solar Break','#ffb441',6,'Blast nearby foes back'],
+  Mage:['Frost Nova','#85daff',7,'Freeze a cluster for 2s'],
+  Hunter:['Starfall','#62ffbd',5,'Strike up to 5 foes']
+};
+for(const button of document.querySelectorAll('[data-class]')){
+  const [name,color,,info]=talents[button.dataset.class];
+  button.insertAdjacentHTML('beforeend','<strong style="display:block;margin-top:8px;color:'+color+'">'+name+'</strong><small>'+info+'</small>');
+}
+const layer=$('effects'),ctx=layer.getContext('2d'),identity=B.Matrix.Identity();
+function burst(type,point,radius,end){
+  if(fx.length<96)fx.push({type,p:point.clone(),radius,end:end?.clone(),start:run.t,
+    life:type==='spark'?.32:type==='shot'?.22:.62});
+}
+function hurt(f,amount){
+  burst('spark',f.root.position,1);
+  f.hp-=amount;
+  if(f.hp<=0)kill(f);
+}
+function signature(r,p,dt){
+  const [name,color,delay]=talents[r.cls];
+  const rank=Math.min(5,1+Math.floor((r.level-1)/3));
+  const warrior=r.cls==='Warrior',mage=r.cls==='Mage';
+  r.cool=Math.max(0,r.cool-dt);
+  if(!r.cool){
+    const radius=(warrior?5:4)+.35*(rank-1);
+    const distance=(f,q)=>B.Vector3.Distance(f.root.position,q);
+    const near=foes.filter(f=>distance(f,p)<=(warrior?radius:r.range+2))
+      .sort((a,b)=>distance(a,p)-distance(b,p));
+    if(near.length){
+      const center=warrior?p:near[0].root.position.clone();
+      const victims=mage?foes.filter(f=>distance(f,center)<=radius):warrior?near:near.slice(0,4+rank);
+      if(warrior||mage)burst('nova',center,radius);
+      for(const f of victims){
+        const q=f.root.position;
+        if(warrior&&!f.boss){
+          q.addInPlace(q.subtract(p).normalize().scale(2));
+          q.x=Math.max(-49,Math.min(49,q.x));
+          q.z=Math.max(-49,Math.min(49,q.z));
+        }else if(mage){
+          f.frozen=r.t+2;
+        }else if(!warrior){
+          burst('shot',q.add(V(-2,8,1)),1,q.add(V(0,1,0)));
+        }
+        hurt(f,r.damage*(1.5+.25*(rank-1)));
+      }
+      r.cool=delay;
+    }
+  }
+  const label=name+'  ◆ '+rank+'  ·  '+(r.cool?r.cool.toFixed(1)+'s':'Ready');
+  if($('skill').textContent!==label){
+    $('skill').textContent=label;
+    $('skill').style.color=color;
+    $('charge').style.background=color;
+  }
+  $('charge').style.transform='scaleX('+(1-r.cool/delay)+')';
+}
+function drawEffects(){
+  const w=innerWidth,h=innerHeight,c=ctx;
+  if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h}
+  c.clearRect(0,0,w,h);
+  if(!run||state==='menu')return;
+  const viewport=new B.Viewport(0,0,w,h),matrix=scene.getTransformMatrix();
+  const project=v=>B.Vector3.Project(v,identity,matrix,viewport);
+  const color=talents[run.cls][1],tau=Math.PI*2;
+  c.save();
+  c.globalCompositeOperation='lighter';
+  c.lineCap='round';
+  c.shadowColor=color;
+  c.shadowBlur=$('quality').value==='low'?0:7;
+  function line(x,y,u,v,width,tint){
+    c.strokeStyle=tint;c.lineWidth=width;
+    c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke();
+  }
+  for(let i=fx.length-1;i>=0;i--){
+    const e=fx[i],t=(run.t-e.start)/e.life;
+    if(t>=1){fx.splice(i,1);continue}
+    const a=project(e.p),x=a.x,y=a.y,unit=project(e.p.add(V(1,0,0))).x-x;
+    c.globalAlpha=1-t;
+    if(e.type==='shot'){
+      const b=project(e.end);
+      line(x,y,b.x,b.y,6,color+'48');
+      line(x,y,b.x,b.y,1.7,'#ffffff');
+    }else if(e.type==='spark'){
+      for(let j=0;j<6;j++){
+        const angle=j*tau/6+i,dx=Math.cos(angle)*unit,dy=Math.sin(angle)*unit;
+        line(x+dx*t,y-unit+dy*t,x+dx*(t+.33),y-unit+dy*(t+.33),2,color);
+      }
+    }else{
+      const big=e.type==='nova',slash=e.type==='slash';
+      const size=unit*e.radius*(1-(1-t)**4);
+      c.save();c.translate(x,y);c.scale(1,.76);c.rotate(t*2);
+      c.strokeStyle=color;c.lineWidth=big?5:2;
+      c.beginPath();c.arc(0,0,size,0,tau);c.stroke();
+      if(!slash){c.fillStyle=color+'22';c.fill()}
+      c.strokeStyle='#fff9dc';c.lineWidth=2;
+      for(let j=0;j<(big?12:3);j++){
+        c.rotate(tau/(big?12:3));
+        c.beginPath();c.arc(0,0,size*.9,0,big?.32:1.4);c.stroke();
+        if(big){
+          line(size*.72,0,size*1.06,0,2,color);
+          line(size*.93,-4,size*1.03,0,2,'white');
+          line(size*.93,4,size*1.03,0,2,'white');
+        }
+      }
+      c.restore();
+    }
+  }
+  c.globalAlpha=.85;
+  for(const f of foes)if(f.frozen>run.t){
+    const {x,y}=project(f.root.position);
+    for(let i=-1;i<=1;i++)line(x+i*6,y,x+i*10,y-24+Math.abs(i)*9,4,'#68ceff');
+  }
+  c.restore();
+}
+function kill(f){run.kills++;let g=mesh('CreatePolyhedron','xp',{type:1,size:f.boss?.55:.24},gold,f.root.position.add(V(0,.35,0)));gems.push({root:g,value:f.boss?15:1});f.root.dispose();foes.splice(foes.indexOf(f),1);if(f.boss)$('notice').textContent='Guardian defeated!'}
 const upgrades=[['Power','+30% damage',r=>r.damage*=1.3],['Haste','+20% attack speed',r=>r.rate*=.8],['Reach','+25% range',r=>r.range*=1.25],['Fleetfoot','+15% movement',r=>r.speed*=1.15],['Vitality','+25 maximum health',r=>{r.max+=25;r.hp=Math.min(r.max,r.hp+35)}],['Regeneration','Recover 1 HP/sec',r=>r.regen++]];function modal(title,txt,choices){$('modalTitle').textContent=title;$('modalText').textContent=txt;$('options').replaceChildren();for(let [name,fn] of choices){let b=document.createElement('button');b.textContent=name;b.onclick=fn;$('options').append(b)}$('modal').hidden=false}function resume(){state='play';$('modal').hidden=true;last=performance.now()}function level(){run.xp-=run.need;run.level++;run.need=Math.ceil(run.need*1.25+2);state='upgrade';let a=upgrades.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}modal('Level '+run.level,'Choose a blessing',a.slice(0,3).map(u=>[u[0]+' — '+u[1],()=>{u[2](run);resume()}]))}function finish(win){state='end';record.best=Math.max(record.best,run.t);record.kills+=run.kills;try{localStorage.setItem('eternal-survivors-v1',JSON.stringify(record))}catch(e){}modal(win?'Victory':'You have fallen','Survived '+Math.floor(run.t)+' seconds • '+run.kills+' defeats • Level '+run.level,[['Play again',()=>{state='menu';$('modal').hidden=true;$('menu').hidden=false;$('hud').hidden=$('stick').hidden=$('dash').hidden=true;showRecord()}]])}
 function dash(){if(state==='play'&&run.dash<=0){run.dash=4;run.boost=.22}}$('dash').onclick=dash;function pause(){if(state!=='play')return;state='pause';modal('Paused','Your run is safe while this screen is open.',[['Resume',resume],['End run',()=>finish(false)]])}$('pause').onclick=pause;window.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Space')dash();if(e.code==='Escape')pause()});window.addEventListener('keyup',e=>keys[e.code]=false);window.addEventListener('blur',()=>{keys={};joy={x:0,y:0};$('knob').style.transform='';pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});let pointer=null;const stick=$('stick');function move(e){let b=stick.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,l=Math.max(1,Math.hypot(x,y)/42);joy={x:x/l/42,y:-y/l/42};$('knob').style.transform='translate('+x/l+'px,'+y/l+'px)'}stick.onpointerdown=e=>{pointer=e.pointerId;stick.setPointerCapture(pointer);move(e)};stick.onpointermove=e=>{if(e.pointerId===pointer)move(e)};stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=()=>{pointer=null;joy={x:0,y:0};$('knob').style.transform=''};
-function tick(dt){let r=run,p=player.root.position;r.t+=dt;r.dash=Math.max(0,r.dash-dt);r.boost=Math.max(0,r.boost-dt);r.hp=Math.min(r.max,r.hp+r.regen*dt);let x=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x,z=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+joy.y,l=Math.hypot(x,z);if(l>.05){let s=r.speed*(r.boost>0?3:1)*dt/Math.max(1,l);p.x=Math.max(-48,Math.min(48,p.x+x*s));p.z=Math.max(-48,Math.min(48,p.z+z*s));player.root.rotation.y=Math.atan2(x,z)}animate(player,r.t,l>.05);cam.position=V(p.x,p.y+23,p.z-19);cam.setTarget(p);r.spawn-=dt;let cap=$('quality').value==='low'?42:85;if(r.spawn<=0&&foes.length<cap){spawn();r.spawn=Math.max(.22,1.05-r.t*.004)}if(r.t>=60*(r.boss+1)&&r.boss<3){r.boss++;spawn(true);$('notice').textContent='An ancient guardian approaches!';setTimeout(()=>{$('notice').textContent=''},3500)}for(let f of foes){let d=p.subtract(f.root.position),dist=d.length();if(dist>1){f.root.position.addInPlace(d.scale(Math.min(dist-1,f.speed*dt)/dist));f.root.rotation.y=Math.atan2(d.x,d.z)}else if(r.boost<=0)r.hp-=dt*(f.boss?22:6);animate(f,r.t,dist>1)}r.attack-=dt;if(r.attack<=0){let targets=foes.map(f=>[f,B.Vector3.Distance(p,f.root.position)]).filter(a=>a[1]<=r.range).sort((a,b)=>a[1]-b[1]);if(targets.length){let hit=r.cls==='Warrior'?targets.slice(0,5):r.cls==='Mage'?targets.filter(a=>B.Vector3.Distance(a[0].root.position,targets[0][0].root.position)<3):targets.slice(0,1);for(let [f] of hit){effect(p.add(V(0,1,0)),f.root.position.add(V(0,1,0)));f.hp-=r.damage;if(f.hp<=0)kill(f)}r.attack=r.rate}}for(let i=gems.length-1;i>=0;i--){let g=gems[i],d=p.add(V(0,.35,0)).subtract(g.root.position),dist=d.length();g.root.rotation.y+=dt*2;if(dist<3.2)g.root.position.addInPlace(d.scale(Math.min(1,dt*5)));if(dist<.7){r.xp+=g.value;g.root.dispose();gems.splice(i,1)}}for(let i=fx.length-1;i>=0;i--){fx[i].t-=dt;if(fx[i].t<=0){fx[i].root.dispose();fx.splice(i,1)}}$('stats').textContent=r.cls+' • Lv '+r.level+' • '+r.kills+' defeats';$('hp').max=r.max;$('hp').value=Math.max(0,r.hp);$('xp').max=r.need;$('xp').value=r.xp;$('clock').textContent=Math.floor(r.t/60)+':'+String(Math.floor(r.t%60)).padStart(2,'0');$('dash').textContent=r.dash>0?Math.ceil(r.dash)+'s':'Dash';if(r.hp<=0)finish(false);else if(r.t>=180&&r.boss===3&&!foes.some(f=>f.boss))finish(true);else if(r.xp>=r.need)level()}
-engine.runRenderLoop(()=>{let now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;if(state==='play')tick(dt);scene.render()});window.addEventListener('resize',()=>engine.resize());})().catch(e=>{document.getElementById('record').textContent='Engine error: '+e.message});
+function tick(dt){let r=run,p=player.root.position;r.t+=dt;r.dash=Math.max(0,r.dash-dt);r.boost=Math.max(0,r.boost-dt);r.hp=Math.min(r.max,r.hp+r.regen*dt);let x=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x,z=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+joy.y,l=Math.hypot(x,z);if(l>.05){let s=r.speed*(r.boost>0?3:1)*dt/Math.max(1,l);p.x=Math.max(-48,Math.min(48,p.x+x*s));p.z=Math.max(-48,Math.min(48,p.z+z*s));player.root.rotation.y=Math.atan2(x,z)}animate(player,r.t,l>.05);cam.position=V(p.x,p.y+23,p.z-19);cam.setTarget(p);r.spawn-=dt;let cap=$('quality').value==='low'?42:85;if(r.spawn<=0&&foes.length<cap){spawn();r.spawn=Math.max(.22,1.05-r.t*.004)}if(r.t>=60*(r.boss+1)&&r.boss<3){r.boss++;spawn(true);$('notice').textContent='An ancient guardian approaches!';setTimeout(()=>{$('notice').textContent=''},3500)}for(let f of foes){if(f.frozen>r.t)continue;let d=p.subtract(f.root.position),dist=d.length();if(dist>1){f.root.position.addInPlace(d.scale(Math.min(dist-1,f.speed*dt)/dist));f.root.rotation.y=Math.atan2(d.x,d.z)}else if(r.boost<=0)r.hp-=dt*(f.boss?22:6);animate(f,r.t,dist>1)}signature(r,p,dt);r.attack-=dt;if(r.attack<=0){let targets=foes.map(f=>[f,B.Vector3.Distance(p,f.root.position)]).filter(a=>a[1]<=r.range).sort((a,b)=>a[1]-b[1]);if(targets.length){let hit=r.cls==='Warrior'?targets.slice(0,5):r.cls==='Mage'?targets.filter(a=>B.Vector3.Distance(a[0].root.position,targets[0][0].root.position)<3):targets.slice(0,1);
+const target=hit[0][0].root.position;
+if(r.cls==='Warrior')burst('slash',p,r.range);
+else{
+  burst('shot',p.add(V(0,1,0)),1,target.add(V(0,1,0)));
+  if(r.cls==='Mage')burst('pulse',target,3);
+}
+for(const [f] of hit)hurt(f,r.damage);
+r.attack=r.rate}}for(let i=gems.length-1;i>=0;i--){let g=gems[i],d=p.add(V(0,.35,0)).subtract(g.root.position),dist=d.length();g.root.rotation.y+=dt*2;if(dist<3.2)g.root.position.addInPlace(d.scale(Math.min(1,dt*5)));if(dist<.7){r.xp+=g.value;g.root.dispose();gems.splice(i,1)}}$('stats').textContent=r.cls+' • Lv '+r.level+' • '+r.kills+' defeats';$('hp').max=r.max;$('hp').value=Math.max(0,r.hp);$('xp').max=r.need;$('xp').value=r.xp;$('clock').textContent=Math.floor(r.t/60)+':'+String(Math.floor(r.t%60)).padStart(2,'0');$('dash').textContent=r.dash>0?Math.ceil(r.dash)+'s':'Dash';if(r.hp<=0)finish(false);else if(r.t>=180&&r.boss===3&&!foes.some(f=>f.boss))finish(true);else if(r.xp>=r.need)level()}
+engine.runRenderLoop(()=>{let now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;if(state==='play')tick(dt);scene.render();drawEffects()});window.addEventListener('resize',()=>engine.resize());})().catch(e=>{document.getElementById('record').textContent='Engine error: '+e.message});
 </script></body></html>

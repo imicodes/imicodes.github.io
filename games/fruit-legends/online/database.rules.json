@@ -34,6 +34,9 @@
             "skin": {
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4"
             },
+            "costume": {
+              ".validate": "newData.isString() && newData.val().length <= 110 && newData.val().matches(/^1([.][0-9]+)+$/)"
+            },
             "weapon": {
               ".validate": "newData.isBoolean()"
             }

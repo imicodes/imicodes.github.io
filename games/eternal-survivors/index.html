@@ -322,8 +322,13 @@ function recordMode(r,win){
   }
 }
 
-function clear(){if(player)player.root.dispose();for(let a of [...foes,...gems])a.root.dispose();foes=[];gems=[];fx=[]}function start(cls){clear();const mode=$('mode').value,slot=profile.equipped,stars=profile.stars[slot];
-run={cls,unlocked:[],guardians:0,magic:{},taken:{},arcs:[],storm:0,dew:0,briar:0,banned:new Set(),rolls:2,bans:1,mode,period:modes[mode][1],loot:0,ranks:[0,0,0],item:stars?gear[slot][0]+' ★'+stars:'No gear', opened:0,relics:new Set(),bolts:[],cool:0,hp:100,max:100,t:0,kills:0,level:1,xp:0,need:5,damage:cls==='Warrior'?24:cls==='Mage'?18:13,range:cls==='Warrior'?3.5:9,rate:cls==='Hunter'?.45:.8,speed:5,attack:0,spawn:0,dash:0,boost:0,boss:0,regen:0};gear[slot][2](run,stars);
+// Remove defeated actors from play immediately, retire their meshes incrementally.
+const retired=[];
+function retireMeshes(limit){
+  while(limit-->0&&retired.length)retired.pop().dispose();
+}
+function clear(){retireMeshes(Infinity);if(player)player.root.dispose();for(let a of [...foes,...gems])a.root.dispose();foes=[];gems=[];fx=[]}function start(cls){clear();const mode=$('mode').value,slot=profile.equipped,stars=profile.stars[slot];
+run={cls,hits:[],dropCells:new Map(),unlocked:[],guardians:0,magic:{},taken:{},arcs:[],storm:0,dew:0,briar:0,banned:new Set(),rolls:2,bans:1,mode,period:modes[mode][1],loot:0,ranks:[0,0,0],item:stars?gear[slot][0]+' ★'+stars:'No gear', opened:0,relics:new Set(),bolts:[],cool:0,hp:100,max:100,t:0,kills:0,level:1,xp:0,need:5,damage:cls==='Warrior'?24:cls==='Mage'?18:13,range:cls==='Warrior'?3.5:9,rate:cls==='Hunter'?.45:.8,speed:5,attack:0,spawn:0,dash:0,boost:0,boss:0,regen:0};gear[slot][2](run,stars);
 $('route').textContent=modes[mode][0];
 $('notice').textContent='';
 player=actor(cls);equip(player,cls);player.root.rotation.y=Math.PI;$('objective').hidden=true;state='play';$('menu').hidden=$('modal').hidden=true;$('hud').hidden=false;$('stick').hidden=$('dash').hidden=!touch;quality();wake()}
@@ -343,12 +348,49 @@ for(const button of document.querySelectorAll('[data-class]')){
   button.insertAdjacentHTML('beforeend','<strong style="display:block;margin-top:8px;color:'+color+'">'+name+'</strong><small>'+info+'</small>');
 }
 const layer=$('effects'),ctx=layer.getContext('2d'),identity=B.Matrix.Identity();
+// Sparks share one canvas stroke. Reserve the effect list for skill visuals.
+function spark(point){
+  const hits=run.hits;
+  if(hits.length>=24)return;
+  for(const h of hits){
+    if(run.t-h.time<.08&&B.Vector3.DistanceSquared(point,h.p)<.64)return;
+  }
+  hits.push({p:point.clone(),time:run.t});
+}
+function paintHits(c,project,color,w,h){
+  const hits=run.hits;
+  if(!hits.length)return;
+  c.save();
+  c.shadowBlur=0;
+  c.strokeStyle=color;
+  c.lineWidth=2;
+  c.beginPath();
+  let visible=false;
+  for(let i=hits.length-1;i>=0;i--){
+    const hit=hits[i],t=(run.t-hit.time)/.32;
+    if(t>=1){hits.splice(i,1);continue}
+    const a=project(hit.p);
+    if(a.x < -80||a.x>w+80||a.y < -80||a.y>h+120)continue;
+    visible=true;
+    const unit=project(hit.p.add(V(1,0,0))).x-a.x;
+    const segments=hits.length>8?3:6;
+    for(let j=0;j<segments;j++){
+      const angle=j*Math.PI*2/segments+hit.time*5;
+      const dx=Math.cos(angle)*unit,dy=Math.sin(angle)*unit;
+      const end=t+.4*(1-t);
+      c.moveTo(a.x+dx*t,a.y-unit+dy*t);
+      c.lineTo(a.x+dx*end,a.y-unit+dy*end);
+    }
+  }
+  if(visible)c.stroke();
+  c.restore();
+}
 function burst(type,point,radius){
   if(fx.length<96)fx.push({type,p:point.clone(),radius,start:run.t,
-    life:type==='spark'?.32:.62});
+    life:.62});
 }
 function hurt(f,amount){
-  burst('spark',f.root.position,1);
+  spark(f.root.position);
   f.hp-=amount;
   if(f.hp<=0)kill(f);
 }
@@ -678,59 +720,85 @@ function drawEffects(){
     c.fillStyle=color;c.beginPath();
     c.arc(head.x,head.y,run.cls==='Mage'?6:3,0,Math.PI*2);c.fill();
   }
+  paintHits(c,project,color,w,h);
   for(let i=fx.length-1;i>=0;i--){
     const e=fx[i],t=(run.t-e.start)/e.life;
     if(t>=1){fx.splice(i,1);continue}
     const a=project(e.p),x=a.x,y=a.y,unit=project(e.p.add(V(1,0,0))).x-x;
     c.shadowColor=e.type==='quake'?'#ff424c':e.type==='bloom'?'#62ff91':color;
     c.globalAlpha=1-t;
-    if(e.type==='spark'){
-      for(let j=0;j<6;j++){
-        const angle=j*tau/6+i,dx=Math.cos(angle)*unit,dy=Math.sin(angle)*unit;
-        line(x+dx*t,y-unit+dy*t,x+dx*(t+.33),y-unit+dy*(t+.33),2,color);
+    const big=e.type==='nova'||e.type==='quake',slash=e.type==='slash';
+    const size=unit*e.radius*(1-(1-t)**4);
+    c.save();c.translate(x,y);c.scale(1,.76);c.rotate(t*2);
+    c.strokeStyle=c.shadowColor;c.lineWidth=big?5:2;
+    c.beginPath();c.arc(0,0,size,0,tau);c.stroke();
+    if(!slash){c.fillStyle=color+'22';c.fill()}
+    c.strokeStyle='#fff9dc';c.lineWidth=2;
+    // Use one glow pass for all the markings on this ring.
+    c.beginPath();
+    const count=big?12:3;
+    for(let j=0;j<count;j++){
+      c.rotate(tau/count);
+      c.moveTo(size*.9,0);
+      c.arc(0,0,size*.9,0,big?.32:1.4);
+      if(big){
+        c.moveTo(size*.72,0);c.lineTo(size*1.06,0);
+        c.moveTo(size*.93,-4);c.lineTo(size*1.03,0);c.lineTo(size*.93,4);
       }
-    }else{
-      const big=e.type==='nova'||e.type==='quake',slash=e.type==='slash';
-      const size=unit*e.radius*(1-(1-t)**4);
-      c.save();c.translate(x,y);c.scale(1,.76);c.rotate(t*2);
-      c.strokeStyle=c.shadowColor;c.lineWidth=big?5:2;
-      c.beginPath();c.arc(0,0,size,0,tau);c.stroke();
-      if(!slash){c.fillStyle=color+'22';c.fill()}
-      c.strokeStyle='#fff9dc';c.lineWidth=2;
-      for(let j=0;j<(big?12:3);j++){
-        c.rotate(tau/(big?12:3));
-        c.beginPath();c.arc(0,0,size*.9,0,big?.32:1.4);c.stroke();
-        if(big){
-          line(size*.72,0,size*1.06,0,2,color);
-          line(size*.93,-4,size*1.03,0,2,'white');
-          line(size*.93,4,size*1.03,0,2,'white');
-        }
-      }
-      c.restore();
     }
+    c.stroke();
+    c.restore();
   }
   c.globalAlpha=.85;
+  c.shadowBlur=0;
+  c.strokeStyle='#68ceff';
+  c.lineWidth=4;
+  c.beginPath();
+  let frozen=false;
   for(const f of foes)if(f.frozen>run.t){
     const {x,y}=project(f.root.position);
-    for(let i=-1;i<=1;i++)line(x+i*6,y,x+i*10,y-24+Math.abs(i)*9,4,'#68ceff');
+    frozen=true;
+    for(let i=-1;i<=1;i++){
+      c.moveTo(x+i*6,y);
+      c.lineTo(x+i*10,y-24+Math.abs(i)*9);
+    }
   }
+  if(frozen)c.stroke();
   c.restore();
 }
 function kill(f){run.kills++;
-if(run.relics.has('Wildheart')&&run.hp>0)run.hp=Math.min(run.max,run.hp+2);
-const g=crystal.createInstance('xp');
-g.setEnabled(true);
-g.scaling.setAll(f.boss?.55:.24);
-g.position.copyFrom(f.root.position);
-g.position.y=.35;
-gems.push({root:g,value:f.boss?15:1});f.root.dispose();foes.splice(foes.indexOf(f),1);if(f.boss){run.guardians++;run.loot++;$('notice').textContent=''}}
+  if(run.relics.has('Wildheart')&&run.hp>0)run.hp=Math.min(run.max,run.hp+2);
+  // Only combine ordinary crystals created in one simulation step. Keep boss loot distinct.
+  const pos=f.root.position;
+  const cell=Math.floor(pos.x)*256+Math.floor(pos.z);
+  const stack=!f.boss&&run.dropCells.get(cell);
+  if(stack){
+    stack.value++;
+    stack.root.scaling.setAll(Math.min(.48,.24+.05*Math.sqrt(stack.value)));
+  }else{
+    const g=crystal.createInstance('xp');
+    g.setEnabled(true);
+    g.scaling.setAll(f.boss?.55:.24);
+    g.position.copyFrom(f.root.position);
+    g.position.y=.35;
+    const drop={root:g,value:f.boss?15:1};
+    gems.push(drop);
+    if(!f.boss)run.dropCells.set(cell,drop);
+  }
+  f.root.setEnabled(false);
+  retired.push(f.root);
+  foes.splice(foes.indexOf(f),1);
+  if(f.boss){run.guardians++;run.loot++;$('notice').textContent=''}}
 const upgrades=[['Power','+30% damage',r=>r.damage*=1.3],['Haste','+20% attack speed',r=>r.rate*=.8],['Reach','+25% range',r=>r.range*=1.25],['Fleetfoot','+15% movement',r=>r.speed*=1.15],['Vitality','+25 maximum health',r=>{r.max+=25;r.hp=Math.min(r.max,r.hp+35)}],['Regeneration','Recover 1 HP/sec',r=>r.regen++]];function modal(title,txt,choices){$('modalTitle').textContent=title;$('modalText').textContent=txt;$('options').replaceChildren();for(let [name,fn] of choices){let b=document.createElement('button');b.textContent=name;b.onclick=fn;$('options').append(b)}$('modal').hidden=false}function resume(){state='play';$('modal').hidden=true;wake()}function level(){run.xp-=run.need;run.level++;run.need=Math.ceil(run.need*1.25+2);state='upgrade';if(run.level%2===0)return talentDraft(run);drawCards(run)}function finish(win){checkBadges(run);state='end';recordMode(run,win);record.best=Math.max(record.best,run.t);record.kills+=run.kills;try{localStorage.setItem('eternal-survivors-v1',JSON.stringify(record))}catch(e){}modal(win?'Victory':run.hp<=0?'You have fallen':'Run ended','Survived '+Math.floor(run.t)+' seconds • '+run.kills+' defeats • Level '+run.level+' • '+run.relics.size+' relics • '+buildSummary(run)+recap(run),[['Play again',()=>{state='menu';clear();player=null;run=null;ctx.clearRect(0,0,layer.width,layer.height);$('modal').hidden=true;$('menu').hidden=false;$('hud').hidden=$('stick').hidden=$('dash').hidden=true;showRecord()}]])}
 $('zoom').onclick=()=>{
   cam.fov=cam.fov>.7?.52:.9;
   $('zoom').textContent=cam.fov>.7?'＋':'−';
 };
 function dash(){if(state==='play'&&run.dash<=0){run.dash=run.relics.has('Moonstone')?2:4;run.boost=.22}}$('dash').onclick=dash;function pause(){if(state!=='play')return;state='pause';modal('Paused',buildSummary(run)+' — Hold a mint circle for 3 seconds to earn a relic. Dodge red circles.',[['Resume',resume],['End run',()=>finish(false)]])}$('pause').onclick=pause;window.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Space')dash();if(e.code==='Escape')pause()});window.addEventListener('keyup',e=>keys[e.code]=false);window.addEventListener('blur',()=>{keys={};joy={x:0,y:0};$('knob').style.transform='';pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});let pointer=null;const stick=$('stick');function move(e){let b=stick.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,l=Math.max(1,Math.hypot(x,y)/42);joy={x:x/l/42,y:-y/l/42};$('knob').style.transform='translate('+x/l+'px,'+y/l+'px)'}stick.onpointerdown=e=>{pointer=e.pointerId;stick.setPointerCapture(pointer);move(e)};stick.onpointermove=e=>{if(e.pointerId===pointer)move(e)};stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=()=>{pointer=null;joy={x:0,y:0};$('knob').style.transform=''};
-function tick(dt){let r=run,p=player.root.position;r.t+=dt;r.dash=Math.max(0,r.dash-dt);r.boost=Math.max(0,r.boost-dt);r.hp=Math.min(r.max,r.hp+r.regen*dt);let x=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x,z=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+joy.y,l=Math.hypot(x,z);if(l>.05){let s=r.speed*(r.boost>0?3:1)*dt/Math.max(1,l);p.x=Math.max(-48,Math.min(48,p.x+x*s));p.z=Math.max(-48,Math.min(48,p.z+z*s));player.root.rotation.y=Math.atan2(x,z)}animate(player,r.t,l>.05);cam.position.set(p.x,p.y+23,p.z-19);r.spawn-=dt;let cap=$('quality').value==='low'?42:85;if(r.spawn<=0&&foes.length<cap){spawn();r.spawn=Math.max(.22,(r.mode==='rush'?.68:1.05)-r.t*.004)}if(r.t>=r.period*(r.boss+1)&&(r.mode==='endless'||r.boss<3)){r.boss++;spawn(true);$('notice').textContent='An ancient guardian approaches!';setTimeout(()=>{$('notice').textContent=''},3500)}for(let f of foes){if(f.frozen>r.t){f.wave=null;continue;}const pos=f.root.position,dx=p.x-pos.x,dz=p.z-pos.z,dist=Math.sqrt(dx*dx+dz*dz);if(f.boss&&guardianCast(f,r,p,dist))continue;if(dist>1){const step=Math.min(dist-1,f.speed*dt)/dist;
+function tick(dt){
+  retireMeshes(3);
+  run.dropCells.clear();
+  let r=run,p=player.root.position;r.t+=dt;r.dash=Math.max(0,r.dash-dt);r.boost=Math.max(0,r.boost-dt);r.hp=Math.min(r.max,r.hp+r.regen*dt);let x=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x,z=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+joy.y,l=Math.hypot(x,z);if(l>.05){let s=r.speed*(r.boost>0?3:1)*dt/Math.max(1,l);p.x=Math.max(-48,Math.min(48,p.x+x*s));p.z=Math.max(-48,Math.min(48,p.z+z*s));player.root.rotation.y=Math.atan2(x,z)}animate(player,r.t,l>.05);cam.position.set(p.x,p.y+23,p.z-19);r.spawn-=dt;let cap=$('quality').value==='low'?42:85;if(r.spawn<=0&&foes.length<cap){spawn();r.spawn=Math.max(.22,(r.mode==='rush'?.68:1.05)-r.t*.004)}if(r.t>=r.period*(r.boss+1)&&(r.mode==='endless'||r.boss<3)){r.boss++;spawn(true);$('notice').textContent='An ancient guardian approaches!';setTimeout(()=>{$('notice').textContent=''},3500)}for(let f of foes){if(f.frozen>r.t){f.wave=null;continue;}const pos=f.root.position,dx=p.x-pos.x,dz=p.z-pos.z,dist=Math.sqrt(dx*dx+dz*dz);if(f.boss&&guardianCast(f,r,p,dist))continue;if(dist>1){const step=Math.min(dist-1,f.speed*dt)/dist;
 pos.x+=dx*step;pos.z+=dz*step;f.root.rotation.y=Math.atan2(dx,dz)}else if(r.boost<=0)suffer(r,f.boss?'Guardian':f.root.name,dt*(f.boss?22:6));animate(f,r.t,dist>1)}updateShrine(r,p,dt);combat(r,p,dt,l>.05);spellTick(r,p);checkBadges(r);const magnetSq=r.relics.has('Lodestar')?9.6**2:3.2**2;
 for(let i=gems.length-1;i>=0;i--){const g=gems[i],pos=g.root.position;
 const dx=p.x-pos.x,dz=p.z-pos.z,d2=dx*dx+dz*dz;
@@ -740,7 +808,7 @@ if(d2<magnetSq){
   pos.x+=dx*step;
   pos.z+=dz*step;
 }
-if(d2<.49){r.xp+=g.value*(r.mode==='rush'?2:1);g.root.dispose();gems.splice(i,1)}}
+if(d2<.49){r.xp+=g.value*(r.mode==='rush'?2:1);g.root.setEnabled(false);retired.push(g.root);gems.splice(i,1)}}
 if(!(r.t<r.nextHud)){
 r.nextHud=r.t+.09;
 $('stats').textContent=r.cls+' • Lv '+r.level+' • '+r.kills+' defeats';$('hp').max=r.max;$('hp').value=Math.max(0,r.hp);$('xp').max=r.need;$('xp').value=r.xp;$('clock').textContent=Math.floor(r.t/60)+':'+String(Math.floor(r.t%60)).padStart(2,'0');$('dash').textContent=r.dash>0?Math.ceil(r.dash)+'s':'Dash';}

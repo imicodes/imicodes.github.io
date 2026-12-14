@@ -1,40 +1,12 @@
 # Changelog
 
-## v0.3.2 — Stability and interface
-- Replace malformed town panel expression with explicit building sections.
-- Improve responsive layout, job cards and live status.
-- Guard Pixi refresh with SVG fallback.
-- Live browser verification pending.
+## 0.4.0
 
+- Replace the inline prototype with TypeScript, Vite, HTML controls and a locally bundled PixiJS renderer.
+- Add an illustrated territory, searchable and filterable map markers, wheel and gesture controls, journey previews and location discovery.
+- Add five starter professions, three contract lengths, eight itinerary entries and timestamped settlement while the browser is closed.
+- Store saves and a previous snapshot in IndexedDB. Import legacy names, progression, balances, inventory, supported equipment, location and active actions. Leave the legacy storage key intact.
+- Add save export and import, starter equipment, trading-post services and five repeat-safe tutorial claims.
+- Add automated release verification and coverage for the foundation flows.
 
-## v0.3.1 — Startup hotfix
-- Repair malformed general store expression that prevented JavaScript parsing.
-- Validate initial Pixi map refresh before hiding SVG fallback.
-- Preserve existing save key and gameplay.
-
-
-## v0.3.0 — Living Frontier
-- PixiJS 8.8.1 renderer loaded via pinned CDN module.
-- Procedural terrain, mountains, forests, rivers, roads and settlement markers.
-- Animated travel marker and drifting clouds.
-- Shared zoom and pan controls; SVG fallback on initialization failure.
-- Existing gameplay and local save key retained.
-- Browser runtime and live deployment not yet verified; TypeScript/Vite migration deferred.
-
-
-## v0.2.0 — Life on the Frontier
-- Five equipment slots and purchasable gear; horses reduce travel time.
-- Level-gated jobs, skill labels and five-job queue.
-- Map zoom, pointer dragging and additional terrain detail.
-- Existing local saves migrate by adding an empty queue.
-- Queue resumes while game is open; full offline queue processing is pending.
-
-
-## v0.1.0 — The New Frontier
-- Interactive SVG world map with ten locations and thirty timed jobs.
-- Character creation, twenty skills, XP and levelling.
-- Inventory, starter tool, town services and ten quests.
-- Timestamp-based offline completion, regeneration and local saves.
-- Responsive desktop and mobile layout.
-
-Known limitations: local single-player prototype; no cloud sync, queue, full equipment system or authoritative backend. Browser testing and deployment verification pending.
+The prior changelog and prototype are retained in Git at `07cd67a836a4c28e1560a349fa0d0e1e52402b07`.

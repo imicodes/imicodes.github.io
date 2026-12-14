@@ -1,34 +1,13 @@
-import { contract, travelTime, durations, type Save } from '../engine/simulation';
+import { travelTime, type Save } from '../engine/simulation';
 import { gear, tutorial } from '../character/progression';
 import { level, availablePoints, maxRank, skills, jobSkill } from '../character/skills';
-import { locations, type Place } from '../world/catalog';
+import { locations } from '../world/catalog';
 import { dispatch, chapters } from '../quests/dispatch';
 import { buildings, tier } from '../towns/projects';
-import { time, portraitChoices } from './hud';
+import { portraitChoices } from './hud';
 
 export const escape = (value: string) => value.replace(/[&<>"']/g, char =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
-
-function work(s: Save, selected: Place, minutes: number) {
-  const from = s.queue.at(-1)?.place ?? s.place;
-  const travel = travelTime(from,selected.id,s.profession,!!s.equipment?.mount);
-  const quest = dispatch(s);
-  const jobs = selected.jobs.map((job,index) => {
-    const r = contract(selected.id,index,minutes,s.profession,s.equipment,s.ranks,tier(s,selected.id));
-    const tracked = quest?.place === selected.id && quest.job === index && !quest.complete;
-    return `<li class="${tracked?'tracked':''}">
-      <div><strong>${job}</strong>
-      <small>${r.skill} ${r.rank} · ${r.cost} energy${tracked?' · Quest':''}</small>
-      <small>$${r.cash} · ${r.xp} XP · ${r.resource} × ${r.count}</small></div>
-      <button data-do="work" data-job="${index}">${s.queue.length ? 'Queue' : 'Accept'}</button></li>`;
-  });
-  return `<div class="route">${travel ? 'Travel · ' + time(travel) : s.queue.length ? 'Last queued stop' : 'At this landmark'}
-    ${travel ? '<button data-do="travel">Travel here</button>' :
-      selected.kind === 'post' && !s.queue.length ? '<button data-window="town">Visit town</button>' : ''}</div>
-    <label class="duration">Contract length<select id="duration">${durations.map(value =>
-      '<option value="' + value + '"' + (value === minutes ? ' selected' : '') + '>' + value + ' min</option>').join('')}</select></label>
-    <ul class="contracts">${jobs.join('')}</ul>`;
-}
 
 function character(s: Save) {
   const points = availablePoints(s);
@@ -110,8 +89,8 @@ function journal(s: Save) {
     '<ul class="entries">' + s.entries.map(line => '<li>' + escape(line) + '</li>').join('') + '</ul>';
 }
 
-export function windowContent(tab: string, s: Save | undefined, selected: Place, minutes: number) {
-  if (tab === 'settings') return ['Save & settings','Frontier Legends · v0.4.2',
+export function windowContent(tab: string, s: Save | undefined) {
+  if (tab === 'settings') return ['Save & settings','Frontier Legends · v0.4.3',
     '<p>Your settler is saved in this browser. Keep an export to carry your progress to another device.</p>' +
     (s ? '<button data-do="export">Export save</button>' : '') +
     '<label class="import">Restore save<input id="import" type="file" accept=".json,application/json"></label>'];
@@ -122,6 +101,5 @@ export function windowContent(tab: string, s: Save | undefined, selected: Place,
     case 'town': return ['Trading post', locations[s.place].name, tradingPost(s)];
     case 'quests': return ['The lost survey', 'Quest book', quests(s)];
     case 'journal': return ['Trail journal','Itinerary and dispatches',journal(s)];
-    case 'work': return [selected.name, s.seen.includes(selected.id)?'Surveyed':'Unvisited',work(s,selected,minutes)];
   }
 }

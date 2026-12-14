@@ -1,8 +1,10 @@
-# Frontier Legends v0.4.2
+# Frontier Legends v0.4.3
 
 A local Western browser RPG set in the Cinder Basin. Take contracts, plan journeys and build your reputation across the survey map. The initial release stores progress in the browser and works without a Firebase project.
 
 Choose a portrait and profession, then open the tracked dispatch to see its location and the required job. Work orders automatically include travel. Click a skill's example to find matching work. The trading post can commission improvements while you travel elsewhere.
+
+Click or tap a site to open its wheel. Hover over a job to preview it. Select the job to keep its details open, then press Accept or Queue. The MIN button cycles between 1, 5 and 15 minutes. The compass previews a journey without a job. At your current stop this button opens the town, itinerary or satchel. Use the arrow keys to move between wheel buttons, Enter to select and Escape to close.
 
 Drag or pinch the map, click the overview to jump, or press / to search. Keys 1–6 open the six windows in toolbar order. Use + and − to zoom and Escape to close the current window or clear a search.
 

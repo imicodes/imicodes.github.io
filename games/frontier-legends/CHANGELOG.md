@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3 · Location wheel
+
+- Open a wheel on a landmark instead of listing the three contracts in a separate window. The upper buttons show illustrated jobs and flag the active quest.
+- Preview pay, experience, skill rank, resources, energy and travel time. Select a job before confirming it. The lower controls change the duration, dismiss the wheel and offer the applicable journey or local service.
+- Keep the same contract queue and save format. Search and quest links open the relevant preview. Support touch, pointer hover, arrow keys and Escape.
+
 ## 0.4.2 · The lost survey
 
 - Fit all 100 sites to a new painted terrain map with a transparent sprite atlas. Zoom, search jobs, follow the mounted settler and jump from the overview.

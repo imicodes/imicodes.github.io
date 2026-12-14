@@ -76,9 +76,13 @@ for (const [width,height] of [[1920,1080],[2560,1440],[3440,1440],[390,844],[768
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.screenshot({path:info.outputPath('frontier-' + width + '.png')});
     await page.locator('#objective button').click();
-    await expect(page.locator('#window')).toBeVisible();
-    await expect(page.locator('#window .tracked')).toContainText('Sort mail');
+    await expect(page.locator('#wheel')).toBeVisible();
+    await expect(page.locator('#wheel')).not.toHaveClass(/offset/);
+    await expect(page.locator('#wheel .medal')).toHaveCount(6);
+    await expect(page.locator('#wheel .tracked')).toContainText('Sort mail');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    if (width === 390 || width === 1920) await page.screenshot({path:info.outputPath('work-' + width + '.png')});
+    await expect(page.locator('#estimate button')).toBeInViewport({ratio:0.99999});
+    await page.locator('#wheel').evaluate(async el => { await Promise.all(el.getAnimations().map(a=>a.finished)); });
+    await page.screenshot({path:info.outputPath('work-' + width + '.png')});
   });
 }

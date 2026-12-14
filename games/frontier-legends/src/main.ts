@@ -1,5 +1,6 @@
 import './ui/style.css';
 import './ui/paper.css';
+import { actionWheel } from './ui/wheel';
 import { cancel, newSave, professions, schedule, travelTime, type Save } from './engine/simulation';
 import { collectDispatch, dispatch } from './quests/dispatch';
 import { train } from './character/skills';
@@ -15,6 +16,7 @@ const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `
 <main id="map" aria-label="Territory map">
   ${hud()}
+  <section id="wheel" aria-labelledby="site-name" hidden></section>
   <aside id="window" class="paper" aria-labelledby="heading" hidden></aside>
   <div id="message" role="status"></div>
 </main>
@@ -28,6 +30,8 @@ app.innerHTML = `
 
 const $ = <T extends HTMLElement = HTMLElement>(select: string) => document.querySelector<T>(select)!;
 const pane = $('#window');
+const ring = $('#wheel');
+const wheel = actionWheel(ring);
 const dialog = $<HTMLDialogElement>('#create');
 const search = $<HTMLInputElement>('#search');
 const kind = $<HTMLSelectElement>('#kind');
@@ -44,7 +48,13 @@ function notify(message: string) {
   clearTimeout(messageTimer);
   messageTimer = window.setTimeout(() => { $('#message').textContent = ''; }, 6500);
 }
-function select(place: Place) {
+function dismiss() {
+  if (tab === 'work') { tab = ''; show(); }
+}
+function select(place: Place, job = -1) {
+  if (!save) return;
+  if (search.value || kind.value) { search.value=''; kind.value=''; matchPlaces(); }
+  wheel.open(job);
   selected = place;
   tab = 'work';
   if (innerWidth < 761) search.blur();
@@ -69,8 +79,10 @@ function status() {
 }
 function show() {
   if (save) updateHud(save);
+  ring.hidden = tab !== 'work' || !save;
+  if (save && !ring.hidden) wheel.draw(save,selected,minutes);
   moveMarker();
-  const content = windowContent(tab,save,selected,minutes);
+  const content = windowContent(tab,save);
   pane.hidden = !content;
   if (content) {
     const [title, kicker, html] = content;
@@ -86,12 +98,11 @@ function show() {
   }
   status();
 }
-function focusSite(place: Place) {
-  search.value = '';
-  kind.value = '';
-  matchPlaces();
+function focusSite(place: Place, job?: number) {
+  const term = search.value.trim().toLowerCase();
+  const match = term ? place.jobs.findIndex(name=>name.toLowerCase().includes(term)) : -1;
   map?.center(place);
-  select(place);
+  select(place,job ?? Math.max(0,match));
 }
 
 async function change(mutate?: (s: Save | undefined) => Save | undefined, refresh = false) {
@@ -129,6 +140,8 @@ document.addEventListener('click', event => {
   const data = button.dataset;
   if (data.window) { tab = tab === data.window ? '' : data.window; show(); }
   if (data.location !== undefined) focusSite(locations[Number(data.location)]);
+  if (data.length !== undefined) { minutes=Number(data.length); show(); }
+  if (data.ride !== undefined) { wheel.open(3); show(); }
   if (data.face !== undefined) {
     void change(s => {
       if (s) s.portrait = Number(data.face);
@@ -148,7 +161,7 @@ document.addEventListener('click', event => {
     const quest = dispatch(save);
     if (quest) {
       minutes = quest.amount - quest.progress > 1 ? 5 : 1;
-      focusSite(locations[quest.place]);
+      focusSite(locations[quest.place],quest.job);
     }
   }
   if (data.do === 'export' && save) {
@@ -169,7 +182,7 @@ document.addEventListener('click', event => {
     if (action === 'build' && currentPlace !== undefined) commission(s,currentPlace,Date.now());
     if (action === 'travel' || action === 'work') {
       schedule(s,place,action === 'work' ? index : -1,length,Date.now());
-      if (innerWidth <= 760) tab = '';
+      if (innerWidth <= 760 || action==='travel') tab = '';
     }
     if (action === 'cancel') cancel(s,Date.now());
     if (action === 'equip') equip(s,data.item ?? '');
@@ -184,7 +197,6 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('change', async event => {
   const field = event.target as HTMLInputElement;
-  if (field.id === 'duration') { minutes = Number(field.value); show(); $('#duration')?.focus(); }
   if ((field.id === 'import' || field.id === 'create-import') && field.files?.[0] && db) {
     try {
       const candidate: unknown = JSON.parse(await field.files[0].text());
@@ -203,6 +215,13 @@ document.addEventListener('change', async event => {
     }
   }
 });
+$('#map').addEventListener('pointerdown',e=>{
+  if ((e.target as Element).closest('.terrain,#survey')) dismiss();
+},true);
+$('#map').addEventListener('wheel',e=>{
+  if ((e.target as Element).closest('.terrain,.pin')) dismiss();
+},true);
+search.addEventListener('focus',dismiss);
 search.addEventListener('input',matchPlaces);
 kind.addEventListener('change',matchPlaces);
 $('#zoomin').onclick = () => map?.zoom(1.35);
@@ -216,11 +235,18 @@ $('#toggle-quest').onclick = () => {
 document.addEventListener('keydown', event => {
   if (dialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key === 'Escape') {
+    if (!ring.hidden) {
+      const pin = document.querySelector<HTMLElement>('.pin.active');
+      dismiss();
+      pin?.focus({preventScroll:true});
+      return;
+    }
     if (search.value || kind.value) { search.value=''; kind.value=''; matchPlaces(); }
     else { tab = ''; show(); }
     return;
   }
   if ((event.target as HTMLElement).matches('input, select, textarea')) return;
+  if (['+','=','-'].includes(event.key)) dismiss();
   if (event.key === '+' || event.key === '=') map?.zoom(1.35);
   if (event.key === '-') map?.zoom(1/1.35);
   if (event.key === '/') { event.preventDefault(); search.focus(); }
@@ -265,7 +291,12 @@ async function start() {
   } catch (error) { notify(error instanceof Error ? error.message : 'Browser storage is unavailable.'); }
 }
 void start();
-void renderMap($('#map'),select).then(result => {
+void renderMap($('#map'),p=>{
+  if (tab==='work' && selected.id===p.id) { dismiss(); return; }
+  const keyboard = document.activeElement?.matches('.pin:focus-visible');
+  select(p);
+  if (keyboard) ring.querySelector('button')?.focus({preventScroll:true});
+},dismiss).then(result => {
   map = result;
   map.center(selected);
   matchPlaces();

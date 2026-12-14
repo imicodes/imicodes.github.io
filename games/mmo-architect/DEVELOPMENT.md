@@ -41,3 +41,7 @@
 ## v0.8.7 completed
 - Navigation destination caching and walkable-cell fast path; four regression checks.
 - Infrastructure incidents remain pending; prioritise browser smoke tests and dungeon regressions.
+
+## v0.8.8 completed
+- Invalidate stale routes when actors are externally relocated; three regression checks.
+- Next: dungeon lifecycle and browser smoke tests.

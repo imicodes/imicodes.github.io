@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.8 — 2026-12-14
+- Fixed stale navigation routes after external actor relocation, including teleports or respawns that retain a destination.
+- Normal movement retains cached routes; external displacement greater than half a grid cell triggers replanning.
+- Added three navigation regression checks. Browser verification pending.
+
 ## v0.8.7 — 2026-12-14
 - Optimised navigation destination lookup: reuse resolved destinations for unchanged targets and map revisions.
 - Walkable cells bypass the 121-cell nearest search; obstacle edits and changed targets invalidate cached routes.

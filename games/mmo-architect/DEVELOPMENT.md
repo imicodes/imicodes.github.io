@@ -9,3 +9,7 @@
 ## Completed v0.7.9
 - Closest walkable destination and disconnected route safety.
 - Regression suite: run `node games/mmo-architect/regression.mjs` from repository root.
+
+## v0.8.0 completed
+- Rival market and financial forecasts.
+- Next: support tickets, infrastructure costs, staff roles, retention and acquisition reporting.

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.8.0 — 2026-12-14
+- Added three simulated rival MMOs with changing quality and pricing.
+- Market share now affects new customer conversion.
+- Business dashboard shows competitors, estimated market share, projected operating result and cash runway.
+- Added market and financial forecast regression checks.
+- Limitations: rivals are abstract simulations; forecasts use up to seven recorded days, not guaranteed income. Browser verification pending.
+
 ## v0.7.9 — 2026-12-14
 - Fixed blocked destination selection: use closest walkable cell instead of first corner.
 - Distinguish unreachable routes from completed routes; prevent direct movement through obstacles when no route exists.

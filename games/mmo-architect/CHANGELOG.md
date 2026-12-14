@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.6 — 2026-12-14
+- Added retention dashboard with recent departures, churn reasons, account growth and satisfaction by player segment.
+- Persist daily account snapshots and departure history in existing saves.
+- Added retention regression checks. Historical data starts at upgrade; browser verification pending.
+
 ## v0.8.5 — 2026-12-14
 - Added business loans of £500, £1000 and £2500 with £5000 outstanding debt limit.
 - Added voluntary principal repayments and daily interest of 1%, charged as operating expense.

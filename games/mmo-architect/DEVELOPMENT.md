@@ -33,3 +33,7 @@
 ## v0.8.5 completed
 - Business borrowing, principal repayments and interest accounting.
 - Next: retention analytics.
+
+## v0.8.6 completed
+- Retention analytics and player segment satisfaction.
+- Next: infrastructure incidents and maintenance.

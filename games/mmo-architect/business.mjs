@@ -32,3 +32,8 @@ export function financeState(b){return b.finance??={debt:0,borrowed:0,principalP
 export function borrow(b,amount){let f=financeState(b);if(![500,1000,2500].includes(amount)||f.debt+amount>5000)return 0;f.debt+=amount;f.borrowed+=amount;return amount}
 export function repay(b,amount,cash){let f=financeState(b),paid=Math.max(0,Math.min(amount,cash,f.debt));f.debt-=paid;f.principalPaid+=paid;return paid}
 export function financeStep(b,days){let f=financeState(b),interest=f.debt*.01*Math.max(0,days);f.interestPaid+=interest;return interest}
+
+export function retentionState(b){return b.retention??={departures:[],snapshots:[]}}
+export function recordDeparture(b,day,segment,reason){let r=retentionState(b);r.departures.push({day,segment,reason});r.departures=r.departures.slice(-1000)}
+export function retentionSnapshot(b,day,accounts,registered,churn){let r=retentionState(b);r.snapshots.push({day,accounts,registered,churn});r.snapshots=r.snapshots.slice(-31)}
+export function retentionReport(b,day){let r=retentionState(b),recent=r.departures.filter(d=>d.day>=day-7),reasons={};for(let d of recent)reasons[d.reason]=(reasons[d.reason]||0)+1;let first=r.snapshots[0],last=r.snapshots.at(-1);return {departures:recent.length,reasons,net:first&&last?last.accounts-first.accounts:0,days:first&&last?last.day-first.day:0}}

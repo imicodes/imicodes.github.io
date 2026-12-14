@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.0 — Living Frontier
+- PixiJS 8.8.1 renderer loaded via pinned CDN module.
+- Procedural terrain, mountains, forests, rivers, roads and settlement markers.
+- Animated travel marker and drifting clouds.
+- Shared zoom and pan controls; SVG fallback on initialization failure.
+- Existing gameplay and local save key retained.
+- Browser runtime and live deployment not yet verified; TypeScript/Vite migration deferred.
+
+
 ## v0.2.0 — Life on the Frontier
 - Five equipment slots and purchasable gear; horses reduce travel time.
 - Level-gated jobs, skill labels and five-job queue.

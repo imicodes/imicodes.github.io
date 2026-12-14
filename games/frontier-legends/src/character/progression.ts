@@ -1,3 +1,5 @@
+import { tier } from '../towns/projects';
+import { level } from './skills';
 import type { Save } from '../engine/simulation';
 import { locations } from '../world/catalog';
 
@@ -8,11 +10,10 @@ export const gear = [
   { name: 'Riding horse', price: 60, slot: 'mount', effect: 'Travel 25% faster' },
   { name: 'Canvas coat', price: 25, slot: 'coat', effect: 'One extra experience per contract' },
 ];
-export const level = (xp: number) => Math.floor((1 + Math.sqrt(1 + xp / 12.5)) / 2);
 export const tutorial = [
   { name:'A new beginning', text:'Register your name in the Cinder Basin.', done: () => true },
   { name:'Beyond the crossroads', text:'Reach a second landmark.', done: (save: Save) => save.seen.length >= 2 },
-  { name:'An honest wage', text:'Finish a contract and bring back supplies.', done: (save: Save) => Object.values(save.stock).some(value => value > 0) },
+  { name:'An honest wage', text:'Finish a contract and bring back supplies.', done: (save: Save) => !!save.workCount || locations.some(place => save.stock[place.resource] > 0) },
   { name:'Tools of the trade', text:'Equip a work tool.', done: (save: Save) => !!save.equipment?.tool },
   { name:'A name worth knowing', text:'Reach level three.', done: (save: Save) => level(save.xp) >= 3 },
 ];
@@ -26,8 +27,9 @@ export function equip(save: Save, item: string) {
 export function town(save: Save, action: string, item: string) {
   if (locations[save.place].kind !== 'post' || save.queue.length) throw new Error('Visit a trading post with an empty itinerary.');
   if (action === 'rest') {
-    if (save.cash < 3 || save.energy === 100) throw new Error('Rest costs $3 and requires missing energy.');
-    save.cash -= 3;
+    const price = tier(save,save.place) >= 2 ? 1 : 3;
+    if (save.cash < price || save.energy === 100) throw new Error('Rest costs $' + price + ' and requires missing energy.');
+    save.cash -= price;
     save.energy = 100;
   }
   if (action === 'buy') {
@@ -41,6 +43,6 @@ export function town(save: Save, action: string, item: string) {
       throw new Error('You have no trade goods of that kind.');
     }
     save.stock[item]--;
-    save.cash += 2;
+    save.cash += tier(save,save.place) ? 3 : 2;
   }
 }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.2 · The lost survey
+
+- Fit all 100 sites to a new painted terrain map with a transparent sprite atlas. Zoom, search jobs, follow the mounted settler and jump from the overview.
+- Add four selectable portraits, a compact illustrated toolbar and live meters for level progress, energy and the active itinerary.
+- Follow an eight-part story with NPC dialogue. The tracker locates the next job, shows minutes worked and pays a single reward per chapter.
+- Train 20 skills that improve the wages and experience of specific contracts. New orders save the agreed pay, start time and experience when accepted.
+- Spend local earnings and materials on a freight scale, feed barn and stage depot at each trading post. Construction continues offline and the completed improvements affect local trade, rest prices and wages.
+- Preserve landmark IDs, existing saves and prior jobs. Recover compatible legacy skill investments when migrating a fresh browser from v0.3.
+
 ## 0.4.1
 
 - Add original illustrated settlements, farm plots, corrals, mine entrances and trail camps to the world map.

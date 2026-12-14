@@ -1,6 +1,10 @@
-# Frontier Legends v0.4.1
+# Frontier Legends v0.4.2
 
 A local Western browser RPG set in the Cinder Basin. Take contracts, plan journeys and build your reputation across the survey map. The initial release stores progress in the browser and works without a Firebase project.
+
+Choose a portrait and profession, then open the tracked dispatch to see its location and the required job. Work orders automatically include travel. Click a skill's example to find matching work. The trading post can commission improvements while you travel elsewhere.
+
+Drag or pinch the map, click the overview to jump, or press / to search. Keys 1–6 open the six windows in toolbar order. Use + and − to zoom and Escape to close the current window or clear a search.
 
 Use Node 22 or later. Run `npm ci` and `npm run dev` and open the Vite URL at `/games/frontier-legends/`.
 

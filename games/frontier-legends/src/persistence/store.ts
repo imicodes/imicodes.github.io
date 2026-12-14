@@ -1,3 +1,6 @@
+import { maxRank, skills } from '../character/skills';
+import { buildings, tier } from '../towns/projects';
+import { chapters } from '../quests/dispatch';
 import { advance, newSave, professions, type Save } from '../engine/simulation';
 import { locations } from '../world/catalog';
 
@@ -17,6 +20,11 @@ export function migrate(raw: string | null, now: number): Save | undefined {
     const save = newSave(old.name.trim().slice(0, 24), 'Adventurer', now);
     const level = Math.min(10000, Math.max(1, Math.floor(number(old.level, 1))));
     save.xp = number(old.xp) + 50 * (level - 1) * level;
+    if (Array.isArray(old.skills)) {
+      const legacy = [undefined,0,1,19,5,undefined,undefined,4,13,16,15,17,undefined,8,14,12,undefined,undefined,undefined,undefined];
+      save.ranks = legacy.map(index => index === undefined ? 0 : Math.min(maxRank, Math.floor(number(old.skills[index]))));
+    }
+    save.workCount = Math.floor(number(old.jobs));
     save.cash = number(old.cash) + number(old.bank);
     save.energy = Math.min(100, number(old.energy, 100));
     save.last = Math.min(now, number(old.last, now));
@@ -46,11 +54,21 @@ export function migrate(raw: string | null, now: number): Save | undefined {
 }
 
 const safe = (value: unknown): value is number => typeof value === 'number' && number(value, -1) >= 0;
+const bounded = (value: unknown, limit: number) => safe(value) && Number.isInteger(value) && value <= limit;
 const site = (value: number) => Number.isInteger(value) && !!locations[value];
 export function valid(value: unknown): value is Save {
   const s = value as Save | undefined;
   return !!s && s.schema === 1 && typeof s.name === 'string' && !!s.name.trim() && s.name.length <= 24
     && professions.includes(s.profession) && [s.xp, s.cash, s.energy, s.last].every(safe) && s.energy <= 100
+    && (s.towns === undefined || (!!s.towns && typeof s.towns === 'object' && !Array.isArray(s.towns)
+      && Object.entries(s.towns).every(([id, rank]) => String(Number(id)) === id && locations[Number(id)]?.kind === 'post' && bounded(rank, buildings.length))))
+    && (s.project === undefined || (!!s.project && safe(s.project.end) && site(s.project.place)
+      && locations[s.project.place].kind === 'post' && tier(s,s.project.place) < buildings.length))
+    && (s.portrait === undefined || bounded(s.portrait, 3))
+    && (s.workCount === undefined || bounded(s.workCount, Number.MAX_SAFE_INTEGER))
+    && (s.chapter === undefined || bounded(s.chapter, chapters.length))
+    && (s.chapterProgress === undefined || bounded(s.chapterProgress, chapters[s.chapter ?? 0]?.amount ?? 0))
+    && (s.ranks === undefined || (Array.isArray(s.ranks) && s.ranks.length === skills.length && s.ranks.every(r => bounded(r, maxRank))))
     && site(s.place) && Array.isArray(s.seen) && s.seen.every(site)
     && !!s.stock && typeof s.stock === 'object' && !Array.isArray(s.stock) && Object.values(s.stock).every(safe)
     && (!s.equipment || (typeof s.equipment === "object" && !Array.isArray(s.equipment) && Object.values(s.equipment).every(item => typeof item === "string")))
@@ -58,6 +76,8 @@ export function valid(value: unknown): value is Save {
     && Array.isArray(s.entries) && s.entries.every(line => typeof line === 'string')
     && Array.isArray(s.queue) && s.queue.length <= 8 && s.queue.every((o, i) =>
       !!o && site(o.place) && safe(o.end) && (!i || o.end >= s.queue[i - 1].end)
+      && (o.start === undefined || (safe(o.start) && o.start < o.end))
+      && (o.experience === undefined || safe(o.experience)) && (o.wage === undefined || safe(o.wage))
       && (o.kind === 'travel' ? o.job === -1 && o.minutes === 0 && !o.legacy :
         o.kind === 'job' && (o.reserved === undefined || (safe(o.reserved) && o.reserved <= 100)) && !!locations[o.place].jobs[o.job] && [1, 5, 15].includes(o.minutes)
         && (!o.legacy || (typeof o.legacy.label === 'string' && typeof o.legacy.resource === 'string'

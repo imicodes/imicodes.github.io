@@ -71,8 +71,14 @@ for (const [width,height] of [[1920,1080],[2560,1440],[3440,1440],[390,844],[768
   test('layout at ' + width + ' × ' + height, async ({page},info) => {
     await page.setViewportSize({width,height});
     await create(page);
-    await expect(page.locator('#window')).toBeVisible();
+    await expect(page.locator('#trail')).toBeVisible();
+    await expect(page.locator('#window')).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.screenshot({path:info.outputPath('frontier-' + width + '.png')});
+    await page.locator('#objective button').click();
+    await expect(page.locator('#window')).toBeVisible();
+    await expect(page.locator('#window .tracked')).toContainText('Sort mail');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    if (width === 390 || width === 1920) await page.screenshot({path:info.outputPath('work-' + width + '.png')});
   });
 }

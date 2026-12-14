@@ -1,134 +1,222 @@
-import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
-import { surveyTexture } from '../assets/terrain';
+import { Application, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
+import landscape from '../assets/basin.webp';
+import atlas from '../assets/places.webp';
 import { HEIGHT, WIDTH, home, locations, type Place } from '../world/catalog';
 
-const markerArt = ['grain','horse','ore','post','pine'];
-const markerShapes = [
-  'M12 21V4m0 11c-5 0-7-3-7-5 4 0 6 2 7 4m0 3c5 0 7-3 7-5-4 0-6 2-7 4m0-6c-4 0-5-2-5-4 3 0 4 1 5 3m0 2c4 0 5-2 5-4-3 0-4 1-5 3',
-  'M7 4v10a5 5 0 0010 0V4h4v10a9 9 0 01-18 0V4zm-1 4h1m10 0h1',
-  'M5 20L19 6M4 8c4-4 10-4 16-1l2 4M8 4l3 3',
-  'M3 11l9-7 9 7v9H3zm7 9v-6h4v6M1 12l11-9 11 9',
-  'M12 2L6 10h3l-5 6h7v5h2v-5h7l-5-6h3z',
-];
+type Journey = { to: number; start: number; end: number };
+type Point = { x: number; y: number };
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+async function loadImage(url: string) {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  return image;
+}
+
+function spriteAtlas(image: HTMLImageElement) {
+  // Soft translucent atlas gutters should disappear against dark or sunlit ground.
+  const buffer = document.createElement('canvas');
+  buffer.width = image.width;
+  buffer.height = image.height;
+  const context = buffer.getContext('2d')!;
+  context.drawImage(image, 0, 0);
+  const pixels = context.getImageData(0,0,buffer.width,buffer.height);
+  for (let i=3; i<pixels.data.length; i+=4) pixels.data[i] = (pixels.data[i]-36) * 1.2;
+  context.putImageData(pixels,0,0);
+  const source = Texture.from(buffer).source;
+  source.autoGenerateMipmaps = true;
+  const width = image.width / 4, height = image.height / 4;
+  // Leave the transparent gutter out of each frame to prevent texture bleed.
+  return Array.from({ length: 16 }, (_, i) => new Texture({
+    source, frame: new Rectangle(i % 4 * width + 3, Math.floor(i / 4) * height + 2, width - 6, height - 4),
+  }));
+}
+
+function spriteIndex(place: Place) {
+  const { kind, region } = place;
+  if (kind === 'post') return region % 4;
+  if (kind === 'farm') return 4 + region % 4;
+  if (kind === 'ranch') return 8 + region % 2;
+  if (kind === 'mine') return 10 + region % 2;
+  return 12 + region % 2;
+}
+
+function scenery(place: Place, frames: Texture[], choose: (place: Place) => void) {
+  const town = place.kind === 'post';
+  const building = new Sprite(frames[spriteIndex(place)]);
+  building.anchor.set(.5, .55);
+  building.position.set(place.x, place.y);
+  const button = document.createElement('button');
+  button.className = 'pin ' + place.kind;
+  button.setAttribute('aria-label', place.name);
+  const label = document.createElement('span');
+  label.textContent = town ? place.name.replace(' Trading Post','') : place.label;
+  button.append(label);
+  button.title = place.name + ' · ' + place.jobs.join(' / ');
+  button.onclick = () => choose(place);
+  return { place, building, button, width: town ? 71 : place.kind === 'wilds' ? 37 : 48 };
+}
+
 export async function renderMap(host: HTMLElement, choose: (place: Place) => void) {
-  const canvas = surveyTexture();
-  const terrain = Texture.from(canvas);
   const app = new Application();
-  await app.init({ resizeTo: host, preference:'webgl', antialias:true, background:'#3f4231' });
-  app.canvas.className = "terrain";
-  host.prepend(app.canvas);
-  app.canvas.setAttribute('aria-label', 'Illustrated map of the Cinder Basin');
+  const [background, sheet] = await Promise.all([
+    loadImage(landscape), loadImage(atlas),
+    app.init({ resizeTo: host, preference:'webgl', antialias:false, background:'#75633f',
+      resolution: Math.min(1.5, devicePixelRatio), autoDensity: true }),
+  ]);
+  app.canvas.className = 'terrain';
+  app.canvas.setAttribute('aria-label', 'The Cinder Basin territory');
+  const terrain = new Sprite(Texture.from(background));
+  terrain.width = WIDTH;
+  terrain.height = HEIGHT;
   const map = new Container();
   const route = new Graphics();
-  app.stage.addChild(map);
-  map.addChild(new Sprite(terrain), route);
-  const overview = document.createElement('canvas');
-  overview.width = 160;
-  overview.height = 100;
-  overview.className = 'overview';
-  overview.setAttribute('aria-hidden', 'true');
-  const overviewContext = overview.getContext('2d')!;
-  host.append(overview);
-  overview.addEventListener('click', event => {
-    const rect = overview.getBoundingClientRect();
-    x = (event.clientX - rect.left) / rect.width * WIDTH;
-    y = (event.clientY - rect.top) / rect.height * HEIGHT;
-    redraw();
-  });
+  const frames = spriteAtlas(sheet);
+  const rider = new Sprite(frames[14]);
+  const wagon = new Sprite(frames[15]);
+  rider.anchor.set(.5,.88);
+  wagon.anchor.set(.5,.85);
+  wagon.scale.set(.083);
+  const entries = locations.map(place => scenery(place,frames,choose));
   const layer = document.createElement('div');
   layer.className = 'marker-layer';
-  host.append(layer);
-  const markers = locations.map(place => {
-    const button = document.createElement('button');
-    button.className = 'pin ' + markerArt[place.id % 5];
-    button.title = place.name;
-    if (place.kind === 'post') button.dataset.settlement = place.name.replace(' Trading Post','');
-    button.setAttribute('aria-label', place.name);
-    const path = new Path2D(markerShapes[place.id % 5]);
-    const icon = document.createElement('canvas');
-    icon.width = icon.height = 24;
-    const ctx = icon.getContext('2d')!;
-    ctx.strokeStyle = '#fbdeb0';
-    ctx.lineWidth = 1.7;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.stroke(path);
-    button.append(icon);
-    button.onclick = () => choose(place);
-    layer.append(button);
-    return button;
-  });
-  let x = locations[home].x, y = locations[home].y, zoom = 1, selected = home, occupied = home;
-  let query = '', filter = '';
-  let travel: { to: number; start: number; end: number } | undefined;
-  const pointer = new Map<number, { x: number; y: number }>();
-  const scale = () => Math.max(host.clientWidth/WIDTH,host.clientHeight/HEIGHT) * zoom;
-  function redraw() {
-    const s = scale();
-    const marginX = Math.min(WIDTH/2,host.clientWidth/(2*s));
-    x = Math.min(WIDTH-marginX,Math.max(marginX,x));
-    const marginY = Math.min(HEIGHT/2,host.clientHeight/(2*s));
-    y = Math.min(HEIGHT-marginY,Math.max(marginY,y));
-    const ox = host.clientWidth/2 - x*s, oy = host.clientHeight/2 - y*s;
-    map.scale.set(s);
-    map.position.set(ox,oy);
-    overviewContext.drawImage(canvas,0,0,160,100);
-    overviewContext.strokeStyle = '#ffedbe';
-    overviewContext.lineWidth = 1.5;
-    overviewContext.strokeRect(-ox/s/10,-oy/s/10,host.clientWidth/s/10,host.clientHeight/s/10);
-    overviewContext.fillStyle = '#fff6dc';
+  layer.append(...entries.map(entry=>entry.button));
+  app.stage.addChild(map);
+  map.addChild(terrain,route,wagon);
+  for (const entry of entries) map.addChild(entry.building);
+  map.addChild(rider);
+
+  const overview = document.querySelector<HTMLCanvasElement>('#overview')!;
+  const ctx = overview.getContext('2d')!;
+  ctx.scale(overview.width / WIDTH, overview.height / HEIGHT);
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let x = locations[home].x, y = locations[home].y;
+  let zoom = Math.max(1.38, Math.min(2.95,host.clientWidth / 850));
+  let selected: number | undefined, occupied = home, objective: number | undefined;
+  let query = '', filter = '', travel: Journey | undefined;
+  let scale = 1;
+  const pointer = new Map<number, Point>();
+  let movingUntil = 0;
+
+  function minimap() {
+    ctx.drawImage(background,0,0,WIDTH,HEIGHT);
+    for (const {place} of entries) {
+      if (place.kind !== 'post') continue;
+      ctx.fillStyle = '#402615';
+      ctx.fillRect(place.x-18,place.y-18,36,36);
+      ctx.fillStyle = '#ffdd95';
+      ctx.fillRect(place.x-10,place.y-10,20,20);
+    }
     const player = locations[occupied];
-    overviewContext.fillRect(player.x/10-2,player.y/10-2,4,4);
-    locations.forEach((place,i) => {
-      const left = ox + place.x*s, top = oy + place.y*s;
-      const marker = markers[i];
-      marker.hidden = left < -16 || top < -16 || left > host.clientWidth+16 || top > host.clientHeight+16
-        || !place.name.toLowerCase().includes(query) || (!!filter && place.kind !== filter);
-      marker.style.transform = 'translate(' + left + 'px,' + top + 'px) translate(-50%,-50%)';
-      marker.classList.toggle('active',i === selected);
-      marker.classList.toggle('occupied',i === occupied);
-    });
+    ctx.fillStyle = '#fffef2';
+    ctx.beginPath();
+    ctx.arc(player.x,player.y,30,0,2*Math.PI);
+    ctx.fill();
+    ctx.strokeStyle = '#ffefbd';
+    ctx.lineWidth = 12;
+    ctx.strokeRect(-map.x/scale,-map.y/scale,host.clientWidth/scale,host.clientHeight/scale);
+  }
+  function actors() {
+    const from = locations[occupied];
+    const to = locations[travel?.to ?? occupied];
+    const t = travel ? clamp((Date.now()-travel.start)/(travel.end-travel.start),0,1) : 0;
+    const direction = to.x < from.x ? -1 : 1;
+    rider.position.set(mix(from.x,to.x,t) + 25, mix(from.y,to.y,t) + 21);
+    rider.scale.set(direction * .092,.092);
+    // The southern mail wagon follows the switchback on the painted road.
+    const phase = motion.matches ? .4 : (Date.now() % 94000) / 94000;
+    const u = 1 - Math.abs(2 * phase - 1);
+    const road = [[190,533],[236,525],[303,507],[323,467],[386,432]];
+    const index = Math.min(3,Math.floor(u*4));
+    const [a,b] = [road[index],road[index+1]];
+    wagon.position.set(mix(a[0],b[0],u*4-index)*1.6,mix(a[1],b[1],u*4-index)*1.6);
+    wagon.scale.x = phase > .5 ? -.083 : .083;
   }
   function drawRoute() {
-    const from = locations[occupied], to = locations[travel?.to ?? selected];
     route.clear();
-    if (from === to) return;
-    route.moveTo(from.x,from.y).lineTo(to.x,to.y).stroke({ color:0xf6d387,width:4,alpha:.88 });
-    if (travel) {
-      const fraction = Math.min(1, Math.max(0,(Date.now()-travel.start)/Math.max(1,travel.end-travel.start)));
-      const px = from.x+(to.x-from.x)*fraction;
-      const py = from.y+(to.y-from.y)*fraction;
-      const step = Math.sin(fraction * 300) * 2.2;
-      route.ellipse(px+2,py+2,6,2.6).fill({color:0x302316,alpha:.5});
-      route.moveTo(px-1,py-6).lineTo(px-2-step,py).moveTo(px+1,py-6).lineTo(px+2+step,py)
-        .stroke({color:0x342820,width:2});
-      route.roundRect(px-3,py-13,6,8,1.4).fill(0x86482c);
-      route.circle(px,py-15,2.5).fill(0xe7b77f);
-      route.ellipse(px,py-17,4.4,1.1).fill(0x4b3222);
+    const target = travel?.to ?? selected;
+    if (target === undefined || target === occupied) return;
+    const from = locations[occupied], to = locations[target];
+    const steps = Math.ceil(Math.hypot(to.x-from.x,to.y-from.y)/5);
+    for (let i=0;i<steps;i++) {
+      route.moveTo(mix(from.x,to.x,i/steps),mix(from.y,to.y,i/steps))
+        .lineTo(mix(from.x,to.x,(i+.58)/steps),mix(from.y,to.y,(i+.58)/steps));
+    }
+    route.stroke({color:0x492512,width:2.7,cap:'round'})
+      .stroke({color:0xffdd85,width:1.4,cap:'round'});
+  }
+  function redraw() {
+    movingUntil = performance.now() + 220;
+    app.ticker.maxFPS = 45;
+    const w = host.clientWidth, h = host.clientHeight;
+    scale = Math.max(w/WIDTH,h/HEIGHT,zoom);
+    x = clamp(x,w/(2*scale),WIDTH-w/(2*scale));
+    y = clamp(y,h/(2*scale),HEIGHT-h/(2*scale));
+    map.scale.set(scale);
+    map.position.set(w/2-x*scale,h/2-y*scale);
+    minimap();
+    for (const {place,building,button,width} of entries) {
+      const left = map.x + place.x*scale, top = map.y + place.y*scale;
+      const size = clamp(width * scale,42,width * 5);
+      const visible = left > -size && left < w + size && top > -size && top < h + size;
+      building.visible = visible;
+      const matches = (!filter || place.kind === filter) && (place.name+' '+place.jobs.join(' ')).toLowerCase().includes(query);
+      button.hidden = !visible || !matches;
+      if (!visible) continue;
+      building.scale.set(size / scale / building.texture.width);
+      building.alpha = matches ? 1 : .32;
+      button.style.width = size + 'px';
+      button.style.height = Math.max(40,size*.67) + 'px';
+      button.style.transform = 'translate(' + left + 'px,' + top + 'px) translate(-50%,-50%)';
+      button.classList.toggle('active', place.id === selected);
+      button.classList.toggle('occupied', place.id === occupied);
+      button.classList.toggle('objective', place.id === objective);
+      button.classList.toggle('compact', scale < 1.16);
     }
   }
-  function changeZoom(factor: number, px = host.clientWidth/2, py = host.clientHeight/2) {
-    const original = scale();
-    zoom = Math.min(5,Math.max(.72,zoom * factor));
-    x += (px-host.clientWidth/2)*(1/original-1/scale());
-    y += (py-host.clientHeight/2)*(1/original-1/scale());
+  function center(place: Point) {
+    x = place.x;
+    y = place.y;
     redraw();
   }
+  function changeZoom(factor: number, px = host.clientWidth/2, py = host.clientHeight/2) {
+    const min = Math.max(host.clientWidth/WIDTH,host.clientHeight/HEIGHT,.86);
+    zoom = clamp(scale * factor,min,Math.max(6,min));
+    x += (px-host.clientWidth/2)*(1/scale-1/zoom);
+    y += (py-host.clientHeight/2)*(1/scale-1/zoom);
+    redraw();
+  }
+  overview.onclick = event => {
+    const rect = overview.getBoundingClientRect();
+    center({x: (event.clientX - rect.left) / rect.width * WIDTH,
+      y: (event.clientY - rect.top) / rect.height * HEIGHT});
+  };
   host.addEventListener('wheel', event => {
     if (event.target !== app.canvas && !(event.target as HTMLElement).closest('.marker-layer')) return;
     event.preventDefault();
     const rect = host.getBoundingClientRect();
-    changeZoom(Math.exp(-event.deltaY*.001),event.clientX-rect.left,event.clientY-rect.top);
+    changeZoom(Math.exp(-event.deltaY*.0015),event.clientX-rect.left,event.clientY-rect.top);
   }, { passive:false });
-  app.canvas.addEventListener('pointerdown', event => {
-    if (event.button !== 0) return;
-    app.canvas.setPointerCapture(event.pointerId);
-    pointer.set(event.pointerId,{x:event.clientX,y:event.clientY});
+
+  // A press on a building can become a drag. Capture only after movement to preserve clicks.
+  const origins = new Map<number, Point>();
+  host.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || (event.target !== app.canvas && !(event.target as HTMLElement).closest('.pin'))) return;
+    const point = {x:event.clientX,y:event.clientY};
+    pointer.set(event.pointerId,point);
+    origins.set(event.pointerId,point);
+    if (pointer.size > 1) for (const id of pointer.keys()) host.setPointerCapture(id);
   });
-  app.canvas.addEventListener('pointermove', event => {
-    const last = pointer.get(event.pointerId);
-    if (!last) return;
-    const other = [...pointer].find(([id]) => id !== event.pointerId)?.[1];
+  host.addEventListener('pointermove', event => {
+    const id = event.pointerId, last = pointer.get(id), start = origins.get(id);
+    if (!last || !start) return;
+    if (!host.hasPointerCapture(id)) {
+      if (Math.hypot(event.clientX-start.x,event.clientY-start.y)<5) return;
+      host.setPointerCapture(id);
+    }
+    const other = [...pointer].find(([key])=>key!==id)?.[1];
     if (other) {
       const oldDistance = Math.hypot(last.x-other.x,last.y-other.y);
       if (oldDistance > 5) {
@@ -137,25 +225,41 @@ export async function renderMap(host: HTMLElement, choose: (place: Place) => voi
           (other.x+event.clientX)/2-rect.left,(other.y+event.clientY)/2-rect.top);
       }
     } else {
-      x -= (event.clientX-last.x)/scale();
-      y -= (event.clientY-last.y)/scale();
+      x -= (event.clientX-last.x)/scale;
+      y -= (event.clientY-last.y)/scale;
+      redraw();
     }
-    pointer.set(event.pointerId,{x:event.clientX,y:event.clientY});
-    redraw();
+    pointer.set(id,{x:event.clientX,y:event.clientY});
   });
-  for (const event of ['pointerup','pointercancel','lostpointercapture']) {
-    app.canvas.addEventListener(event, e => pointer.delete((e as PointerEvent).pointerId));
-  }
+  const release = (event: PointerEvent) => {
+    pointer.delete(event.pointerId);
+    origins.delete(event.pointerId);
+  };
+  window.addEventListener('pointerup',release);
+  window.addEventListener('pointercancel',release);
   new ResizeObserver(redraw).observe(host);
-  app.ticker.maxFPS = 30;
-  app.ticker.add(() => { if (travel && !matchMedia('(prefers-reduced-motion: reduce)').matches) drawRoute(); });
+  // Camera gestures benefit from fast frames. Idle scenery only moves a few pixels per second.
+  app.ticker.minFPS = 1;
+  app.ticker.add(() => {
+    if (performance.now() > movingUntil && app.ticker.maxFPS > 20) app.ticker.maxFPS = travel ? 18 : 5;
+    actors();
+  });
+  actors();
   redraw();
+  app.render();
+  host.prepend(app.canvas,layer);
   return {
-    zoom: changeZoom,
-    center(place: Place) { x = place.x; y = place.y; redraw(); },
+    zoom: changeZoom, center,
+    follow() { center(rider.position); },
     search(value: string, kind: string) { query = value.toLowerCase(); filter = kind; redraw(); },
-    show(place: number, player: number, journey?: typeof travel) {
-      selected = place; occupied = player; travel = journey; redraw(); drawRoute();
+    show(place: number | undefined, player: number, goal?: number, journey?: Journey) {
+      selected = place;
+      occupied = player;
+      travel = journey;
+      objective = goal;
+      actors();
+      redraw();
+      drawRoute();
     },
   };
 }

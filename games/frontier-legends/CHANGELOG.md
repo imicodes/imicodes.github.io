@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+- Add original illustrated settlements, farm plots, corrals, mine entrances and trail camps to the world map.
+- Render shaded ridges, blended terrain and groves. Show a walking settler along an active travel route.
+- Place desktop controls around the map and let smaller location markers reveal the scenery.
+
 ## 0.4.0
 
 - Replace the inline prototype with TypeScript, Vite, HTML controls and a locally bundled PixiJS renderer.

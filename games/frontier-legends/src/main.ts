@@ -19,7 +19,7 @@ app.innerHTML = `
   <aside id="window" class="paper" aria-labelledby="heading" hidden></aside>
   <div id="message" role="status"></div>
 </main>
-<footer class="ribbon"><span id="position"></span><span id="activity"></span><button data-window="settings">Save & settings</button><span class="version">v0.4.0</span></footer>
+<footer class="ribbon"><span id="position"></span><span id="activity"></span><button data-window="settings">Save & settings</button><span class="version">v0.4.1</span></footer>
 <dialog id="create"><form id="register">
   <div class="kicker">CINDER BASIN TERRITORY</div><h1>Stake your claim</h1>
   <p>The railway has reached the Cinder Basin. From its last stop, farms, mines and timber trails stretch across a territory still being surveyed.</p>

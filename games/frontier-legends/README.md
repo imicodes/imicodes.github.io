@@ -1,4 +1,4 @@
-# Frontier Legends v0.4.0
+# Frontier Legends v0.4.1
 
 A local Western browser RPG set in the Cinder Basin. Take contracts, plan journeys and build your reputation across the survey map. The initial release stores progress in the browser and works without a Firebase project.
 

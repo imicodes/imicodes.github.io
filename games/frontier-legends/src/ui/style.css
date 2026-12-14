@@ -88,3 +88,25 @@ dialog label{display:grid;gap:.32rem;margin:.7rem 0;font-weight:bold}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important}}
 .overview{position:absolute;z-index:2;bottom:1rem;right:1rem;width:160px;height:100px;border:2px solid #896b46;box-shadow:0 2px 9px #1b140e95;cursor:crosshair;border-radius:3px}
 @media(max-width:760px){.overview{width:91px;height:57px;right:.55rem;top:.55rem;bottom:auto}}
+
+/* Landmark art stays readable beneath a small, independent hit target. */
+.pin{width:30px;height:30px;padding:6px;border:0;border-radius:3px;background:transparent!important;box-shadow:none;z-index:0}
+.pin canvas{width:17px;height:17px;padding:1px;background:#372b20e8;border:1px solid #d1a76b;border-radius:3px;box-shadow:0 1px 3px #312416aa}
+.pin:hover,.pin.active{box-shadow:none;z-index:1}
+.pin:hover canvas,.pin.active canvas{outline:2px solid #ffe0a6}
+.pin[data-settlement]::before{content:attr(data-settlement);position:absolute;left:50%;bottom:calc(100% + 14px);transform:translateX(-50%);white-space:nowrap;border:1px solid #b4925e;border-radius:2px;background:#3b3025ed;color:#ffe6bd;padding:2px 5px;font:600 11px Georgia,serif;box-shadow:0 2px 4px #2b251a60;pointer-events:none}
+.pin.occupied::after{right:2px;top:2px}
+@media(min-width:1100px){
+  #app:has(#map){position:relative;display:block}
+  #map{height:100%}
+  .bar,.ribbon{position:absolute;left:.95rem;right:.95rem;padding:0;background:none;border:0;pointer-events:none}
+  .bar{top:.7rem;display:grid;grid-template-columns:1fr auto;align-items:start;gap:.38rem}
+  .brand{justify-self:start;padding:.61rem .75rem;background:#29231bea;border:1px solid #a48158;border-radius:3px;pointer-events:auto}
+  nav{position:fixed;bottom:.75rem;left:50%;transform:translateX(-50%);padding:.28rem;background:#30261fe8;border:1px solid #b09264;border-radius:4px;pointer-events:auto;flex-wrap:nowrap}
+  .stats{grid-column:2;padding:.58rem .7rem;background:#29231bea;border:1px solid #a48158;border-radius:3px}
+  .ribbon{bottom:.72rem;right:.95rem;left:auto;display:flex;gap:.5rem;max-width:30rem;background:#2c241bea;border:1px solid #a48158;border-radius:3px;padding:.38rem .56rem}
+  .ribbon button{pointer-events:auto}
+  #map .search,#map .paper{top:5.55rem}
+  .overview{bottom:4.05rem}
+  #message{bottom:4.2rem}
+}

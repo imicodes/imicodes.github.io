@@ -42,6 +42,7 @@ export async function renderMap(host: HTMLElement, choose: (place: Place) => voi
     const button = document.createElement('button');
     button.className = 'pin ' + markerArt[place.id % 5];
     button.title = place.name;
+    if (place.kind === 'post') button.dataset.settlement = place.name.replace(' Trading Post','');
     button.setAttribute('aria-label', place.name);
     const path = new Path2D(markerShapes[place.id % 5]);
     const icon = document.createElement('canvas');
@@ -95,8 +96,15 @@ export async function renderMap(host: HTMLElement, choose: (place: Place) => voi
     route.moveTo(from.x,from.y).lineTo(to.x,to.y).stroke({ color:0xf6d387,width:4,alpha:.88 });
     if (travel) {
       const fraction = Math.min(1, Math.max(0,(Date.now()-travel.start)/Math.max(1,travel.end-travel.start)));
-      route.circle(from.x+(to.x-from.x)*fraction,from.y+(to.y-from.y)*fraction,10)
-        .fill(0xfdf2c8).stroke({color:0x4e2d22,width:3});
+      const px = from.x+(to.x-from.x)*fraction;
+      const py = from.y+(to.y-from.y)*fraction;
+      const step = Math.sin(fraction * 300) * 2.2;
+      route.ellipse(px+2,py+2,6,2.6).fill({color:0x302316,alpha:.5});
+      route.moveTo(px-1,py-6).lineTo(px-2-step,py).moveTo(px+1,py-6).lineTo(px+2+step,py)
+        .stroke({color:0x342820,width:2});
+      route.roundRect(px-3,py-13,6,8,1.4).fill(0x86482c);
+      route.circle(px,py-15,2.5).fill(0xe7b77f);
+      route.ellipse(px,py-17,4.4,1.1).fill(0x4b3222);
     }
   }
   function changeZoom(factor: number, px = host.clientWidth/2, py = host.clientHeight/2) {

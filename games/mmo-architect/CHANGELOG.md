@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.7 — 2026-12-14
+- Optimised navigation destination lookup: reuse resolved destinations for unchanged targets and map revisions.
+- Walkable cells bypass the 121-cell nearest search; obstacle edits and changed targets invalidate cached routes.
+- Added four navigation regression checks. No save format changes; browser performance measurement pending.
+
 ## v0.8.6 — 2026-12-14
 - Added retention dashboard with recent departures, churn reasons, account growth and satisfaction by player segment.
 - Persist daily account snapshots and departure history in existing saves.

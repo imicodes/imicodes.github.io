@@ -37,3 +37,7 @@
 ## v0.8.6 completed
 - Retention analytics and player segment satisfaction.
 - Next: infrastructure incidents and maintenance.
+
+## v0.8.7 completed
+- Navigation destination caching and walkable-cell fast path; four regression checks.
+- Infrastructure incidents remain pending; prioritise browser smoke tests and dungeon regressions.

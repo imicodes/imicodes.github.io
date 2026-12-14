@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.8.1 — 2026-12-14
+- Added customer support tickets from poor reviews and login queue abandonment.
+- Hire support agents for £100 each; payroll £20 per agent per game day.
+- Agents resolve eight tickets per game day; resolution improves satisfaction, overdue tickets reduce it.
+- Added support queue and payroll dashboard and regression checks.
+- Limitations: ticket queue capped at 100; support does not automatically fix underlying gameplay issues. Browser verification pending.
+
 ## v0.8.0 — 2026-12-14
 - Added three simulated rival MMOs with changing quality and pricing.
 - Market share now affects new customer conversion.

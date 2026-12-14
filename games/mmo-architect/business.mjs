@@ -11,3 +11,7 @@ export function operatingForecast(history,cash){
  const days=history.slice(-7),net=days.length?days.reduce((sum,d)=>sum+d.revenue-d.expense,0)/days.length:0;
  return {net,monthly:net*30,runway:net<0?Math.max(0,cash)/-net:null,days:days.length};
 }
+
+export function supportState(b){return b.support??={staff:0,tickets:[],resolved:0,serial:0,payroll:0}}
+export function openTicket(b,player,reason,day){let st=supportState(b);if(st.tickets.length>=100||st.tickets.some(t=>t.player===player))return false;st.tickets.push({id:++st.serial,player,reason,day,work:0});return true}
+export function supportStep(b,days,onResolve){let st=supportState(b),budget=Math.max(0,days)*st.staff*8;while(budget>0&&st.tickets.length){let t=st.tickets[0],used=Math.min(budget,1-t.work);t.work+=used;budget-=used;if(t.work>=1-1e-9){st.tickets.shift();st.resolved++;onResolve(t)}else break}let cost=days*st.staff*20;st.payroll+=cost;return cost}

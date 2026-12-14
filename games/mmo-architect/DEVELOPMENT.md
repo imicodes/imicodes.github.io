@@ -13,3 +13,7 @@
 ## v0.8.0 completed
 - Rival market and financial forecasts.
 - Next: support tickets, infrastructure costs, staff roles, retention and acquisition reporting.
+
+## v0.8.1 completed
+- Customer support staffing, tickets and satisfaction effects.
+- Next: infrastructure operating costs and reliability.

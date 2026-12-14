@@ -1,0 +1,11 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+const script=html.split('<script type="module">')[1].split('</script>')[0];
+new vm.Script(script);
+const core=script.split("document.addEventListener('submit'")[0];
+const nodes=new Map();const document={getElementById(id){if(!nodes.has(id))nodes.set(id,{});return nodes.get(id)}};
+const context=vm.createContext({document,localStorage:{getItem:()=>null,setItem:()=>{}},console,assert});
+vm.runInContext(core+`\nassert.equal(locations.length,10);assert.equal(locations.flatMap(l=>l[4]).length,30);assert.equal(skills.length,20);assert.equal(quests.length,10);s.name='Test';job(0);assert.equal(s.energy,90);tick(s.action.end+1);assert.equal(s.jobs,1);assert.equal(s.inventory.Wheat,1);tick(Date.now()+100000);assert.equal(s.jobs,1);gain(100);assert.equal(s.level,2);assert.equal(s.points,3);selected=1;travel();tick(s.action.end+1);assert.equal(s.location,1);assert.equal(s.visited.length,2);`,context);
+console.log('Frontier Legends smoke tests passed');

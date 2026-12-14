@@ -5,3 +5,7 @@
 - Dungeon raid balancing and collision
 - Performance spatial indexing
 - v0.8 business simulation
+
+## Completed v0.7.9
+- Closest walkable destination and disconnected route safety.
+- Regression suite: run `node games/mmo-architect/regression.mjs` from repository root.

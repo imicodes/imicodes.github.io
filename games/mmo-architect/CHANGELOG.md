@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.8.2 — 2026-12-14
+- Added four infrastructure reliability tiers with upgrade and downgrade controls.
+- Reliability reduces simulated latency and load-related satisfaction penalties at additional operating cost.
+- Monthly server cost includes reliability spending.
+- Added infrastructure regression checks.
+- Limitations: reliability is an abstract load model, not actual outages or additional server capacity. Browser verification pending.
+
 ## v0.8.1 — 2026-12-14
 - Added customer support tickets from poor reviews and login queue abandonment.
 - Hire support agents for £100 each; payroll £20 per agent per game day.

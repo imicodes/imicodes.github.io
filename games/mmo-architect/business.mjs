@@ -15,3 +15,6 @@ export function operatingForecast(history,cash){
 export function supportState(b){return b.support??={staff:0,tickets:[],resolved:0,serial:0,payroll:0}}
 export function openTicket(b,player,reason,day){let st=supportState(b);if(st.tickets.length>=100||st.tickets.some(t=>t.player===player))return false;st.tickets.push({id:++st.serial,player,reason,day,work:0});return true}
 export function supportStep(b,days,onResolve){let st=supportState(b),budget=Math.max(0,days)*st.staff*8;while(budget>0&&st.tickets.length){let t=st.tickets[0],used=Math.min(budget,1-t.work);t.work+=used;budget-=used;if(t.work>=1-1e-9){st.tickets.shift();st.resolved++;onResolve(t)}else break}let cost=days*st.staff*20;st.payroll+=cost;return cost}
+
+export function infrastructure(b){return b.infrastructure??={level:0,payroll:0}}
+export function infrastructureMetrics(level,load){level=Math.max(0,Math.min(3,level));load=Math.max(0,load);return {cost:[0,8,20,45][level],latency:Math.round(30+Math.max(0,load-.55-level*.12)*300),penalty:Math.max(0,load-.7-level*.1)*30}}

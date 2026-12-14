@@ -17,3 +17,7 @@
 ## v0.8.1 completed
 - Customer support staffing, tickets and satisfaction effects.
 - Next: infrastructure operating costs and reliability.
+
+## v0.8.2 completed
+- Infrastructure reliability tiers and operating costs.
+- Next: specialist studio employees and departments.

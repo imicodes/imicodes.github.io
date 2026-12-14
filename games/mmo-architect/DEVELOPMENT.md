@@ -53,3 +53,7 @@
 ## v0.8.10 completed
 - Fixed distant dungeon enemy pursuit; two regression checks.
 - Browser smoke testing and dungeon lifecycle remain pending.
+
+## v0.8.11 completed
+- Enemy pursuit during attack cooldown; three regression checks.
+- Browser dungeon lifecycle verification remains pending.

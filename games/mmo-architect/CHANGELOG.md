@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.11 — 2026-12-14
+- Dungeon enemies continue pursuing targets during attack cooldowns instead of freezing between strikes.
+- Melee range and attack cooldown restrictions remain enforced.
+- Added three regression checks; browser verification pending.
+
 ## v0.8.10 — 2026-12-14
 - Fixed dungeon enemies stalling when their threat target is more than seven units away: enemies now pursue distant targets without striking remotely.
 - Added two combat regression checks. Browser verification pending.

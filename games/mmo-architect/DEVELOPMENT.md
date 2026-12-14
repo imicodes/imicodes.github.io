@@ -49,3 +49,7 @@
 ## v0.8.9 completed
 - Raid fallback damage and defeated-party shockwave safeguards.
 - Next: dungeon lifecycle and browser smoke tests.
+
+## v0.8.10 completed
+- Fixed distant dungeon enemy pursuit; two regression checks.
+- Browser smoke testing and dungeon lifecycle remain pending.

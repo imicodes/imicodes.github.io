@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.8.10 — 2026-12-14
+- Fixed dungeon enemies stalling when their threat target is more than seven units away: enemies now pursue distant targets without striking remotely.
+- Added two combat regression checks. Browser verification pending.
+
 ## v0.8.9 — 2026-12-14
 - Fixed raid damage scaling for legacy sites without explicit damage.
 - Boss shockwaves no longer hit party members already defeated during the same combat tick.

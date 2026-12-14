@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.8.3 — 2026-12-14
+- Added independent designer, QA, platform and marketing departments with hiring, dismissal and daily payroll.
+- Designers and QA improve simulated quality; marketing improves awareness; platform engineers reduce estimated latency.
+- Existing developers and support agents remain separate.
+- Added specialist regression checks. Browser verification pending; QA does not automatically repair code.
+
 ## v0.8.2 — 2026-12-14
 - Added four infrastructure reliability tiers with upgrade and downgrade controls.
 - Reliability reduces simulated latency and load-related satisfaction penalties at additional operating cost.

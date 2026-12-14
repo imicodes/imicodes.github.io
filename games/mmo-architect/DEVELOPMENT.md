@@ -21,3 +21,7 @@
 ## v0.8.2 completed
 - Infrastructure reliability tiers and operating costs.
 - Next: specialist studio employees and departments.
+
+## v0.8.3 completed
+- Specialist departments and payroll.
+- Next: marketing campaigns and acquisition analytics.

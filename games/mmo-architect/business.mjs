@@ -18,3 +18,7 @@ export function supportStep(b,days,onResolve){let st=supportState(b),budget=Math
 
 export function infrastructure(b){return b.infrastructure??={level:0,payroll:0}}
 export function infrastructureMetrics(level,load){level=Math.max(0,Math.min(3,level));load=Math.max(0,load);return {cost:[0,8,20,45][level],latency:Math.round(30+Math.max(0,load-.55-level*.12)*300),penalty:Math.max(0,load-.7-level*.1)*30}}
+
+export const specialistRoles={design:{name:'Game designers',hire:200,wage:30},qa:{name:'QA testers',hire:150,wage:25},platform:{name:'Platform engineers',hire:250,wage:40},marketing:{name:'Marketing specialists',hire:150,wage:25}};
+export function specialists(b){return b.specialists??={design:0,qa:0,platform:0,marketing:0}}
+export function specialistEffects(b){let s=specialists(b);return {quality:s.design*3+s.qa*2,latencyReduction:s.platform*8,awareness:s.marketing*.012,payroll:Object.entries(specialistRoles).reduce((sum,[k,r])=>sum+(s[k]||0)*r.wage,0)}}

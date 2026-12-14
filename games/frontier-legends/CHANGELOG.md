@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.2 — Stability and interface
+- Replace malformed town panel expression with explicit building sections.
+- Improve responsive layout, job cards and live status.
+- Guard Pixi refresh with SVG fallback.
+- Live browser verification pending.
+
+
 ## v0.3.1 — Startup hotfix
 - Repair malformed general store expression that prevented JavaScript parsing.
 - Validate initial Pixi map refresh before hiding SVG fallback.

@@ -22,3 +22,8 @@ export function infrastructureMetrics(level,load){level=Math.max(0,Math.min(3,le
 export const specialistRoles={design:{name:'Game designers',hire:200,wage:30},qa:{name:'QA testers',hire:150,wage:25},platform:{name:'Platform engineers',hire:250,wage:40},marketing:{name:'Marketing specialists',hire:150,wage:25}};
 export function specialists(b){return b.specialists??={design:0,qa:0,platform:0,marketing:0}}
 export function specialistEffects(b){let s=specialists(b);return {quality:s.design*3+s.qa*2,latencyReduction:s.platform*8,awareness:s.marketing*.012,payroll:Object.entries(specialistRoles).reduce((sum,[k,r])=>sum+(s[k]||0)*r.wage,0)}}
+
+export const campaignTypes={social:{name:'Social media',cost:100,duration:2,boost:.04},creator:{name:'Creator sponsorship',cost:350,duration:4,boost:.09},launch:{name:'Launch campaign',cost:800,duration:7,boost:.16}};
+export function campaignState(b){return b.campaigns??={active:null,history:[]}}
+export function campaignTick(b,day){let s=campaignState(b);if(s.active&&day>=s.active.end){s.history.unshift(s.active);s.history=s.history.slice(0,20);s.active=null}return s.active}
+export function startCampaign(b,key,day,cash){let s=campaignState(b),r=campaignTypes[key];if(!r||s.active||cash<r.cost)return 0;s.active={key,start:day,end:day+r.duration,cost:r.cost,visitors:0,accounts:0};return r.cost}

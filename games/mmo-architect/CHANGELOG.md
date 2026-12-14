@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.8.4 — 2026-12-14
+- Added social media, creator sponsorship and launch marketing campaigns with different budgets and durations.
+- Campaigns increase awareness and track visits, net new accounts and cost per account during their active window.
+- Added campaign history, spending and regression checks.
+- Limitations: window-based attribution includes organic traffic; browser verification pending.
+
 ## v0.8.3 — 2026-12-14
 - Added independent designer, QA, platform and marketing departments with hiring, dismissal and daily payroll.
 - Designers and QA improve simulated quality; marketing improves awareness; platform engineers reduce estimated latency.

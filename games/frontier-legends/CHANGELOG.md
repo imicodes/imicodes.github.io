@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.1 — Startup hotfix
+- Repair malformed general store expression that prevented JavaScript parsing.
+- Validate initial Pixi map refresh before hiding SVG fallback.
+- Preserve existing save key and gameplay.
+
+
 ## v0.3.0 — Living Frontier
 - PixiJS 8.8.1 renderer loaded via pinned CDN module.
 - Procedural terrain, mountains, forests, rivers, roads and settlement markers.

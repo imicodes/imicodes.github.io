@@ -7,7 +7,7 @@ export const gear = [
   { name: 'Work tool', price: 10, slot: 'tool', effect: 'One less energy per contract' },
   { name: 'Leather hat', price: 15, slot: 'hat', effect: 'One extra experience per contract' },
   { name: 'Trail boots', price: 20, slot: 'boots', effect: 'One less energy per contract' },
-  { name: 'Riding horse', price: 60, slot: 'mount', effect: 'Travel 25% faster' },
+  { name: 'Riding horse', price: 60, slot: 'mount', effect: '25% less travel time' },
   { name: 'Canvas coat', price: 25, slot: 'coat', effect: 'One extra experience per contract' },
 ];
 export const tutorial = [

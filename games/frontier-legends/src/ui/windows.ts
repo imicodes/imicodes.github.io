@@ -6,8 +6,9 @@ import { dispatch, chapters } from '../quests/dispatch';
 import { buildings, tier } from '../towns/projects';
 import { portraitChoices } from './hud';
 
-export const escape = (value: string) => value.replace(/[&<>"']/g, char =>
-  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
+import { escape } from './escape';
+import { inventoryView } from './inventory';
+export const inventory = inventoryView();
 
 function character(s: Save) {
   const points = availablePoints(s);
@@ -30,16 +31,6 @@ function character(s: Save) {
     <h3>Skills · ${points} ${points===1?'point':'points'} available</h3>
     <small>Each rank adds $1 and 1 XP per three minutes of matching work, rounded up. Earn two points per level.</small>
     <ul class="contracts skills">${list.join('')}</ul>`;
-}
-
-function pack(s: Save) {
-  const items = Object.entries(s.stock).filter(([,count]) => count > 0);
-  if (!items.length) return '<p>Your satchel is empty. Complete a contract to earn supplies.</p>';
-  return '<ul class="contracts">' + items.map(([item,count]) => {
-    const g = gear.find(entry => entry.name === item);
-    return `<li><div><strong>${escape(item)} × ${count}</strong>${g ? '<small>' + g.effect + '</small>' : ''}</div>
-      ${g ? '<button data-do="equip" data-item="' + escape(item) + '">' + (s.equipment?.[g.slot] === item ? 'Unequip' : 'Equip') + '</button>' : ''}</li>`;
-  }).join('') + '</ul>';
 }
 
 function project(s: Save) {
@@ -90,14 +81,14 @@ function journal(s: Save) {
 }
 
 export function windowContent(tab: string, s: Save | undefined) {
-  if (tab === 'settings') return ['Save & settings','Frontier Legends · v0.4.3',
+  if (tab === 'settings') return ['Save & settings','Frontier Legends · v0.4.4',
     '<p>Your settler is saved in this browser. Keep an export to carry your progress to another device.</p>' +
     (s ? '<button data-do="export">Export save</button>' : '') +
     '<label class="import">Restore save<input id="import" type="file" accept=".json,application/json"></label>'];
   if (!s) return;
   switch(tab) {
     case 'character': return [s.name, s.profession, character(s)];
-    case 'pack': return ['Satchel', 'Inventory', pack(s)];
+    case 'pack': return ['Equipment & satchel', 'Inventory · $'+s.cash, inventory.render(s)];
     case 'town': return ['Trading post', locations[s.place].name, tradingPost(s)];
     case 'quests': return ['The lost survey', 'Quest book', quests(s)];
     case 'journal': return ['Trail journal','Itinerary and dispatches',journal(s)];

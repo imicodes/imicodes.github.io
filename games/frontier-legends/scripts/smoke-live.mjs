@@ -41,6 +41,11 @@ try {
   assert.equal(await page.locator('#activity').innerText(),'Itinerary clear');
   await wheel.locator('.dismiss').click();
   await wheel.waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'Satchel',exact:true}).click();
+  await page.locator('.inventory .face').waitFor();
+  assert.equal(await page.locator('.socket').count(),5);
+  await page.locator('[data-pocket=coat]').click();
+  await page.locator('.item-note').getByText('Canvas coat',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   console.log('Production bundle and local save verified at',url);
 } finally {

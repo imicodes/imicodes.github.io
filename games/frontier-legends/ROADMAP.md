@@ -5,6 +5,7 @@
 | 0.4.0 | Local foundation, procedural survey map, migration, timestamped travel/work, starter trade and tutorial |
 | 0.4.2 | Painted terrain and atlas, portraits, trainable trades, dispatch campaign and locally funded post improvements |
 | 0.4.3 | Location wheel with contract previews, time selection and contextual travel or local services |
+| 0.4.4 | Illustrated inventory, portrait and five functional slots, stack sorting, gear drag-and-drop and direct trading |
 | 0.5 | Full appearance editor, skill specialisation, durability, equipment sets, unique job balancing and equipment catalogue |
 | 0.6 | Illustrated towns, founding, membership, building services and construction |
 | 0.7 | Production chains, recipes, warehouses and regional economies |

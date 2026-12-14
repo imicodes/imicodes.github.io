@@ -6,6 +6,10 @@ Frontier Legends starts in the Cinder Basin. An unknown settler follows the rive
 
 Later chapters follow a dispute over railway land and water rights. Equipment will open tougher branches of each trade. Regional scarcity will give goods a reason to travel. Communities will spend shared materials on public works. NPC duels and supply-based fort scenarios precede competitive play. Shared economies, competitive outcomes and town membership will use server authority when multiplayer becomes available.
 
+## Equipment and satchel
+
+The portrait and slots show what the settler wears. Items move between the bag and their slot without changing ownership. Empty slots reveal a price and benefit before buying. A separate inspector confirms actions on touch devices. The bag expands for large imported collections, and a generic satchel illustration represents goods without dedicated art.
+
 ## Choosing work on the map
 
 The location remains at the centre of the wheel. Three job illustrations occupy the upper arc. Duration, dismissal and a contextual travel or local service button occupy the lower arc. Previewing work is free. A separate confirmation spends energy and schedules the journey. The tracked contract carries a red exclamation mark.

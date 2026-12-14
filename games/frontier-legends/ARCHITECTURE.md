@@ -12,3 +12,5 @@
 For hosted multiplayer, move command validation, timestamp advancement and rewards to a trusted service. Treat the IndexedDB profile as local-only. A future transport can accept typed commands and return an authoritative snapshot with a monotonic revision and idempotency key. Competitive state must never be imported from a local export.
 
 The location wheel in `src/ui/wheel.ts` keeps hover and selected actions separate from persistent game state. It computes estimates through the simulation's contract function. Only confirmed orders reach the scheduling transaction. The map positions the wheel on redraw and supplies the matching landmark sprite when the camera reaches a boundary.
+
+The satchel view in `src/ui/inventory.ts` derives packed quantities by subtracting an equipped copy from each owned stack. Selection, filters, dragging and sort preference are interface state. Equipment and trading actions run through the existing transactional save update. The view uses the same gear, price and trading-post definitions as the town window.

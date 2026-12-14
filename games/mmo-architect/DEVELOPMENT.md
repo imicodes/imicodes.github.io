@@ -29,3 +29,7 @@
 ## v0.8.4 completed
 - Marketing campaigns and acquisition metrics.
 - Next: financial management and reporting.
+
+## v0.8.5 completed
+- Business borrowing, principal repayments and interest accounting.
+- Next: retention analytics.

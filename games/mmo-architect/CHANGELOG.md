@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.8.5 — 2026-12-14
+- Added business loans of £500, £1000 and £2500 with £5000 outstanding debt limit.
+- Added voluntary principal repayments and daily interest of 1%, charged as operating expense.
+- Finance panel reports cash, debt, interest and principal repaid; borrowing is not revenue.
+- Added finance regression checks. No mandatory repayment schedule or bankruptcy mechanics yet; browser verification pending.
+
 ## v0.8.4 — 2026-12-14
 - Added social media, creator sponsorship and launch marketing campaigns with different budgets and durations.
 - Campaigns increase awareness and track visits, net new accounts and cost per account during their active window.

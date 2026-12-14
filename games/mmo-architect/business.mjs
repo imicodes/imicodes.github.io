@@ -27,3 +27,8 @@ export const campaignTypes={social:{name:'Social media',cost:100,duration:2,boos
 export function campaignState(b){return b.campaigns??={active:null,history:[]}}
 export function campaignTick(b,day){let s=campaignState(b);if(s.active&&day>=s.active.end){s.history.unshift(s.active);s.history=s.history.slice(0,20);s.active=null}return s.active}
 export function startCampaign(b,key,day,cash){let s=campaignState(b),r=campaignTypes[key];if(!r||s.active||cash<r.cost)return 0;s.active={key,start:day,end:day+r.duration,cost:r.cost,visitors:0,accounts:0};return r.cost}
+
+export function financeState(b){return b.finance??={debt:0,borrowed:0,principalPaid:0,interestPaid:0}}
+export function borrow(b,amount){let f=financeState(b);if(![500,1000,2500].includes(amount)||f.debt+amount>5000)return 0;f.debt+=amount;f.borrowed+=amount;return amount}
+export function repay(b,amount,cash){let f=financeState(b),paid=Math.max(0,Math.min(amount,cash,f.debt));f.debt-=paid;f.principalPaid+=paid;return paid}
+export function financeStep(b,days){let f=financeState(b),interest=f.debt*.01*Math.max(0,days);f.interestPaid+=interest;return interest}

@@ -84,5 +84,13 @@ for (const [width,height] of [[1920,1080],[2560,1440],[3440,1440],[390,844],[768
     await expect(page.locator('#estimate button')).toBeInViewport({ratio:0.99999});
     await page.locator('#wheel').evaluate(async el => { await Promise.all(el.getAnimations().map(a=>a.finished)); });
     await page.screenshot({path:info.outputPath('work-' + width + '.png')});
+    await page.locator('nav [data-window=pack]').click();
+    await expect(page.locator('.socket')).toHaveCount(5);
+    await expect(page.locator('.empty-note')).toBeVisible();
+    await page.locator('[data-pocket=coat]').click();
+    await expect(page.locator('.item-note')).toContainText('Canvas coat');
+    await expect(page.locator('.item-note button')).toBeInViewport({ratio:.9999});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+    await page.screenshot({path:info.outputPath('inventory-' + width + '.png')});
   });
 }

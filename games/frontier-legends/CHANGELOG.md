@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.4 · Equipment and satchel
+
+- Replace the plain inventory list with a portrait and five equipment slots, a scrollable five-column bag and a parchment item inspector. Add original artwork for gear and the five local resources.
+- Select a slot to see the item's effect and price. Buy available equipment at an idle trading post. Equip or remove with a button, or drag between a slot and the bag on desktop.
+- Filter and sort the bag, inspect stacks and sell a single good at the local price. Show actual equipment bonuses and keep equipped copies out of the packed count.
+- Retain the existing save schema and equipment effects. Clarify the horse's 25% reduction in travel time.
+
 ## 0.4.3 · Location wheel
 
 - Open a wheel on a landmark instead of listing the three contracts in a separate window. The upper buttons show illustrated jobs and flag the active quest.

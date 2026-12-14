@@ -6,8 +6,9 @@ import { collectDispatch, dispatch } from './quests/dispatch';
 import { train } from './character/skills';
 import { commission } from './towns/projects';
 import { hud, portraitChoices, windows, updateHud, updateClock } from './ui/hud';
-import { escape, windowContent } from './ui/windows';
-import { equip, town, tutorial } from './character/progression';
+import { escape } from './ui/escape';
+import { inventory, windowContent } from './ui/windows';
+import { equip, gear, town, tutorial } from './character/progression';
 import { openStore, restore, update, valid } from './persistence/store';
 import { renderMap } from './rendering/map';
 import { home, locations, type Place } from './world/catalog';
@@ -82,15 +83,30 @@ function show() {
   ring.hidden = tab !== 'work' || !save;
   if (save && !ring.hidden) wheel.draw(save,selected,minutes);
   moveMarker();
+  if (tab!=='pack') inventory.reset();
   const content = windowContent(tab,save);
   pane.hidden = !content;
   if (content) {
     const [title, kicker, html] = content;
     const previousTop = pane.dataset.tab === tab ? pane.querySelector('.paper-body')?.scrollTop ?? 0 : 0;
+    const active=tab==='pack' && pane.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
+    const controls='button,select';
+    const index=active ? [...pane.querySelectorAll(controls)].indexOf(active) : -1;
+    const gridTop=pane.querySelector('.bag-grid')?.scrollTop ?? 0;
     pane.dataset.tab = tab;
     pane.innerHTML = `<div class="paper-head"><div><div class="kicker">${escape(kicker)}</div><h2 id="heading">${escape(title)}</h2></div>
       <button class="close" data-do="close" aria-label="Close window">×</button></div><div class="paper-body">${html}</div>`;
     $('.paper-body').scrollTop = previousTop;
+    if (tab==='pack') {
+      $('.bag-grid').scrollTop=gridTop;
+      if (active) {
+        const next=[...pane.querySelectorAll<HTMLElement>(controls)].find(el=>
+          active.dataset.do==='equip' ? el.dataset.do==='equip' :
+          active.dataset.inspect!==undefined ? el.dataset.inspect===active.dataset.inspect && el.dataset.pocket===active.dataset.pocket :
+          el.isEqualNode(active));
+        (next ?? pane.querySelectorAll<HTMLElement>(controls)[index])?.focus({preventScroll:true});
+      }
+    }
     keepInView();
   }
   for (const button of document.querySelectorAll<HTMLElement>('nav button')) {
@@ -118,6 +134,14 @@ async function change(mutate?: (s: Save | undefined) => Save | undefined, refres
     else notify(message);
   }
 }
+inventory.bind(pane,show,(name,on)=>{
+  void change(s=>{
+    const g=gear.find(g=>g.name===name);
+    if (s && g && (s.equipment?.[g.slot]===name)!==on) equip(s,name);
+    return s;
+  });
+});
+
 $('#register').addEventListener('submit', async event => {
   event.preventDefault();
   const fields = new FormData(event.target as HTMLFormElement);

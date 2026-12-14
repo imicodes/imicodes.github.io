@@ -33,6 +33,14 @@ try {
   await page.reload();
   await page.getByText(/Pages smoke · Lv 1/).waitFor();
   await page.locator('canvas.terrain').waitFor();
+  await page.locator('.pin.occupied').click();
+  const wheel = page.locator('#wheel');
+  await wheel.locator('[data-pick="1"]').click();
+  await wheel.getByRole('button',{name:'Accept'}).waitFor();
+  assert.match(await wheel.locator('#estimate').innerText(),/Load wagon/);
+  assert.equal(await page.locator('#activity').innerText(),'Itinerary clear');
+  await wheel.locator('.dismiss').click();
+  await wheel.waitFor({state:'hidden'});
   assert.deepEqual(errors,[]);
   console.log('Production bundle and local save verified at',url);
 } finally {

@@ -59,7 +59,8 @@ function scenery(place: Place, frames: Texture[], choose: (place: Place) => void
   return { place, building, button, width: town ? 71 : place.kind === 'wilds' ? 37 : 48 };
 }
 
-export async function renderMap(host: HTMLElement, choose: (place: Place) => void) {
+export async function renderMap(host: HTMLElement, choose: (place: Place) => void, dismiss:()=>void) {
+  const wheel = host.querySelector<HTMLElement>('#wheel')!;
   const app = new Application();
   const [background, sheet] = await Promise.all([
     loadImage(landscape), loadImage(atlas),
@@ -156,12 +157,40 @@ export async function renderMap(host: HTMLElement, choose: (place: Place) => voi
     y = clamp(y,h/(2*scale),HEIGHT-h/(2*scale));
     map.scale.set(scale);
     map.position.set(w/2-x*scale,h/2-y*scale);
+    let detached = false;
+    if (selected !== undefined) {
+      const site = locations[selected];
+      const side = w>=700;
+      const minY = side ? 142 : Math.min(285,Math.max(135,h-495));
+      const maxY = h-(side ? (h>540?245:164) : 495);
+      const cx = !side ? w/2 : clamp(map.x+site.x*scale,145,w-145);
+      const cy = clamp(map.y+site.y*scale,minY,Math.max(minY,maxY));
+      // A small increase in scale can keep the actual landmark inside the ring on narrow screens.
+      const required = Math.max(cx/site.x,(w-cx)/(WIDTH-site.x),cy/site.y,(h-cy)/(HEIGHT-site.y));
+      if (required>scale && required<=scale*1.2 && required<=6) {
+        scale=required;
+        map.scale.set(scale);
+      }
+      // Pan only as far as necessary to make room for the complete ring.
+      x=clamp(site.x+(w/2-cx)/scale,w/(2*scale),WIDTH-w/(2*scale));
+      y=clamp(site.y+(h/2-cy)/scale,h/(2*scale),HEIGHT-h/(2*scale));
+      map.position.set(w/2-x*scale,h/2-y*scale);
+      wheel.style.left=cx+'px';
+      wheel.style.top=cy+'px';
+      wheel.classList.toggle('flip',cx>w/2);
+      detached=Math.hypot(cx-map.x-site.x*scale,cy-map.y-site.y*scale)>25;
+      wheel.classList.toggle('offset',detached);
+      const tile=spriteIndex(site);
+      wheel.style.setProperty('--site', (tile%4)*100/3+'% '+Math.floor(tile/4)*100/3+'%');
+    }
+    rider.visible = !detached || occupied!==selected || !!travel;
     minimap();
     for (const {place,building,button,width} of entries) {
       const left = map.x + place.x*scale, top = map.y + place.y*scale;
       const size = clamp(width * scale,42,width * 5);
       const visible = left > -size && left < w + size && top > -size && top < h + size;
-      building.visible = visible;
+      // For outermost sites the hub supplies the only drawing of the selected building.
+      building.visible = visible && !(detached && place.id===selected);
       const matches = (!filter || place.kind === filter) && (place.name+' '+place.jobs.join(' ')).toLowerCase().includes(query);
       button.hidden = !visible || !matches;
       if (!visible) continue;
@@ -216,6 +245,7 @@ export async function renderMap(host: HTMLElement, choose: (place: Place) => voi
       if (Math.hypot(event.clientX-start.x,event.clientY-start.y)<5) return;
       host.setPointerCapture(id);
     }
+    if (selected!==undefined) dismiss();
     const other = [...pointer].find(([key])=>key!==id)?.[1];
     if (other) {
       const oldDistance = Math.hypot(last.x-other.x,last.y-other.y);

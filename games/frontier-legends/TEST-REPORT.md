@@ -1,4 +1,4 @@
-# v0.4.2 test report
+# v0.4.3 test report
 
 ## Local release checks
 
@@ -8,17 +8,17 @@
 | TypeScript and ESLint | Passed |
 | Vitest | 7 passed |
 | Vite production build | Passed with the GitHub Pages base path |
-| Playwright | 8 passed in Chromium-based Microsoft Edge on Windows |
+| Playwright | 10 passed in Chromium-based Microsoft Edge on Windows |
 | Layout and screenshots | 1920 × 1080, 2560 × 1440, 3440 × 1440, 390 × 844 and 768 × 1024. No horizontal overflow in the map or contract view. |
-| Additional emulated touch check | Passed portrait choice, reload, pinch zoom, starting the tracked job and exporting a save for restoration in a fresh browser context |
-| Repository scope | Changes confined to the Frontier Legends directory. Previous release preserved at `cb43f0ef9f517c40a5a6cea2c7a798aa2c49390e`. |
+| Touch coverage | Playwright emulates a 390 × 844 touch device to open a job, dismiss the wheel, find an edge landmark and confirm travel. |
+| Repository scope | Changes confined to the Frontier Legends directory. Previous release preserved at `dd90ea4222b1b2c9cf9b5bb4199bec8853256273`. |
 
-Browser checks cover character creation and reload, the PixiJS canvas, navigation windows, landmark search and zoom, travel and work, offline rewards exactly once, legacy record migration, trading-post services, equipping, quest claims, second-tab reads and runtime errors during the primary game flow. The new scenario trains Trading, finds nearby work, completes a dispatch, funds a freight scale and checks its completion after reload.
+Browser checks cover character creation and reload, the PixiJS canvas, navigation windows, landmark search and zoom, travel and work, offline rewards exactly once, legacy record migration, trading-post services, equipping, quest claims, second-tab reads and runtime errors during the primary game flow. A dispatch scenario trains Trading, finds nearby work, completes a dispatch, funds a freight scale and checks its completion after reload.
 
 Simulation checks cover the eight chapters and repeat reward claims, every contract's trade mapping, training limits, accepted wages, local construction costs, elapsed time, travel and job settlement, refunds, legacy job rewards and invalid inputs.
 
-Visual inspection led to a wider opening view and a wider filter on phones. A regression check prompted a fix to suggest work near the settler in the skill list. All five sizes were inspected again. Phone and tablet sizes were emulated. Physical devices and Safari remain unverified.
+Wheel tests cover previewing without starting work, changing duration, keyboard selection, closing, visiting town, travel confirmation and the bounds of all six buttons. The layout checks cover a tracked job and its confirmation button. Screenshot review led to extra space between the phone preview and toolbar. The camera now adjusts to keep the actual starting settlement inside the wheel on all five screens. Phone and tablet sizes were emulated. Physical devices and Safari remain unverified.
 
 ## Deployment
 
-The [release workflow](https://github.com/imicodes/imicodes.github.io/actions/workflows/frontier-legends.yml) checks the committed Pages assets against a clean Linux build and runs the same browser suite in Chromium. After a merge the live job waits for the expected production bundle and tests character creation and persistence on the public site.
+The [release workflow](https://github.com/imicodes/imicodes.github.io/actions/workflows/frontier-legends.yml) checks the committed Pages assets against a clean Linux build and runs the same browser suite in Chromium. After a merge the live job waits for the expected production bundle and tests character creation and persistence on the public site. It opens a location wheel and verifies that previewing a contract leaves the itinerary clear.

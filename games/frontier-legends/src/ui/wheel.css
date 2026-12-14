@@ -1,0 +1,98 @@
+#wheel {
+  position:absolute; z-index:6; width:224px; height:250px; margin:-125px 0 0 -112px; left:50%; top:45%;
+  --rim:linear-gradient(145deg,#fff1b3,#986334 28%,#edc787 46%,#59351c 73%,#f0bb67);
+  --r:96px;
+}
+#wheel::before,#wheel.offset::after {
+  content:''; left:50%; top:50%; pointer-events:none; position:absolute; transform:translate(-50%,-50%);
+  width:calc(2 * var(--r)); aspect-ratio:1; border-radius:50%;
+  border:2px solid #40250fd9; outline:1px solid #f4d291;
+  box-shadow:inset 0 0 0 1px #f6cf83,inset 0 0 20px #2e1507ab,0 3px 8px #29190987;
+}
+#wheel.offset::after {
+  width:120px; height:80px; border:none; outline:none; border-radius:35%;
+  background:url('../assets/places.webp') var(--site)/400% 400%; box-shadow:none;
+  filter:drop-shadow(0 3px 5px #291a0f);
+}
+#map:has(#wheel:not([hidden])) .pin.active {visibility:hidden}
+#site-name {
+  position:absolute; top:256px; left:50%; transform:translateX(-50%); text-align:center;
+  padding:6px 13px; color:#ffe1ac; background:var(--wood); text-shadow:0 1px 2px black;
+  border:1px solid #2e1a0a; border-radius:4px; box-shadow:var(--trim),var(--shadow);
+  font:bold 14px Georgia; width:max-content; max-width:280px; pointer-events:none;
+}
+.medal {
+  position:absolute; left:50%; top:50%; width:56px; height:56px; padding:0;
+  border:4px solid transparent; border-radius:50%; display:grid; place-content:center;
+  background:var(--leather) padding-box,radial-gradient(circle at 48% 39%,#e7cd97,#79512f 72%) padding-box,var(--rim) border-box;
+  box-shadow:0 0 0 2px #351f10,0 4px 6px #241408ab,inset 0 0 0 2px #422716,inset 0 0 10px #372311;
+  transform:translate(-50%,-50%) rotate(var(--angle)) translateY(calc(-1 * var(--r))) rotate(calc(-1 * var(--angle)));
+  touch-action:manipulation;
+}
+.medal:nth-of-type(1) {--angle:-60deg}
+.medal:nth-of-type(2) {--angle:0deg}
+.medal:nth-of-type(3) {--angle:60deg}
+.medal:nth-of-type(4) {--angle:120deg}
+.medal:nth-of-type(5) {--angle:180deg}
+.medal:nth-of-type(6) {--angle:240deg}
+.medal i {width:39px; pointer-events:none; filter:drop-shadow(0 2px 2px #170b06a1)}
+.trade {aspect-ratio:1; background:url('../assets/trades.webp') 0 0/400% 400%}
+.medal b {
+  position:absolute; right:-7px; top:-8px; background:#9e361e; color:#fff0ce; border-radius:50%;
+  border:2px solid #ffda89; width:22px; height:22px; font:bold 17px/18px Georgia; box-shadow:var(--shadow);
+}
+.medal:is(.lit,:hover,:focus-visible) {
+  outline:2px solid #ffde85; outline-offset:2px;
+  box-shadow:0 0 0 2px #301909,0 0 15px 4px #ffcf6caa,inset 0 0 9px #311b09;
+}
+.medal span {
+  position:absolute; left:50%; top:90%; transform:translateX(-50%); width:max-content;
+  background:#372517; box-shadow:var(--shadow); padding:3px 6px; font:600 11px var(--ui);
+  border:1px solid #d8ac67; border-radius:3px; pointer-events:none;
+}
+.medal.length,.medal.dismiss {
+  color:#ffe3ac; text-shadow:0 1px 2px black;
+  background:var(--leather) padding-box,linear-gradient(#62432b,#301e14) padding-box,var(--rim) border-box;
+}
+.medal.length strong {font:bold 20px/20px Georgia}
+.medal.length small {font:700 10px var(--ui);letter-spacing:.1em}
+.medal.dismiss {width:42px;height:42px;font:25px Georgia}
+.quote {
+  position:absolute; left:247px; top:50%; transform:translateY(-50%); width:204px;
+  text-align:center; padding:14px; color:var(--ink); background:var(--paper),#efd9ae;
+  box-shadow:var(--trim),var(--shadow); border:1px solid #301909; border-radius:6px;
+  font:13px/1.35 var(--ui);
+}
+.flip .quote {left:auto; right:247px}
+.quote h3 {font:700 17px Georgia;margin:0}
+.quote small {display:block; font-size:12px; margin-top:4px; color:#694021}
+.quote p {margin:7px 0; padding-block:6px; border-block:1px solid #96714a80}
+.quote strong {display:block;color:#214b3e}
+.quote button {margin-top:10px; width:100%; font-weight:bold; padding:8px}
+.quote.tracked h3 {color:#852d16}
+@media(min-width:700px) and (max-height:420px) {
+  #wheel {--r:80px}
+  #site-name {top:238px}
+}
+@media(max-width:699px) {
+  #wheel:not([hidden]) {left:50%!important}
+  #wheel .quote {top:296px; left:50%; transform:translateX(-50%); width:252px; padding:12px}
+  #map:has(#wheel:not([hidden])) :is(#trail,#orders) {display:none}
+  .quote button {min-height:40px}
+}
+@media(max-width:699px) and (max-height:620px) {
+  #wheel:not([hidden]) {top:calc(50% - 34px)!important; max-height:calc(100dvh - 80px)}
+  #wheel .quote {top:50%; transform:translate(-50%,-50%); width:178px; padding:8px; z-index:1}
+  #wheel:has(.quote:not([hidden])) .medal:not(.dismiss) {visibility:hidden}
+  #wheel:has(.quote:not([hidden])) .dismiss {z-index:2}
+  #wheel .quote button {margin-top:4px}
+}
+@media(min-width:490px) and (max-width:699px) and (max-height:620px) {
+  #wheel:not([hidden]) {left:calc(50% - 100px)!important}
+  #wheel:has(.quote:not([hidden])) .medal:not(.dismiss) {visibility:visible}
+  #wheel .quote {left:242px; top:50%; transform:translateY(-50%)}
+}
+@media(prefers-reduced-motion:no-preference){
+  #wheel:not([hidden]) {animation:unfold .16s ease-out}
+  @keyframes unfold {from {opacity:0; transform:scale(.72)} to {opacity:1; transform:scale(1)}}
+}

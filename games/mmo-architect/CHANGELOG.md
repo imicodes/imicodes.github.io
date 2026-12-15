@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.11 — 2026-12-15
+- Zero-mana dungeon abilities work correctly for legacy characters without a mana field; avoid writing invalid mana values.
+- Healing threat no longer accumulates on defeated enemies.
+- Added three regression checks; browser verification pending.
+
 ## v0.8.10 — 2026-12-15
 - Dungeon combat damage events and threat now reflect actual remaining target health instead of overkill.
 - Refresh encounter health even when the entire party is defeated.

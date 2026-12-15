@@ -52,3 +52,6 @@
 
 ## v0.8.10 completed
 - Cap dungeon damage events at remaining health and refresh encounter HP on party wipe; three regression checks.
+
+## v0.8.11 completed
+- Legacy zero-cost dungeon abilities and defeated-enemy healing threat safeguards; three regression checks.

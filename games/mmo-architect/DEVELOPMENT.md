@@ -55,3 +55,6 @@
 
 ## v0.8.11 completed
 - Legacy zero-cost dungeon abilities and defeated-enemy healing threat safeguards; three regression checks.
+
+## v0.8.12 completed
+- Exact arrival snapping in dungeon movement; two regression checks.

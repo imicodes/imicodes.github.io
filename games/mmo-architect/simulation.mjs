@@ -3,7 +3,7 @@ export class SimulationClock {
  constructor(step=1/30,maxSteps=30){this.step=step;this.maxSteps=maxSteps;this.accumulator=0;this.ticks=0;this.dropped=0}
  advance(seconds,speed,update){if(!(speed>0))return 0;this.accumulator+=Math.max(0,Math.min(.25,seconds))*speed;let n=0;while(this.accumulator+1e-9>=this.step&&n<this.maxSteps){update(this.step);this.accumulator-=this.step;this.ticks++;n++}if(this.accumulator>=this.step){this.dropped+=this.accumulator;this.accumulator=0}return n}
 }
-export function moveToward(entity,x,z,dt,speed=3){let dx=x-entity.x,dz=z-entity.z,d=Math.hypot(dx,dz);if(d<.001)return true;let step=Math.min(d,dt*speed);entity.x+=dx/d*step;entity.z+=dz/d*step;return step>=d}
+export function moveToward(entity,x,z,dt,speed=3){let dx=x-entity.x,dz=z-entity.z,d=Math.hypot(dx,dz);if(d<.001){entity.x=x;entity.z=z;return true}let step=Math.min(d,dt*speed);entity.x+=dx/d*step;entity.z+=dz/d*step;return step>=d}
 export function createEncounter(site,stage){let pack=stage<(site.packs??2),mult=({Normal:1,Heroic:1.5,Mythic:2.1}[site.difficulty]||1),count=pack?3:1,hp=site.hp*mult*(pack?.35:1)/count;return Array.from({length:count},(_,i)=>({id:stage+':'+i,x:pack?(i-1)*1.6:0,z:100+stage*14+2,hp,maxHp:hp,damage:(site.damage||28)*mult*(pack?.45:1)/count}))}
 // Discrete attacks, threat and spell cooldowns.
 export const abilities={Warrior:{name:'Shield strike',cd:1.5,power:10,mana:0,threat:5},Healer:{name:'Smite',cd:2,power:5,mana:0,threat:1},Mage:{name:'Fireball',cd:2,power:28,mana:8,threat:1},Ranger:{name:'Aimed shot',cd:1.6,power:20,mana:3,threat:1},Rogue:{name:'Backstab',cd:1.1,power:16,mana:3,threat:1}};

@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.8.12 — 2026-12-15
+- Snap sub-millimetre dungeon movement arrivals to the exact destination instead of leaving residual offsets.
+- Added two movement regression checks; browser verification pending.
+
 ## v0.8.11 — 2026-12-15
 - Zero-mana dungeon abilities work correctly for legacy characters without a mana field; avoid writing invalid mana values.
 - Healing threat no longer accumulates on defeated enemies.

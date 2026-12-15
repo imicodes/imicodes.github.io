@@ -73,3 +73,6 @@
 
 ## v0.8.17 completed
 - Exact full-step dungeon movement arrival; added regression coverage. Browser verification pending.
+
+## v0.8.18 completed
+- Guard dungeon movement timing and speed; five regression checks. Browser verification pending.

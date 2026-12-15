@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.8.15 — 2026-12-15
+- Exclude characters with missing or invalid health from dungeon threat selection, matching the living-party filter.
+- Added regression coverage for invalid health.
+
 ## v0.8.14 — 2026-12-15
 - Select dungeon enemy targets in one pass without allocating or sorting a party array; preserve threat ties and skip defeated players.
 - Added four regression checks; browser verification pending.

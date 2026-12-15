@@ -64,3 +64,6 @@
 
 ## v0.8.14 completed
 - Single-pass dungeon threat selection; four regression checks added. Browser verification pending.
+
+## v0.8.15 completed
+- Match dungeon threat eligibility to positive health; added invalid-health regression coverage.

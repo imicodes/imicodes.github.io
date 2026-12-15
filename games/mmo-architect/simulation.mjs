@@ -7,7 +7,7 @@ export function moveToward(entity,x,z,dt,speed=3){let dx=x-entity.x,dz=z-entity.
 export function createEncounter(site,stage){let pack=stage<(site.packs??2),mult=({Normal:1,Heroic:1.5,Mythic:2.1}[site.difficulty]||1),count=pack?3:1,hp=site.hp*mult*(pack?.35:1)/count;return Array.from({length:count},(_,i)=>({id:stage+':'+i,x:pack?(i-1)*1.6:0,z:100+stage*14+2,hp,maxHp:hp,damage:(site.damage||28)*mult*(pack?.45:1)/count}))}
 // Discrete attacks, threat and spell cooldowns.
 export const abilities={Warrior:{name:'Shield strike',cd:1.5,power:10,mana:0,threat:5},Healer:{name:'Smite',cd:2,power:5,mana:0,threat:1},Mage:{name:'Fireball',cd:2,power:28,mana:8,threat:1},Ranger:{name:'Aimed shot',cd:1.6,power:20,mana:3,threat:1},Rogue:{name:'Backstab',cd:1.1,power:16,mana:3,threat:1}};
-export function highestThreatTarget(players,threat){let best,score=-Infinity;for(const p of players){if(p.hp<=0)continue;const value=threat[p.name]||0;if(!best||value>score){best=p;score=value}}return best}
+export function highestThreatTarget(players,threat){let best,score=-Infinity;for(const p of players){if(!(p.hp>0))continue;const value=threat[p.name]||0;if(!best||value>score){best=p;score=value}}return best}
 export function stepEncounter(run,site,players,dt){
  run.enemies??=createEncounter(site,run.stage||0);run.combatTime=(run.combatTime||0)+dt;let t=run.combatTime;run.cooldowns??={};run.events??=[];run.events=run.events.filter(e=>t-e.time<1.2);
  const emit=(kind,source,target,amount,ability)=>{run.events.push({kind,source,target,amount:Math.round(amount),ability,time:t});if(run.events.length>30)run.events.shift()};

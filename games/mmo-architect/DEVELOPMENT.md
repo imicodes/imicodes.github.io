@@ -67,3 +67,6 @@
 
 ## v0.8.15 completed
 - Match dungeon threat eligibility to positive health; added invalid-health regression coverage.
+
+## v0.8.16 completed
+- Single-pass healing target selection; three regression checks added.

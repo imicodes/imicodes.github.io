@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.8.16 — 2026-12-15
+- Select dungeon healing targets in one pass, preserving health-ratio priority, range and ties.
+- Added three regression checks; browser verification pending.
+
 ## v0.8.15 — 2026-12-15
 - Exclude characters with missing or invalid health from dungeon threat selection, matching the living-party filter.
 - Added regression coverage for invalid health.

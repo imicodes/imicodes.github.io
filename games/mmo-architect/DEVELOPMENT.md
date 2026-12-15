@@ -82,3 +82,6 @@
 
 ## v0.8.20 completed
 - Exact world navigation arrival and waypoint snapping; two regression checks.
+
+## v0.8.21 completed
+- Replace repeated A* frontier sorting with linear minimum selection; two regression checks. Browser profiling pending.

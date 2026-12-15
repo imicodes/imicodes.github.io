@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.8.21 — 2026-12-15
+- Select the lowest-cost A* frontier node without sorting the entire frontier on each expansion.
+- Added weighted-road and same-cell regression checks.
+
 ## v0.8.20 — 2026-12-15
 - Snap world navigation arrivals and full waypoint steps to exact coordinates.
 - Added two regression checks.

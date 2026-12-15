@@ -61,3 +61,6 @@
 
 ## v0.8.13 completed
 - Guard fixed-step clock against invalid timing inputs; six regression checks.
+
+## v0.8.14 completed
+- Single-pass dungeon threat selection; four regression checks added. Browser verification pending.

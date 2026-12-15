@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.8.14 — 2026-12-15
+- Select dungeon enemy targets in one pass without allocating or sorting a party array; preserve threat ties and skip defeated players.
+- Added four regression checks; browser verification pending.
+
 ## v0.8.13 — 2026-12-15
 - Ignore invalid or non-positive simulation timing inputs so a bad frame cannot poison the fixed-step clock.
 - Added six regression checks; browser verification pending.

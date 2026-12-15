@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.8.17 — 2026-12-15
+- Snap full-step dungeon movement arrivals exactly to their destination, avoiding floating-point residuals.
+- Added regression coverage for exact arrival.
+
 ## v0.8.16 — 2026-12-15
 - Select dungeon healing targets in one pass, preserving health-ratio priority, range and ties.
 - Added three regression checks; browser verification pending.

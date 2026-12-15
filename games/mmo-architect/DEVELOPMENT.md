@@ -70,3 +70,6 @@
 
 ## v0.8.16 completed
 - Single-pass healing target selection; three regression checks added.
+
+## v0.8.17 completed
+- Exact full-step dungeon movement arrival; added regression coverage. Browser verification pending.

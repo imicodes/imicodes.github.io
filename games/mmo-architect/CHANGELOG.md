@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.8.19 — 2026-12-15
+- Reject invalid world navigation coordinates, timing and speed before modifying actors or cached routes.
+- Added six regression checks.
+
 ## v0.8.18 — 2026-12-15
 - Prevent invalid or non-positive dungeon movement timing and speed from corrupting positions or moving actors backwards.
 - Added five regression checks.

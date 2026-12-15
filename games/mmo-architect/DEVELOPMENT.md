@@ -76,3 +76,6 @@
 
 ## v0.8.18 completed
 - Guard dungeon movement timing and speed; five regression checks. Browser verification pending.
+
+## v0.8.19 completed
+- Guard world navigation inputs; six regression checks. Browser verification pending.

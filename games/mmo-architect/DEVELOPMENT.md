@@ -49,3 +49,6 @@
 ## v0.8.9 completed
 - Dungeon pursuit independent of attack cooldown; defeated characters excluded from shockwaves.
 - Next: browser smoke tests and dungeon lifecycle.
+
+## v0.8.10 completed
+- Cap dungeon damage events at remaining health and refresh encounter HP on party wipe; three regression checks.

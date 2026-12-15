@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.10 — 2026-12-15
+- Dungeon combat damage events and threat now reflect actual remaining target health instead of overkill.
+- Refresh encounter health even when the entire party is defeated.
+- Added three regression checks; browser verification pending.
+
 ## v0.8.9 — 2026-12-15
 - Fixed dungeon monsters stalling at long range or during attack cooldowns.
 - Boss shockwaves skip defeated characters.

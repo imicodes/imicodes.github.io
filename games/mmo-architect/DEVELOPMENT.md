@@ -79,3 +79,6 @@
 
 ## v0.8.19 completed
 - Guard world navigation inputs; six regression checks. Browser verification pending.
+
+## v0.8.20 completed
+- Exact world navigation arrival and waypoint snapping; two regression checks.

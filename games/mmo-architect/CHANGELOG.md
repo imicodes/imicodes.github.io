@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.8.20 — 2026-12-15
+- Snap world navigation arrivals and full waypoint steps to exact coordinates.
+- Added two regression checks.
+
 ## v0.8.19 — 2026-12-15
 - Reject invalid world navigation coordinates, timing and speed before modifying actors or cached routes.
 - Added six regression checks.

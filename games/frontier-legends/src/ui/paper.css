@@ -37,12 +37,7 @@ h3 { font-size:16px; margin:15px 0 7px }
 .dispatch { border-top:0; padding-top:0 }
 .dispatch h3 { margin-top:5px }
 .dispatch button { margin-top:10px }
-.improve p,.record { font:13px var(--ui); margin:7px 0; color:#6a4528 }
-.skills .find-job {
-  box-shadow:none; border:0; background:transparent; color:#66381f;
-  text-decoration:underline; text-underline-offset:2px; padding:3px 0; font:13px var(--ui);
-}
-.skills button { min-width:37px; font-size:17px; padding:6px 0 }
+.improve p { font:13px var(--ui); margin:7px 0; color:#6a4528 }
 dialog { width:min(450px,calc(100% - 24px)); padding:25px 31px 21px; max-height:calc(100dvh - 24px) }
 dialog::backdrop { background:#22130686; backdrop-filter:blur(2px) }
 dialog h1 { font:700 34px Georgia; text-align:center; font-variant:small-caps; padding-bottom:15px; border-bottom:1px solid #a28052 }

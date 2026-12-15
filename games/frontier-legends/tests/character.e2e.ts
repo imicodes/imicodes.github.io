@@ -1,0 +1,34 @@
+import { test, expect } from '@playwright/test';
+
+test('character filters, training and portrait persist correctly on a phone', async ({page}) => {
+  await page.setViewportSize({width:375,height:740});
+  await page.goto('./');
+  await page.getByLabel('Settler name').fill('June');
+  await page.getByRole('button',{name:'Enter the territory'}).click();
+  await expect(page.locator('#settler')).toContainText('June');
+  await page.locator('#profile').click();
+  const sheet = page.locator('#window');
+  const rows = sheet.locator('.skills li:visible');
+  await expect(rows).toHaveCount(20);
+  await expect(sheet).toContainText('100 to level 2');
+  await sheet.getByText('Trained',{exact:true}).click();
+  await expect(sheet.locator('.untrained')).toBeVisible();
+  await sheet.getByText('Local jobs').click();
+  await expect(rows).toHaveCount(3);
+  const train = sheet.getByRole('button',{name:'Train Trading',exact:true});
+  await train.click();
+  await expect(sheet).toContainText('1 point available');
+  await expect(rows).toHaveCount(3);
+  await sheet.getByText('Trained',{exact:true}).click();
+  await expect(rows).toHaveCount(1);
+  await train.click();
+  await expect(train).toBeDisabled();
+  await sheet.getByRole('button',{name:'Black hat'}).click();
+  await expect(page.locator('#profile')).toHaveClass(/face-3/);
+  await page.reload();
+  await expect(page.locator('#profile')).toHaveClass(/face-3/);
+  await page.locator('#profile').click();
+  await expect(sheet).toContainText('Trading · 2/10');
+  await expect(sheet.locator('.filled')).toHaveCount(2);
+  expect(await sheet.locator('.paper-body').evaluate(el=>el.scrollWidth <= el.clientWidth)).toBe(true);
+});

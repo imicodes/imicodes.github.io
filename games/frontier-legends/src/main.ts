@@ -1,3 +1,4 @@
+import { perks, filterSkills } from './ui/character';
 import './ui/style.css';
 import './ui/paper.css';
 import { actionWheel } from './ui/wheel';
@@ -36,8 +37,6 @@ const wheel = actionWheel(ring);
 const dialog = $<HTMLDialogElement>('#create');
 const search = $<HTMLInputElement>('#search');
 const kind = $<HTMLSelectElement>('#kind');
-const perks = ['Earn extra experience on every contract.','Bring back extra resources from trailhead contracts.',
-  'Spend less energy on every contract.','Earn more money on every contract.','Travel 25% faster.'];
 let db: IDBDatabase | undefined;
 let map: Awaited<ReturnType<typeof renderMap>> | undefined;
 let save: Save | undefined;
@@ -89,10 +88,12 @@ function show() {
   if (content) {
     const [title, kicker, html] = content;
     const previousTop = pane.dataset.tab === tab ? pane.querySelector('.paper-body')?.scrollTop ?? 0 : 0;
-    const active=tab==='pack' && pane.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
+    const active=(tab==='pack' || tab==='character') && pane.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
     const controls='button,select';
     const index=active ? [...pane.querySelectorAll(controls)].indexOf(active) : -1;
     const gridTop=pane.querySelector('.bag-grid')?.scrollTop ?? 0;
+    const sheet = tab==='character' && pane.dataset.tab===tab ? pane.querySelector<HTMLElement>('.training') : null;
+    const skillTop = sheet?.querySelector('.skills')?.scrollTop ?? 0;
     pane.dataset.tab = tab;
     pane.innerHTML = `<div class="paper-head"><div><div class="kicker">${escape(kicker)}</div><h2 id="heading">${escape(title)}</h2></div>
       <button class="close" data-do="close" aria-label="Close window">×</button></div><div class="paper-body">${html}</div>`;
@@ -106,6 +107,13 @@ function show() {
           el.isEqualNode(active));
         (next ?? pane.querySelectorAll<HTMLElement>(controls)[index])?.focus({preventScroll:true});
       }
+    }
+    if (sheet) {
+      filterSkills($('.training'), sheet.dataset.filter ?? 'all');
+      $('.skills').scrollTop = skillTop;
+      const next = pane.querySelectorAll<HTMLButtonElement>(controls)[index];
+      if (next?.disabled) next.closest('li')?.querySelector<HTMLButtonElement>('.find-job')?.focus({preventScroll:true});
+      else next?.focus({preventScroll:true});
     }
     keepInView();
   }
@@ -166,6 +174,10 @@ document.addEventListener('click', event => {
   if (data.location !== undefined) focusSite(locations[Number(data.location)]);
   if (data.length !== undefined) { minutes=Number(data.length); show(); }
   if (data.ride !== undefined) { wheel.open(3); show(); }
+  if (data.skillFilter) {
+    filterSkills($('.training'), data.skillFilter);
+    $('.skills').scrollTop = 0;
+  }
   if (data.face !== undefined) {
     void change(s => {
       if (s) s.portrait = Number(data.face);

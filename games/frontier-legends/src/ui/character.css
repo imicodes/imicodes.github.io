@@ -1,0 +1,52 @@
+.paper[data-tab=character] {
+  width:690px; left:calc(50% - 345px); top:max(10px,calc(50% - 286px));
+  height:min(526px,calc(100dvh - 118px)); max-height:none;
+}
+[data-tab=character] .paper-body { display:grid; grid-template-columns:222px 1fr; padding:5px; flex:1; min-height:0 }
+.dossier { background:var(--wood); color:#ffe7bc; padding:17px; box-shadow:var(--trim); text-align:center }
+.likeness { max-width:162px; margin:auto }
+.likeness>.face { outline:1px solid #ddb779; outline-offset:3px }
+.likeness .portraits { margin:14px 0 0; gap:7px }
+.likeness [aria-pressed=true] { outline-color:#ffd884 }
+.history { font:13px var(--ui) }
+.history h3,.training h3 { font:700 small-caps 23px Georgia; letter-spacing:.02em }
+.history h3 { color:#ffd288; margin:12px 0 6px }
+.experience { height:8px; background:#1d120c; border:1px solid #ab8556; margin-bottom:5px }
+.experience i { display:block; height:100%; background:#f1bf66 }
+.history p { font:italic 15px Georgia; margin:10px 0 }
+.history div:nth-last-child(-n+2) { display:flex; justify-content:space-between; border-top:1px solid #af885974; padding-top:5px; margin-top:5px }
+.training { min-height:0; display:flex; flex-direction:column; padding:10px 15px 4px }
+.training h3 { display:flex; justify-content:space-between; align-items:center; margin:0 }
+.training h3 span { font:700 14px var(--ui); color:#803517 }
+.training small { line-height:1.35 }
+.skill-filters { display:flex; gap:5px; margin:10px 0 }
+.skill-filters button { flex:1; padding:8px 2px; background:#f3dfb474; color:var(--ink); border-color:#916c46 }
+.skill-filters [aria-pressed=true],.skills button[data-do=train] { background:var(--leather),#295448; color:#fff1ca }
+.skills { list-style:none; margin:0; padding:0; overflow:auto; border-top:2px solid #916c46 }
+.skills li { display:flex; align-items:center; justify-content:space-between; padding:9px 7px 4px; border-bottom:1px solid #89603566 }
+.skills li>div { flex:1; margin-right:12px }
+.skills strong span { font:600 13px var(--ui); color:#754024 }
+.ranks { display:flex; gap:3px; margin-top:5px }
+.ranks i { flex:1; height:6px; background:#70441e35; box-shadow:inset 0 1px 2px #42271348 }
+.ranks .filled { background:#316052 }
+.skills .find-job { box-shadow:none; border:0; background:transparent; color:#713117; padding:5px 0; white-space:normal; text-align:left }
+.skills .find-job:hover { text-decoration:underline }
+.skills button[data-do=train] { width:40px; height:40px; font:bold 24px Georgia; padding:0 }
+.skills button:disabled { background:#734d30 }
+.training button:focus-visible { outline-color:#18594c }
+[data-filter=local] li:not(.local),[data-filter=trained] li:not(.trained),.training:not([data-filter=trained]) .untrained { display:none }
+.untrained { padding:14px 2px }
+@media (max-width:760px), (max-height:635px) {
+  .paper[data-tab=character] { width:auto; max-width:540px; height:auto; inset:8px 7px 92px!important; margin:auto }
+  [data-tab=character] .paper-body { display:block }
+  .dossier { display:flex; gap:16px; align-items:center; padding:13px }
+  .likeness { width:36%; max-width:120px; flex:none }
+  .likeness .portraits { gap:5px; margin-top:10px }
+  .history { flex:1; font-size:12px }
+  .history h3 { margin-top:0; font-size:20px }
+  .history p { font-size:14px; line-height:1.15; margin:6px 0 }
+  .training { padding:9px }
+  .skill-filters { position:sticky; top:-5px; background:var(--paper),#ecd6a8; padding:6px 0; margin:3px 0 0; z-index:1 }
+  .skills { overflow:visible; scroll-margin-top:52px }
+  .skills button { scroll-margin-top:55px }
+}

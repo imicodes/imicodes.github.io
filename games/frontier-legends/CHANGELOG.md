@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased · Character screen
+
+- Show the selected portrait, profession perk, level progress, completed contracts and landmarks in the settler record.
+- Filter skills by local jobs or trained ranks. Keep the selected filter and scroll position when spending points.
+- Stack the record above the skill list on small screens and keep filters within reach while scrolling.
+
 ## 0.4.4 · Equipment and satchel
 
 - Replace the plain inventory list with a portrait and five equipment slots, a scrollable five-column bag and a parchment item inspector. Add original artwork for gear and the five local resources.

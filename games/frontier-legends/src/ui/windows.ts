@@ -1,37 +1,14 @@
-import { travelTime, type Save } from '../engine/simulation';
+import type { Save } from '../engine/simulation';
 import { gear, tutorial } from '../character/progression';
-import { level, availablePoints, maxRank, skills, jobSkill } from '../character/skills';
+import { character } from './character';
 import { locations } from '../world/catalog';
 import { dispatch, chapters } from '../quests/dispatch';
 import { buildings, tier } from '../towns/projects';
-import { portraitChoices } from './hud';
+
 
 import { escape } from './escape';
 import { inventoryView } from './inventory';
 export const inventory = inventoryView();
-
-function character(s: Save) {
-  const points = availablePoints(s);
-  const nearby = [...locations].sort((a,b)=>travelTime(s.place,a.id,s.profession)-travelTime(s.place,b.id,s.profession));
-  const examples = new Map<number,string>();
-  for (const p of nearby) {
-    p.jobs.forEach((name,j) => {
-      const skill = jobSkill(p.id,j);
-      if (!examples.has(skill)) examples.set(skill,name);
-    });
-  }
-  const list = skills.map((skill,index) => {
-    const rank = s.ranks?.[index] ?? 0;
-    const example = examples.get(index);
-    return `<li><div><strong>${skill} · ${rank}/${maxRank}</strong><small><button class="find-job" data-find="${example}" title="Find this contract">${example} ›</button></small></div>
-      <button aria-label="Train ${skill}" data-do="train" data-job="${index}" ${!points || rank >= maxRank ? 'disabled':''}>+</button></li>`;
-  });
-  return `<div class="portraits">${portraitChoices(s.portrait ?? 0,true)}</div>
-    <div class="record">Level ${level(s.xp)} · ${s.xp} XP · ${s.seen.length} of ${locations.length} landmarks</div>
-    <h3>Skills · ${points} ${points===1?'point':'points'} available</h3>
-    <small>Each rank adds $1 and 1 XP per three minutes of matching work, rounded up. Earn two points per level.</small>
-    <ul class="contracts skills">${list.join('')}</ul>`;
-}
 
 function project(s: Save) {
   if (s.project) {

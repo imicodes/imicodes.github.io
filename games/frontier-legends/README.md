@@ -2,7 +2,9 @@
 
 A local Western browser RPG set in the Cinder Basin. Take contracts, plan journeys and build your reputation across the survey map. The initial release stores progress in the browser and works without a Firebase project.
 
-Choose a portrait and profession, then open the tracked dispatch to see its location and the required job. Work orders automatically include travel. Click a skill's example to find matching work. The trading post can commission improvements while you travel elsewhere.
+Choose a portrait and profession, then open the tracked dispatch to see its location and the required job. Work orders automatically include travel. The trading post can commission improvements while you travel elsewhere.
+
+Open Character or press 1 to change your portrait, check your profession perk and see how much XP you need for the next level. Select Local jobs to see skills used at your current landmark, or Trained to review where you spent points. Press + to train a rank. Select a contract name to find matching work on the map.
 
 Open Satchel or press 2. Select a packed item or equipment slot for details. Use Equip and Unequip, or drag gear onto the highlighted slot and back to the bag. Filter gear and goods, then sort by type, name or stack size. At a trading post with a clear itinerary you can sell one good at a time and purchase missing equipment from an empty slot if you have the funds.
 

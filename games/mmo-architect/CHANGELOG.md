@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.9 — 2026-12-15
+- Fixed dungeon monsters stalling at long range or during attack cooldowns.
+- Boss shockwaves skip defeated characters.
+- Added regression checks for pursuit and cooldown enforcement. Browser verification pending.
+
 ## v0.8.8 — 2026-12-14
 - Fixed stale navigation routes after external actor relocation, including teleports or respawns that retain a destination.
 - Normal movement retains cached routes; external displacement greater than half a grid cell triggers replanning.

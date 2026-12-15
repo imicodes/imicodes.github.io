@@ -45,3 +45,7 @@
 ## v0.8.8 completed
 - Invalidate stale routes when actors are externally relocated; three regression checks.
 - Next: dungeon lifecycle and browser smoke tests.
+
+## v0.8.9 completed
+- Dungeon pursuit independent of attack cooldown; defeated characters excluded from shockwaves.
+- Next: browser smoke tests and dungeon lifecycle.

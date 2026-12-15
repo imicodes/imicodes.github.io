@@ -58,3 +58,6 @@
 
 ## v0.8.12 completed
 - Exact arrival snapping in dungeon movement; two regression checks.
+
+## v0.8.13 completed
+- Guard fixed-step clock against invalid timing inputs; six regression checks.

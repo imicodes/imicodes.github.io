@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.8.13 — 2026-12-15
+- Ignore invalid or non-positive simulation timing inputs so a bad frame cannot poison the fixed-step clock.
+- Added six regression checks; browser verification pending.
+
 ## v0.8.12 — 2026-12-15
 - Snap sub-millimetre dungeon movement arrivals to the exact destination instead of leaving residual offsets.
 - Added two movement regression checks; browser verification pending.

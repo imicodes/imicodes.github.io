@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.8.24 — 2026-12-16
+- Consume remaining movement budget across waypoints and report arrival in the same tick; add three regression checks.
+
 ## v0.8.23 — 2026-12-16
 - Reject non-finite coordinates in direct nearest-cell lookup; add four regression checks.
 

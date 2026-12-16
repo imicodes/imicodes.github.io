@@ -91,3 +91,6 @@
 
 ## v0.8.23 completed
 - Reject non-finite coordinates in direct nearest-cell lookup; add four regression checks. Browser verification pending.
+
+## v0.8.24 completed — 2026-12-16
+- Consume remaining movement budget across waypoints and report arrival in the same tick; add three regression checks. 101 regression checks passed in combined JavaScript sources; browser verification pending.

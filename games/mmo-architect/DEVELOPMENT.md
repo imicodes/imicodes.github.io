@@ -85,3 +85,6 @@
 
 ## v0.8.21 completed
 - Replace repeated A* frontier sorting with linear minimum selection; two regression checks. Browser profiling pending.
+
+## v0.8.22 completed
+- Reject non-finite direct pathfinding coordinates before grid searches; add four regression checks. Browser verification pending.

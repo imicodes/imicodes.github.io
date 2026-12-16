@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.8.22 — 2026-12-16
+- Reject non-finite direct pathfinding coordinates before grid searches; add four regression checks.
+
 ## v0.8.21 — 2026-12-15
 - Select the lowest-cost A* frontier node without sorting the entire frontier on each expansion.
 - Added weighted-road and same-cell regression checks.

@@ -88,3 +88,6 @@
 
 ## v0.8.22 completed
 - Reject non-finite direct pathfinding coordinates before grid searches; add four regression checks. Browser verification pending.
+
+## v0.8.23 completed
+- Reject non-finite coordinates in direct nearest-cell lookup; add four regression checks. Browser verification pending.

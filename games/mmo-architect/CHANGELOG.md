@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.8.23 — 2026-12-16
+- Reject non-finite coordinates in direct nearest-cell lookup; add four regression checks.
+
 ## v0.8.22 — 2026-12-16
 - Reject non-finite direct pathfinding coordinates before grid searches; add four regression checks.
 

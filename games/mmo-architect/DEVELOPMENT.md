@@ -100,3 +100,6 @@
 
 ## v0.8.26 completed — 2026-12-17
 - Reject overflowing movement budgets before planning routes or moving actors; normal navigation recovers after invalid input. Added two regression checks; browser verification pending.
+
+## v0.8.27 completed — 2026-12-17
+- Reject overflowing actor coordinate magnitude before route planning; two regression checks. Combined regression suite: 108 checks passed; browser verification pending.

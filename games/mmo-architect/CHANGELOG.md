@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.8.27 — 2026-12-17
+- Reject actor coordinates whose combined magnitude overflows before route planning; add two regression checks for rejection and recovery.
+
 ## v0.8.26 — 2026-12-17
 - Reject overflowing movement budgets before planning routes or moving actors; normal navigation recovers after invalid input.
 

@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.8.29 — 2026-12-17
+- Ignore invalid and out-of-world road edits when refreshing navigation costs; retain valid boundary roads. Added two regression checks.
+
 ## v0.8.28 — 2026-12-17
 - Clip building obstacle refresh to world bounds and ignore non-finite building coordinates, preventing unbounded loops on malformed positions. Added two regression checks.
 

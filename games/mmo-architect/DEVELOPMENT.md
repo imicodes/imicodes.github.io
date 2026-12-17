@@ -106,3 +106,6 @@
 
 ## v0.8.28 completed — 2026-12-17
 - Bound obstacle refresh loops to the playable grid; two targeted regression checks passed. Full suite and browser verification pending.
+
+## v0.8.29 completed — 2026-12-17
+- Filter invalid and out-of-world road edits; two new regression checks. Combined JavaScript suite: 112 checks passed. Browser verification pending.

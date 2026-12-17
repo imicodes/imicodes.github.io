@@ -103,3 +103,6 @@
 
 ## v0.8.27 completed — 2026-12-17
 - Reject overflowing actor coordinate magnitude before route planning; two regression checks. Combined regression suite: 108 checks passed; browser verification pending.
+
+## v0.8.28 completed — 2026-12-17
+- Bound obstacle refresh loops to the playable grid; two targeted regression checks passed. Full suite and browser verification pending.

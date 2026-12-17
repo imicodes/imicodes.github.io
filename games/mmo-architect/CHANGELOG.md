@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.8.28 — 2026-12-17
+- Clip building obstacle refresh to world bounds and ignore non-finite building coordinates, preventing unbounded loops on malformed positions. Added two regression checks.
+
 ## v0.8.27 — 2026-12-17
 - Reject actor coordinates whose combined magnitude overflows before route planning; add two regression checks for rejection and recovery.
 

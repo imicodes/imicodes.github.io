@@ -97,3 +97,6 @@
 
 ## v0.8.25 completed — 2026-12-17
 - Respect the movement budget even within the 0.12-unit arrival tolerance; prevent short-step overshoot at destinations and intermediate waypoints. Added three regression checks. Combined JavaScript regression suite passed; browser verification pending.
+
+## v0.8.26 completed — 2026-12-17
+- Reject overflowing movement budgets before planning routes or moving actors; normal navigation recovers after invalid input. Added two regression checks; browser verification pending.

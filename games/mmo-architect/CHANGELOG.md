@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.8.30 — 2026-12-17
+- Validate dungeon movement inputs before arrival snapping; reject invalid coordinates and overflowing movement budgets. Added four regression checks.
+
 ## v0.8.29 — 2026-12-17
 - Ignore invalid and out-of-world road edits when refreshing navigation costs; retain valid boundary roads. Added two regression checks.
 

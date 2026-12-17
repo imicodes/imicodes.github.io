@@ -94,3 +94,6 @@
 
 ## v0.8.24 completed — 2026-12-16
 - Consume remaining movement budget across waypoints and report arrival in the same tick; add three regression checks. 101 regression checks passed in combined JavaScript sources; browser verification pending.
+
+## v0.8.25 completed — 2026-12-17
+- Respect the movement budget even within the 0.12-unit arrival tolerance; prevent short-step overshoot at destinations and intermediate waypoints. Added three regression checks. Combined JavaScript regression suite passed; browser verification pending.

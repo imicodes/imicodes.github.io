@@ -112,3 +112,6 @@
 
 ## v0.8.30 completed — 2026-12-17
 - Guard dungeon movement before snapping, including invalid coordinates and overflowing budgets; four new regression checks. Browser verification pending.
+
+## v0.8.31 completed — 2026-12-17
+- Respect movement budget even for sub-millimetre dungeon arrivals; prevent premature snapping. Two regression checks. Combined JavaScript suite: 118 checks passed; browser verification pending.

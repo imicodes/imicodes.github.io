@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.8.31 — 2026-12-17
+- Respect movement budget even for sub-millimetre dungeon arrivals; prevent premature snapping. Two regression checks.
+
 ## v0.8.30 — 2026-12-17
 - Validate dungeon movement inputs before arrival snapping; reject invalid coordinates and overflowing movement budgets. Added four regression checks.
 
